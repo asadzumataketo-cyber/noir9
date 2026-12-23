@@ -20,6 +20,8 @@ function guess() {
   if (typeof navigator === 'undefined') return 'mid'
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4
   const save = navigator.connection?.saveData
+  // iPhone・iPad の Safari は CPU の数を少なく見せるので、数では判断しない(重ければ30fpsの見張りが1段ずつ下げる)
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return save ? 'mid' : 'high'
   if (save || cores <= 4 || mem <= 2) return 'low'
   if (cores >= 8 && mem >= 6 && !/iPhone|Android/.test(navigator.userAgent)) return 'high'
   return 'mid'
@@ -52,7 +54,7 @@ export const level = () => {
 // 描画の解像度(CSSピクセルに対する倍率)。従来は通常2倍、シンプルモード1.4倍。
 export function renderScale(simple) {
   const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 2
-  const cap = {high: 2, mid: 1.5, low: 1}[level()]
+  const cap = {high: 2, mid: 1.75, low: 1.25}[level()]
   return Math.min(simple ? 1.4 : 2, cap, Math.max(1, dpr))
 }
 export const useShadows = simple => !simple && level() !== 'low'

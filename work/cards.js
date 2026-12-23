@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
-import {asset} from './mobile.mjs'
+import {asset,level} from './mobile.mjs'
 import {sfxAt,dealMode} from './audio.mjs'
 // spot(k): 名前の枠 k 番目の人の伏せた手札を置く卓の上の位置(NOIR-Club で対戦相手が座っている時だけ。なければ名前の枠の所に浮かべる)
 export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
@@ -18,7 +18,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  return mergeGeometries([side,front.toNonIndexed(),back.toNonIndexed()],true)})()
  // まとめ画像(13列×5行、行は♠♥♦♣と裏面、列は A23456789TJQK)を1枚読み、カードごとに切り出す
  const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}draw()},undefined,()=>{})
- atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
+ atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8
  function cut(t,c){let col,row;if(c==='?'){col=0;row=4}else{col='A23456789TJQK'.indexOf(c[0]);row='♠♥♦♣'.indexOf(c[1])}if(col<0||row<0)return false
  t.repeat.set(1/13,1/5);t.offset.set(col/13,1-(row+1)/5);return true}
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
@@ -45,6 +45,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // デザインの画像があればそちらを使う(読み込み前は下のCanvasの絵、読み込み後に差し替え)
  let art=atlas.clone(),ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
+ // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
+ if(!simple&&level()!=='low'){let f=c==='?'?'back':c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
  let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)

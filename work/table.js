@@ -19,8 +19,10 @@ import {pose} from './hall'
 import {DENOMS,columns,ledger} from './chips.mjs'
 // 卓・チップ・光源・カメラ。チップは額面ごとに InstancedMesh 1つで描く。
 export function setup(el){
- const r=new T.WebGLRenderer({antialias:true,alpha:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(26.42,1,.1,100)
+ const r=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(26.42,1,.1,100)
  r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0
+ // 斜めから見る札やチップの模様がぼけないよう、異方性フィルタを端末の上限(最大16)まで使う
+ const ANISO=Math.min(16,r.capabilities.getMaxAnisotropy?.()||4)
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
  el.append(r.domElement);let updateCards;const main=document.querySelector('main')
  // 奥のぼけ: 画面の上(卓の奥)ほど強くぼかす1回の処理。手元・場札・操作部はぼかさない。シンプルモードでは使わない
@@ -67,7 +69,7 @@ export function setup(el){
  aim();dealStep();updateCards?.();let d=useDof();main.classList.toggle('dof',d);if(d)composer.render();else r.render(scene,cam)
  }
  function mesh(g,m,x,y,z,parent=scene){let o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
- function tex(side,fn,h=side){let c=document.createElement('canvas');c.width=side;c.height=h;fn(c.getContext('2d'),c);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}
+ function tex(side,fn,h=side){let c=document.createElement('canvas');c.width=side;c.height=h;fn(c.getContext('2d'),c);let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;return t}
  function data(side,fn,h=side){let t=tex(side,fn,h);t.colorSpace=T.NoColorSpace;return t}
  const noise=(g,w,h,amp,base=128)=>{let im=g.getImageData(0,0,w,h);for(let i=0;i<im.data.length;i+=4){let n=(Math.random()-.5)*amp;for(let k=0;k<3;k++)im.data[i+k]=Math.max(0,Math.min(255,(base<0?im.data[i+k]:base)+n))}g.putImageData(im,0,0)}
 
@@ -138,8 +140,9 @@ export function setup(el){
  return live}
  // 手番の情報から腕を動かす: 新しいハンドで手札が来たら両手でのぞく、自分の賭けが増えたら左手で押す
  // 視線の行き先: 相手の番はその席の方へ少し、ショーダウンでは卓の中央(場札と勝者へのチップ)へ少し身を乗り出す
- let leanIn=false
- function aimGoal(){let a=focusSeat==null?null:prevAn['S'+focusSeat];focGoal.set(0,0,0);if(leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
+ let leanIn=false,cineMode=null,pitchBase=PITCHES[0]
+ function aimGoal(){let a=focusSeat==null?null:prevAn['S'+focusSeat];focGoal.set(0,0,0);goal=pitchBase+(cineMode==='low'?-.07:cineMode==='board'?-.03:0)
+ if(cineMode==='board')focGoal.set(0,0,-.85);else if(cineMode==='low')focGoal.set(0,0,-.3);else if(leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  function armWatch(s){
  if(!s.seats||s.me==null)return
  let me=s.seats.find(p=>p.seat===s.me),bet=me&&!me.fold?me.bet||0:0
@@ -166,7 +169,7 @@ export function setup(el){
  // 卓面(床から1.103m)を y=0、卓の奥行きの半径 1.92m を 6.1 に合わせる。自前の卓・レール・椅子は隠す。読めない時は前の会場に戻る
  main.classList.add('club')   // 名前の枠の並びは、会場があってもなくても座った目線用
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset('noir-club.glb'),g=>{
- const K=6.1/1.92,hi=level()==='high'
+ const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone()
  if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
  if(n==='Baize'){o.material=new T.MeshStandardMaterial({color:c.multiplyScalar(1.6),roughness:.92,envMapIntensity:.4});o.receiveShadow=true;return}
@@ -238,12 +241,12 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  return [new T.MeshStandardMaterial({map:rim,roughness:.6,envMapIntensity:.55}),faceMat,faceMat]
  })
  // 本人が選んだチップのデザイン(noir9/design の画像)を読み込んで、上のCanvasの仮の絵と差し替える。読めない時は仮の絵のまま
- {const L=new T.TextureLoader(),put=(m,key,url,color)=>L.load(url,t=>{if(color)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;let old=m[key];m[key]=t;old?.dispose();m.needsUpdate=true;draw()},undefined,()=>{})
+ {const L=new T.TextureLoader(),put=(m,key,url,color)=>L.load(url,t=>{if(color)t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let old=m[key];m[key]=t;old?.dispose();m.needsUpdate=true;draw()},undefined,()=>{})
  // 凹凸の画像はデザインによって無いので、上面が届いたら仮の凹凸を外し、凹凸の画像があればそれを使う
- DENOMS.forEach((v,d)=>{let [rim,face]=chipMats[d];L.load(asset('art/chip-'+v+'-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;face.map?.dispose();face.map=t;if(!face.userData.bump){face.bumpMap?.dispose();face.bumpMap=null}face.roughness=.5;face.needsUpdate=true;draw()},undefined,()=>{})
- put(rim,'map',asset('art/chip-'+v+'-rim.webp'),1)})
+ DENOMS.forEach((v,d)=>{let [rim,face]=chipMats[d],hd=level()!=='low'?'-hd':'';L.load(asset('art/chip-'+v+'-top'+hd+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;face.map?.dispose();face.map=t;if(!face.userData.bump){face.bumpMap?.dispose();face.bumpMap=null}face.roughness=.5;face.needsUpdate=true;draw()},undefined,()=>{})
+ put(rim,'map',asset('art/chip-'+v+'-rim'+hd+'.webp'),1)})
  // ディーラーボタンも同じ作りの画像があれば差し替える(縁の真鍮の輪はそのまま)
- L.load(asset('art/button-dealer-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;let m=new T.MeshStandardMaterial({map:t,roughness:.42,envMapIntensity:.5,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12});puckBody.material=[puckBody.material[0],m,puckBody.material[2]]
+ L.load(asset('art/button-dealer-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let m=new T.MeshStandardMaterial({map:t,roughness:.42,envMapIntensity:.5,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12});puckBody.material=[puckBody.material[0],m,puckBody.material[2]]
   L.load(asset('art/button-dealer-rim.webp'),u=>{u.colorSpace=T.SRGBColorSpace;puckBody.material=[new T.MeshStandardMaterial({map:u,roughness:.5}),m,puckBody.material[2]];draw()},undefined,()=>{});draw()},undefined,()=>{})}
  const CAP=700,inst=chipMats.map(m=>{let o=new T.InstancedMesh(chipGeo,m,CAP);o.count=0;o.frustumCulled=false;scene.add(o);return o})
  // 影を落とすのは山ごとの軽い円柱(画面には描かない)。チップ1枚ずつより影の計算がずっと軽い
@@ -452,7 +455,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  main.classList.toggle('looking',Math.abs(look.yaw)>.12||Math.abs(look.pitch)>.1)
  draw();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
  }
- el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw,{flick:dealFlick,cam:camL},k=>{if(!clubOn||level()==='low'||!guests?.[k]?.visible)return null;let [x,z]=GUEST_AT[9-k];return new T.Vector3(x*.6*K_CLUB,.03,z*.6*K_CLUB)});new ResizeObserver(size).observe(el);size();onQuality(size)
+ el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw,{flick:dealFlick,cam:camL,aniso:ANISO},k=>{if(!clubOn||level()==='low'||!guests?.[k]?.visible)return null;let [x,z]=GUEST_AT[9-k];return new T.Vector3(x*.6*K_CLUB,.03,z*.6*K_CLUB)});new ResizeObserver(size).observe(el);size();onQuality(size)
  // 見回しの操作: ボタン・手札・入力欄の上以外をドラッグ。8px動いてから始める(タップはそのまま)
  {let sx=0,sy=0,id=null,on=false,y0=0,p0=0
  main.addEventListener('pointerdown',e=>{if(simple||e.button>0||e.target.closest('button,a,input,select,textarea,label,#hand,#actions,dialog,.dialog,.menu,[data-nolook]'))return;id=e.pointerId;sx=e.clientX;sy=e.clientY;on=false;y0=look.gy;p0=look.gp})
@@ -463,7 +466,8 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  {let m=marker(0),keep=[puck.visible,m.visible];puck.visible=m.visible=true;key.castShadow=true;inst.forEach(o=>o.count=1);casters.count=1;blobs.count=1
  let done=()=>{write(performance.now());draw()}
  try{let p=r.compileAsync(scene,cam);puck.visible=keep[0];m.visible=false;p.then(done,done)}catch{puck.visible=keep[0];m.visible=false;done()}}
- return {angle(v){goal=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
+ return {cine(m){if(simple)return;cineMode=m||null;aimGoal()},
+ angle(v){goal=pitchBase=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
  focus(seat){if(seat===focusSeat)return;focusSeat=seat;focusAt=performance.now();aimGoal()},
  update(s,fly){
  if(s.no!=null)main.dataset.hand=s.no;main.dataset.phase=s.phase||''   // カードはハンドごとに作り直す(同じ伏せ札でも新しいハンドでは配り直す)

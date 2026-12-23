@@ -16,7 +16,7 @@ export const prefs = {
 // 効果音のオン・オフは従来の「効果音」設定(fx.mjs の noirMute)と同じものを使う
 const sfxOn = () => LS.noirMute !== '1'
 
-let ctx, master, bgmGain, sfxGain, scene = 'lobby', bgmNode = null, bgmName = null, unlocked = false
+let bgmLow, ctx, master, bgmGain, sfxGain, scene = 'lobby', bgmNode = null, bgmName = null, unlocked = false
 const buffers = new Map(), loading = new Map()
 
 function load(name) {
@@ -40,7 +40,8 @@ function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext
     ctx = new AC({latencyHint: 'interactive'})
     master = ctx.createGain(); master.connect(ctx.destination)
-    bgmGain = ctx.createGain(); bgmGain.gain.value = 0; bgmGain.connect(master)
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0
+    bgmLow = ctx.createBiquadFilter(); bgmLow.type = 'lowpass'; bgmLow.frequency.value = 20000; bgmGain.connect(bgmLow); bgmLow.connect(master)
     sfxGain = ctx.createGain(); sfxGain.connect(master)
     // iPhone はタップの中で無音を1回鳴らすと以後鳴るようになる
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(master); s.start(0)
@@ -116,6 +117,20 @@ export function sfxAt(name, delay = 0, gain = 1, pan = 0, rate = 1) {
   let out = g
   if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p }
   s.connect(g); out.connect(sfxGain); s.start(ctx.currentTime + delay)
+}
+// ショーダウンの演出用: BGM をこもらせる(ローパス)、低い鼓動
+export function muffle(on, sec = .6) {
+  if (!ctx || !bgmLow) return
+  bgmLow.frequency.setTargetAtTime(on ? 650 : 20000, ctx.currentTime, sec / 3)
+}
+export function heartbeat(delay = 0) {
+  if (!ctx || !sfxOn()) return
+  for (const [dt, g] of [[0, .9], [.17, .6]]) {
+    const t = ctx.currentTime + delay + dt, o = ctx.createOscillator(), v = ctx.createGain()
+    o.type = 'sine'; o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(38, t + .16)
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g * .8, t + .015); v.gain.exponentialRampToValueAtTime(.001, t + .22)
+    o.connect(v); v.connect(sfxGain); o.start(t); o.stop(t + .25)
+  }
 }
 const check = () => { sfx('check'); sfx('check', 0.15) } // 卓を2回叩く(0.15秒間隔)
 

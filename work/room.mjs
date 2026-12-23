@@ -13,7 +13,8 @@ import {Store} from './store/store.mjs'
 import {createApi} from './api.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))]]}catch{return []}})(),
- ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))])])
+ ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
+ ...(()=>{try{return readdirSync(join(__dirname,'art','cards')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/cards/'+f,readFileSync(join(__dirname,'art','cards',f))])}catch{return []}})()])   // 1枚ずつの高画質の札
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
 // 効果音とBGM(audio/*.mp3)
@@ -132,7 +133,7 @@ class Room{
  if(!h||h.end){
  this.seatBots(false)
  if(this.ready().length<2)this.until=0
- else if(!this.until)this.until=Date.now()+(h?8500:12000)*PACE
+ else if(!this.until)this.until=Date.now()+(h?(h.p.filter(p=>!p.fold).length>=2&&h.p.some(p=>!p.fold&&p.label==='ALL IN')?11500:8500):12000)*PACE   // オールインの決着は演出(約8.5秒)を見せてから次へ
  }
  let now=Date.now()
  let common={id:this.id,priv:this.priv,mode:this.mode,bots:this.players.filter(p=>p.bot).length,no:this.no,ms:Math.max(0,this.until-Date.now()),phase:!h?'wait':h.end?'end':'play',turn:h?.p[h.turn]?.seat??-1,button:this.button,board:h?.board||[],pot:h?h.p.reduce((sum,p)=>sum+p.paid,0)+h.dead:0,logs:h?.logs||[],pots:h?.pots||[],seq:h?.seq||0}
