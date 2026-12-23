@@ -155,7 +155,7 @@ export class LoungeScene {
       cards:   { label: 'カード',       eye: [-1.55, 1.75, .55], at: [-.85, 1.2, -.35] },
       table:   { label: 'テーブル',     eye: [2.7, 3.1, -3.0], at: [0, 1.0, 0] },
       trophies:{ label: 'トロフィー',   eye: [-3.3, 1.6, -2.2], at: [-5.6, 1.3, -2.2] },
-      stage:   { label: '演出',         eye: [0, 3.1, z + 2.6], at: [0, 1.3, 0] },
+      stage:   { label: '演出',         eye: [3.4, 2.7, 2.4], at: [0, 1.35, .7] },
     })
     this.clubMode = true
     // テーブルのスキンは会場の卓そのものの羅紗(Baize)の色で見せる
