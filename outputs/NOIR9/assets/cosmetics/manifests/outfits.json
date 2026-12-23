@@ -1,0 +1,550 @@
+{
+ "category": "outfits",
+ "version": 1,
+ "items": [
+  {
+   "id": "outfits.charcoal-suit",
+   "name": "チャコール・スーツ",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/charcoal-suit.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#2b2a2c",
+    "accent": "#f1eee8",
+    "cut": "suit"
+   }
+  },
+  {
+   "id": "outfits.black-suit",
+   "name": "ノワール・スーツ",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/black-suit.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#141214",
+    "accent": "#f1eee8",
+    "cut": "suit"
+   }
+  },
+  {
+   "id": "outfits.brown-tweed",
+   "name": "ブラウン・ツイード",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/brown-tweed.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#4a3426",
+    "accent": "#e9e0cc",
+    "cut": "jacket"
+   }
+  },
+  {
+   "id": "outfits.knit-blazer",
+   "name": "ニット&ブレザー",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/knit-blazer.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1c2740",
+    "accent": "#2b2a2c",
+    "cut": "jacket"
+   }
+  },
+  {
+   "id": "outfits.shirt-vest",
+   "name": "シャツ&ベスト",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/shirt-vest.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#f1eee8",
+    "accent": "#2b2a2c",
+    "cut": "vest"
+   }
+  },
+  {
+   "id": "outfits.turtleneck",
+   "name": "タートルネック",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/turtleneck.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#141214",
+    "accent": "#141214",
+    "cut": "knit"
+   }
+  },
+  {
+   "id": "outfits.navy-double",
+   "name": "ネイビー・ダブル",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/navy-double.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1c2740",
+    "accent": "#f1eee8",
+    "cut": "double"
+   }
+  },
+  {
+   "id": "outfits.emerald-velvet",
+   "name": "エメラルド・ベルベット",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/emerald-velvet.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1f5a45",
+    "accent": "#141214",
+    "cut": "tux"
+   }
+  },
+  {
+   "id": "outfits.ivory-dinner",
+   "name": "アイボリー・ディナー",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/ivory-dinner.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#e9e0cc",
+    "accent": "#141214",
+    "cut": "tux"
+   }
+  },
+  {
+   "id": "outfits.leather-jacket",
+   "name": "レザージャケット",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/leather-jacket.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#2a1d17",
+    "accent": "#141214",
+    "cut": "jacket"
+   }
+  },
+  {
+   "id": "outfits.pinstripe",
+   "name": "ピンストライプ",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/pinstripe.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 10,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#2b2a2c",
+    "accent": "#bfc3c8",
+    "cut": "suit",
+    "pattern": "stripe"
+   }
+  },
+  {
+   "id": "outfits.garnet-smoking",
+   "name": "ガーネット・スモーキング",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/garnet-smoking.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 11,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#6e1f2a",
+    "accent": "#141214",
+    "cut": "tux"
+   }
+  },
+  {
+   "id": "outfits.midnight-tux",
+   "name": "ミッドナイト・タキシード",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/midnight-tux.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 12,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#0d1220",
+    "accent": "#141214",
+    "cut": "tux"
+   }
+  },
+  {
+   "id": "outfits.camel-coat",
+   "name": "キャメル・コート",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/camel-coat.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 13,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#8a6a45",
+    "accent": "#2b2a2c",
+    "cut": "coat"
+   }
+  },
+  {
+   "id": "outfits.silk-dress",
+   "name": "シルク・イブニング",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/silk-dress.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 14,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#141214",
+    "accent": "#d8c08a",
+    "cut": "dress"
+   }
+  },
+  {
+   "id": "outfits.marble-suit",
+   "name": "マーブル・スーツ",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/marble-suit.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 15,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1c1b1d",
+    "accent": "#f1eee8",
+    "cut": "suit",
+    "pattern": "marble"
+   }
+  },
+  {
+   "id": "outfits.champagne-tux",
+   "name": "シャンパン・タキシード",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/champagne-tux.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 16,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#d8c08a",
+    "accent": "#141214",
+    "cut": "tux"
+   }
+  },
+  {
+   "id": "outfits.brass-trim",
+   "name": "ブラス・トリム",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/brass-trim.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 17,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#141214",
+    "accent": "#b08a4a",
+    "cut": "double"
+   }
+  },
+  {
+   "id": "outfits.royal-noir",
+   "name": "ロイヤル・ノワール",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "ROYAL NOIR 上位の報酬",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/royal-noir.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 18,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#08080a",
+    "accent": "#d8c08a",
+    "cut": "tux",
+    "glow": true
+   }
+  },
+  {
+   "id": "outfits.emerald-crown",
+   "name": "エメラルド・クラウン",
+   "category": "outfits",
+   "slot": "outfit",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/outfits/emerald-crown.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 19,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1f5a45",
+    "accent": "#d8c08a",
+    "cut": "coat",
+    "glow": true
+   }
+  }
+ ]
+}

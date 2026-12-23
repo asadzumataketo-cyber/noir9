@@ -1,0 +1,277 @@
+{
+ "category": "watches",
+ "version": 1,
+ "items": [
+  {
+   "id": "watches.steel-classic",
+   "name": "スチール・クラシック",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/steel-classic.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#bfc3c8",
+    "strap": "#bfc3c8",
+    "dial": "#f1eee8"
+   }
+  },
+  {
+   "id": "watches.leather-dress",
+   "name": "レザー・ドレス",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/leather-dress.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#d8c08a",
+    "strap": "#2a1d17",
+    "dial": "#e9e0cc"
+   }
+  },
+  {
+   "id": "watches.black-diver",
+   "name": "ブラック・ダイバー",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/black-diver.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#141214",
+    "strap": "#141214",
+    "dial": "#141214"
+   }
+  },
+  {
+   "id": "watches.emerald-dial",
+   "name": "エメラルド・ダイヤル",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/emerald-dial.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#bfc3c8",
+    "strap": "#bfc3c8",
+    "dial": "#1f5a45"
+   }
+  },
+  {
+   "id": "watches.brass-field",
+   "name": "ブラス・フィールド",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/brass-field.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#b08a4a",
+    "strap": "#4a3426",
+    "dial": "#e9e0cc"
+   }
+  },
+  {
+   "id": "watches.moonphase",
+   "name": "ムーンフェイズ",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/moonphase.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#d8c08a",
+    "strap": "#141214",
+    "dial": "#1c2740"
+   }
+  },
+  {
+   "id": "watches.skeleton",
+   "name": "スケルトン",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/skeleton.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#bfc3c8",
+    "strap": "#141214",
+    "dial": "#555"
+   }
+  },
+  {
+   "id": "watches.marble-dial",
+   "name": "マーブル・ダイヤル",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/marble-dial.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#141214",
+    "strap": "#141214",
+    "dial": "#1c1b1d"
+   }
+  },
+  {
+   "id": "watches.champagne-chrono",
+   "name": "シャンパン・クロノ",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/champagne-chrono.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#d8c08a",
+    "strap": "#d8c08a",
+    "dial": "#141214"
+   }
+  },
+  {
+   "id": "watches.tourbillon-noir",
+   "name": "トゥールビヨン・ノワール",
+   "category": "watches",
+   "slot": "watch",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/watches/tourbillon-noir.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "case": "#141214",
+    "strap": "#141214",
+    "dial": "#d8c08a",
+    "glow": true
+   }
+  }
+ ]
+}
