@@ -4,6 +4,8 @@ COPY Lobby.html NOIR.html Lounge.html club.glb venue.glb noir-club.glb noir-deal
 COPY audio ./audio
 COPY art ./art
 COPY assets ./assets
+COPY velvet.cjs ./
+RUN node velvet.cjs
 USER node
 ENV PORT=8790
 EXPOSE 8790
