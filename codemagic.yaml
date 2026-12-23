@@ -1,7 +1,7 @@
 # Codemagic(クラウドのMac)で NOIR 9 のアプリを作る設定。Macがなくてもここで iOS をビルドして TestFlight に出せる。
 # 事前に本人がすること: Apple Developer Program 登録 → App Store Connect で API キー作成 → Codemagic の
 # Team integrations > Developer Portal にキーを「NOIR9 ASC」の名前で登録 → App Store Connect でアプリ(jp.noir9.poker)を作成。
-# 環境変数 NOIR_SERVER(サーバーの https アドレス)を Codemagic の Environment variables に入れる(グループ名 noir9)。
+# 接続先 NOIR_SERVER は下の vars に書いてある(Render の noir9.onrender.com)。
 workflows:
   ios-testflight:
     name: iOS TestFlight
@@ -10,8 +10,6 @@ workflows:
     integrations:
       app_store_connect: NOIR9 ASC
     environment:
-      groups:
-        - noir9
       node: 24
       xcode: latest
       ios_signing:
@@ -19,6 +17,7 @@ workflows:
         bundle_identifier: jp.noir9.poker
       vars:
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        NOIR_SERVER: https://noir9.onrender.com
     scripts:
       - name: ゲーム本体をビルド(接続先を埋め込む)
         script: |
@@ -66,12 +65,11 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
-      groups:
-        - noir9
       node: 24
       java: 21
       vars:
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        NOIR_SERVER: https://noir9.onrender.com
     scripts:
       - name: ゲーム本体をビルド
         script: |
