@@ -87,7 +87,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
  const MUCK=new T.Vector3(-.5,.012,-3.3)
- function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/520;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
+ function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
  p.o.position.lerpVectors(g.from,MUCK,a);p.o.position.y=g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.04
  p.o.rotation.set(Math.PI/2,0,g.ry+a*2.4,'XYZ');let s=g.sx*(1-a*.15);p.o.scale.set(s,s,s);p.shadow.visible=false;p.halo.visible=false
  if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return gone.length>0}
@@ -103,8 +103,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  function guardStep(now,handPieces){
  let open=club&&!simple&&peek.amt>.98&&peek.goal===1&&peek.key===main.dataset.hand&&handPieces.length===2&&handPieces.every(p=>p.o.visible)
  if(!open){guard.visible=false;guardKey='';return false}
- if(guardKey!==peek.key){guardKey=peek.key;guardAt=now+250;sfxAt('chip',.25+.33,.5,0,1.35)}
- let a=handPieces[0].o.position,b=handPieces[1].o.position,u=Math.min(1,Math.max(0,(now-guardAt)/330))
+ if(guardKey!==peek.key){guardKey=peek.key;guardAt=now+250;sfxAt('chip',.25+.25,.5,0,1.35)}
+ let a=handPieces[0].o.position,b=handPieces[1].o.position,u=Math.min(1,Math.max(0,(now-guardAt)/250))
  let o0=handPieces[0].o,s=o0.scale.x,lift=(.09+(1-u)**2*1.2+Math.abs(Math.sin(u*Math.PI*2))*(1-u)*.1)*s
  gn.set(0,0,1).applyQuaternion(o0.quaternion);gu.set(0,1,0).applyQuaternion(o0.quaternion)
  gc.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);if(gn.dot(gt.copy(cam0.position).sub(gc))<0)gn.negate()
@@ -173,7 +173,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 自分の手札: 手前に滑ってきたカードを、指で持ち上げて手元で表にする
  F={x:tx,z:tz};t0=p.start+FLY+140}
  }
- let u=Math.max(0,Math.min(1,(now-t0)/(p.peel?1500:F?620:500))),a=1-(1-u)**3
+ let u=Math.max(0,Math.min(1,(now-t0)/(p.peel?1500:F?620:450))),a=1-(1-u)**3
  if(on){
  // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
  let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78

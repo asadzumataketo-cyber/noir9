@@ -297,7 +297,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(focusSeat!=null&&focusSeat!==last.me&&now-focusAt>3500&&now-lastRiffle>3200){lastRiffle=now;riffle(focusSeat,now)
  if(Math.random()<.35&&last.seats.some(p=>p.seat===last.me&&!p.fold)){riffle(last.me,now+600);armCue('touch',450)}}},700)
  function riffle(seat,t0){riffles[seat]=t0;let a=prevAn['S'+seat],pan=a?Math.max(-.7,Math.min(.7,a.pos.x/8)):0
- for(let i=0;i<4;i++)sfxAt('chip',Math.max(0,(t0-performance.now())/1000)+.12+i*.22,.22,pan,1.25+i*.04)
+ for(let [dt,g,rt] of [[.02,.2,1.3],[.2,.26,1.2],[.5,.3,1.05]])sfxAt('chip',Math.max(0,(t0-performance.now())/1000)+dt,g,pan,rt)   // 分ける・はさむ・まとめる(0.16・0.30・0.18秒)
  cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  function shake(delay){if(simple)return;shakes.push(performance.now()+delay);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  const markers=[],marker=i=>{while(markers.length<=i){let g=new T.Group(),f=new T.Mesh(frameGeo,gold),c=new T.Mesh(coreGeo,obsidian);f.castShadow=c.castShadow=true;f.receiveShadow=true;g.add(f,c,new T.Mesh(textGeo,textMat));scene.add(g);markers.push(g)}return markers[i]}
@@ -430,11 +430,11 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  for(let r of ripples){if(!r.visible)continue;let u=(now-r.userData.t)/650;if(u>=1){r.visible=false;continue}if(u<0){r.material.opacity=0;motion=true;continue}motion=true;let s=.4+u*2.6;r.scale.set(s,s,s);r.material.opacity=(1-u)**2*(r.userData.gold?.9:.55)}
  for(let c of chips.values()){
  let p=c.to,tilt=0
- if(c.from){let dur=c.slide?560:c.lift>.3?500:320,u=(now-c.start)/dur
+ if(c.from){let dur=c.slide?600:c.lift>.3?500:320,u=(now-c.start)/dur
  if(u>=1){c.from=null;c.cur=null}
  else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}
  if(n[c.d]>=CAP)continue
- if(rifOn&&!c.from){let sk=c.key||(c.key=c.id.split(':')[0]),t0=sk[0]==='S'&&riffles[sk.slice(1)];if(t0){let u=(now-t0)/1300;if(u>1)delete riffles[sk.slice(1)];else if(u>0){motion=true;let h=hash(c.id+'r');if(h<.55){let w=Math.max(0,Math.sin((u*3-h*1.6)*Math.PI));p=tmp.copy(p);p.y+=w*H*1.8;p.x+=(h-.27)*w*.06;tilt=w*.12}}else motion=true}}
+ if(rifOn&&!c.from){let sk=c.key||(c.key=c.id.split(':')[0]),t0=sk[0]==='S'&&riffles[sk.slice(1)];if(t0){let u=(now-t0)/640;if(u>1)delete riffles[sk.slice(1)];else if(u>0){motion=true;let h=hash(c.id+'r');if(h<.55){let w=Math.max(0,Math.sin((u*3-h*1.6)*Math.PI));p=tmp.copy(p);p.y+=w*H*1.8;p.x+=(h-.27)*w*.06;tilt=w*.12}}else motion=true}}
  q.setFromEuler(e.set(tilt,c.ry,0));m4.compose(p,q,one);inst[c.d].setMatrixAt(n[c.d]++,m4)
  }
  inst.forEach((o,d)=>{o.count=n[d];o.instanceMatrix.needsUpdate=true});r.shadowMap.needsUpdate=true
