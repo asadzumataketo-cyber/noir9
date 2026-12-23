@@ -237,11 +237,65 @@
    }
   },
   {
+   "id": "hats.crown-bronze",
+   "name": "クラウン・ブロンズ",
+   "category": "hats",
+   "slot": "hat",
+   "description": "本人の Regalia の王冠(ブロンズ)",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/crown-bronze.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "color": "#a8693a",
+    "shape": "crown",
+    "glb": "regalia/Bronze.glb"
+   }
+  },
+  {
+   "id": "hats.crown-silver",
+   "name": "クラウン・シルバー",
+   "category": "hats",
+   "slot": "hat",
+   "description": "本人の Regalia の王冠(シルバー)",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/crown-silver.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 10,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "color": "#c9cdd3",
+    "shape": "crown",
+    "glb": "regalia/Silver.glb"
+   }
+  },
+  {
    "id": "hats.crown-noir",
    "name": "クラウン・ノワール",
    "category": "hats",
    "slot": "hat",
-   "description": "",
+   "description": "本人の Regalia の王冠(ノワール)",
    "rarity": "MYTHIC",
    "model": null,
    "texture": null,
@@ -254,13 +308,14 @@
    "starter": false,
    "published": true,
    "rig": "noir-rig-v1",
-   "order": 9,
+   "order": 11,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "color": "#d8c08a",
     "shape": "crown",
-    "glow": true
+    "glow": true,
+    "glb": "regalia/Noir.glb"
    }
   }
  ]

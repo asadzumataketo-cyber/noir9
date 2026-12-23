@@ -41,7 +41,14 @@ if (q !== 'low') {
   const load = url => new Promise((ok, ng) => new GLTFLoader().load(url, g => ok(g.scene), undefined, ng))
   Promise.all([load('noir-club.glb'), load('noir-guests.glb')]).then(([club, guests]) => {
     scene.useClub(club)
-    const ga = new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI })
+    const glbCache = new Map(), loadGlb = url => { if (!glbCache.has(url)) glbCache.set(url, load(url)); return glbCache.get(url) }
+    const ga = new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI }, loadGlb)
+    // トロフィーの棚の真ん中に本人の Regalia のトロフィー(Open)を飾る
+    loadGlb('regalia/Open.glb').then(o => {
+      const g = new T.Group(), ped = new T.Mesh(new T.CylinderGeometry(.2, .24, .95, 40), new T.MeshStandardMaterial({ color: '#0d0c0e', roughness: .25, metalness: .3 }))
+      ped.position.y = .475; ped.castShadow = ped.receiveShadow = true; const t = o.clone(true); t.position.y = .95; t.traverse(m => { if (m.isMesh) m.castShadow = true })
+      g.add(ped, t); g.position.set(0, 0, .8); scene.furn.trophies.add(g)
+    }).catch(() => {})
     avatar.root.removeFromParent(); scene.scene.add(ga.root); avatar = ga
     // 仮面の下の髪と顔は見えないので、「仮面と小物」の展示では帽子・サングラス・仮面の色を選ぶ
     PANELS.face = [['hats', '帽子'], ['eyewear', 'サングラス'], ['_custom', '仮面の色']]

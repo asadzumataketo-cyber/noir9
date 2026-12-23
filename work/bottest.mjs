@@ -12,7 +12,7 @@ import { Hand } from './multi.mjs'
 const cat = loadCatalog(fileURLToPath(new URL('./assets/cosmetics/manifests', import.meta.url)))
 // 台帳: 235種、カテゴリーごとの目標数、不正なし
 assert.equal(cat.errors.length, 0)
-assert.equal(cat.items.length, 235)
+assert.equal(cat.items.length, 237)
 for (const [k, c] of Object.entries(counts(cat))) assert.equal(c.total, CATEGORIES[k].target, k)
 const placeholders = cat.items.filter(i => i.art === 'placeholder').length
 // 初期配布: 全部位に1つ以上、アバター・衣装・髪型は複数の候補

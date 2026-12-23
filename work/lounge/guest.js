@@ -8,12 +8,15 @@ import { Avatar, mat } from './avatar.js'
 // 仮面の色(アバター設定の「肌」の番号で選ぶ)
 export const MASK = ['#0f2a2a', '#1c2740', '#2a1a12', '#3a0e16', '#141214', '#3b3d44']
 // 仮面の縁取りの金属(選んだアバターごと)
+// 王冠を載せる位置(仮面の付け根からの位置・大きさ・前後の傾き)
+export const CROWN = { pos: [0, .2, .02], scale: 1.45, tilt: -.08 }
 export const TRIM = ['#c9cdd3', '#d4ad62', '#b87333', '#e8e4dc', '#8d8f94', '#d9c39a']
 
 export class GuestAvatar extends Avatar {
   // src: noir-guests.glb の scene。seat: 置く位置(会場の座標)と向き
-  constructor(src, seat) {
+  constructor(src, seat, loadGlb = null) {
     super()
+    this.loadGlb = loadGlb
     const g = (src.getObjectByName('Guest_01') || src.getObjectByName('Guest 01')).clone(true)
     g.position.set(0, 0, 0); g.quaternion.identity()
     this.model = g
@@ -40,6 +43,19 @@ export class GuestAvatar extends Avatar {
     this.settings = { ...this.settings, ...settings }
     const c = MASK[this.settings.skin] || MASK[0], trim = TRIM[avatarLook.skin ?? 0] || TRIM[0]
     for (const k of Object.keys(this.mats)) { if (/^mask:Velvet/.test(k)) this.tint(k, c); if (/^mask:Silver/.test(k)) this.tint(k, trim) }
+  }
+  // 帽子: 台帳に glb があるもの(本人の Regalia の王冠)は本物のモデルを仮面の上に載せる。ほかは avatar.js の仮の帽子
+  setHat(look = null) {
+    const token = this.hatToken = (this.hatToken || 0) + 1
+    if (!look?.glb || !this.loadGlb) return super.setHat(look)
+    this.layer('hat', [])
+    this.loadGlb(look.glb).then(src => {
+      if (token !== this.hatToken) return            // 待っている間に別の帽子に替えた
+      const c = src.clone(true); c.traverse(o => { if (o.isMesh) o.castShadow = true })
+      // 王冠は接地面が原点・幅約0.24m。仮面の頭の上、両耳の間に収まる大きさにする
+      c.position.set(...CROWN.pos); c.scale.setScalar(CROWN.scale); c.rotation.x = CROWN.tilt
+      this.visor.add(c); this.layer('hat', [c])
+    }).catch(() => { if (token === this.hatToken) super.setHat(look) })
   }
   setFace() {}
   setHair() {}

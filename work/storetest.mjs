@@ -14,7 +14,7 @@ const roster = buildRoster(botPool(cat))
 const st = new Store(url, cat)
 await st.init(roster)
 await st.init(roster) // 2回目でも壊れない(移行は1回だけ)
-assert.equal((await st.q('select count(*)::int n from cosmetic_items')).rows[0].n, 235)
+assert.equal((await st.q('select count(*)::int n from cosmetic_items')).rows[0].n, 237)
 assert.equal((await st.q('select count(*)::int n from bot_profiles')).rows[0].n, 100)
 
 // 新規登録: 初期アイテムが入り、選んだアバターになる

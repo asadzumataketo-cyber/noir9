@@ -144,7 +144,9 @@ const rows = {
     ['bowler', 'ボウラー', E, 'pass_premium', { color: pal.black, shape: 'bowler' }],
     ['emerald-fedora', 'エメラルド・フェドラ', E, 'event', { color: pal.emerald, shape: 'fedora' }],
     ['top-hat', 'トップハット', L, 'ranking', { color: pal.black, shape: 'top' }],
-    ['crown-noir', 'クラウン・ノワール', M, 'ranking', { color: pal.champagne, shape: 'crown', glow: true }],
+    ['crown-bronze', 'クラウン・ブロンズ', E, 'ranking', { color: '#a8693a', shape: 'crown', glb: 'regalia/Bronze.glb' }, '本人の Regalia の王冠(ブロンズ)', { art: 'game' }],
+    ['crown-silver', 'クラウン・シルバー', L, 'ranking', { color: '#c9cdd3', shape: 'crown', glb: 'regalia/Silver.glb' }, '本人の Regalia の王冠(シルバー)', { art: 'game' }],
+    ['crown-noir', 'クラウン・ノワール', M, 'ranking', { color: pal.champagne, shape: 'crown', glow: true, glb: 'regalia/Noir.glb' }, '本人の Regalia の王冠(ノワール)', { art: 'game' }],
   ],
   frames: [
     ['matte-black', 'マットブラック', C, 'starter', { metal: pal.black, shape: 'circle' }],
