@@ -160,7 +160,7 @@ function draw(v){
  if(fresh)faces($('hand'),me.cards||[],0)
  // 席ごとの残高と今回の拠出を卓へ渡す(残高だけが変わる再参加・離席も拾う)
  let chipKey=v.phase+v.pot+v.seats.map(p=>p.seat+':'+p.cash+':'+p.bet+':'+p.fold).join()
- if(!old||fresh||old.chipKey!==chipKey||newEnd)table.update?.({multi:true,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
+ if(!old||fresh||old.chipKey!==chipKey||newEnd)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
  // 相手の番には、その席の方へカメラを少しだけ寄せる(シンプルモードでは動かさない)
  table.focus?.(!simple&&v.phase==='play'&&v.turn>=0&&v.turn!==v.me?v.turn:null)
  v.chipKey=chipKey

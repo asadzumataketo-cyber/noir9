@@ -107,6 +107,25 @@ export function setup(el){
  // メートル単位・卓面 0.83m なので、卓の半径 1.1m → 6.1 に合わせて拡大し、卓面を y=0 にそろえる。読めない時は上の簡易な椅子のまま
  let venue=null,dealer=null,venueOn=false
  let guests=null,guestRoot=null,heroRoot=null
+ // 自分の腕の動き(NOIR-Nine の Hero Left / Right のキーを短くしたもの)。bet=チップの山がある左の手で前へ押す、peek=両手で手札をのぞく
+ let arms=null,armAnim=[],armHand=null,armBet=0
+ const ARM={bet:{L:[.05,-.05,-.3],R:null,up:.26,hold:.14,down:.4},peek:{L:[.13,-.06,-.28],R:[-.13,-.06,-.28],up:.42,hold:.55,down:.5}}
+ function armCue(kind,delay=0){if(!arms||simple||!heroRoot?.visible)return;armAnim.push({kind,start:performance.now()+delay});cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
+ function armStep(now){
+ if(!arms)return false
+ let off={L:[0,0,0],R:[0,0,0]},live=false
+ armAnim=armAnim.filter(a=>{let c=ARM[a.kind],u=(now-a.start)/1000,tot=c.up+c.hold+c.down;if(u>=tot)return false;live=true;if(u<0)return true
+ let w=u<c.up?u/c.up:u<c.up+c.hold?1:1-(u-c.up-c.hold)/c.down;w=w*w*(3-2*w)
+ for(let s of ['L','R'])if(c[s])for(let i=0;i<3;i++)off[s][i]+=c[s][i]*w
+ return true})
+ for(let s of ['L','R']){let [o,b]=arms[s];o.position.set(b.x+off[s][0],b.y+off[s][1],b.z+off[s][2])}
+ return live}
+ // 手番の情報から腕を動かす: 新しいハンドで手札が来たら両手でのぞく、自分の賭けが増えたら左手で押す
+ function armWatch(s){
+ if(!s.seats||s.me==null)return
+ let me=s.seats.find(p=>p.seat===s.me),bet=me&&!me.fold?me.bet||0:0
+ if(s.no!==armHand){if(armHand!=null&&s.phase!=='end')armCue('peek',1300);armHand=s.no;armBet=bet;return}
+ if(bet>armBet&&s.phase!=='end')armCue('bet');armBet=bet}
  let clubOn=false,clubRoom=null,clubLoading=false
  function showGuests(s){if(!guests)return;let occ=new Set()
  if(s?.seats)for(let p of s.seats){let k=((p.seat-s.me)%9+9)%9;if(k)occ.add(k)}
@@ -153,7 +172,7 @@ export function setup(el){
  // 自分の腕と手袋(NOIR-Nine の Hero Left / Right)。卓の手前の縁に置いたまま
  new GLTFLoader().load(asset('noir-hero.glb'),d=>{let s=d.scene
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
- s.scale.setScalar(K);s.position.set(0,(-1.103-.12)*K,-.3*K);heroRoot=s;   // 座った目線(案B)で手袋が手前のレールの上に見えるよう、少し前と下へ
+ s.scale.setScalar(K);s.position.set(0,(-1.103-.12)*K,-.3*K);heroRoot=s;{let l=s.getObjectByName('Hero_Left'),r=s.getObjectByName('Hero_Right');if(l&&r)arms={L:[l,l.position.clone()],R:[r,r.position.clone()]}}   // 座った目線(案B)で手袋が手前のレールの上に見えるよう、少し前と下へ
 scene.add(s);lowSwap();draw()},undefined,()=>{})
  main.classList.add('venue');lowSwap();size()},undefined,()=>{clubLoading=false;oldVenue()})}
  if(level()!=='low')loadClub()
@@ -377,6 +396,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  cancelAnimationFrame(frame);let more=Math.abs(goal-pitch)>.001;pitch+=(goal-pitch)*.14
  if(foc.distanceToSquared(focGoal)>4e-5){foc.lerp(focGoal,simple?1:1-Math.exp(-dt/.16));more=true}else foc.copy(focGoal)
  if(motion){write(now);more=true}
+ if(armAnim.length&&armStep(now))more=true
  draw();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
  }
  el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw,k=>{if(!clubOn||level()==='low'||!guests?.[k]?.visible)return null;let [x,z]=GUEST_AT[9-k];return new T.Vector3(x*.6*K_CLUB,.03,z*.6*K_CLUB)});new ResizeObserver(size).observe(el);size();onQuality(size)
@@ -387,5 +407,5 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  return {angle(v){goal=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
  focus(seat){if(seat===focusSeat)return;focusSeat=seat;let a=seat==null?null:prevAn['S'+seat];focGoal.set(0,0,0);if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)},
  update(s,fly){
- last=s;aim();layout(s,!simple&&fly!==0&&chips.size>0);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}}
+ last=s;armWatch(s);aim();layout(s,!simple&&fly!==0&&chips.size>0);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}}
 }
