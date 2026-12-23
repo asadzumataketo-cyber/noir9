@@ -122,7 +122,7 @@ export class LoungeScene {
       const ms = Array.isArray(o.material) ? o.material : [o.material]
       o.material = ms.map(m => {
         if (m.name === 'Alabaster') return new T.MeshBasicMaterial({ color: new T.Color(1, .62, .32).multiplyScalar(1.5) })   // 照明の光る面
-        if (m.name === 'Baize') return new T.MeshStandardMaterial({ color: m.color.clone().multiplyScalar(1.6), roughness: .92, envMapIntensity: .4 })
+        if (m.name === 'Baize') return new T.MeshStandardMaterial({ name: 'Baize', color: m.color.clone().multiplyScalar(1.6), roughness: .92, envMapIntensity: .4 })
         m.envMapIntensity = .7; return m
       })
       if (o.material.length === 1) o.material = o.material[0]
