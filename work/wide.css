@@ -97,3 +97,15 @@ main.venue:has(#game:not([hidden])) #hall{visibility:hidden}
 /* NOIR-Club の一人称視点(座った目線): 名前の枠は、卓の奥のレールに沿った弧に並べる(左手前→奥→右手前)。中央の奥にはディーラーが立つ */
 main.club .seat:nth-child(1){--x:9%;--y:59%}main.club .seat:nth-child(2){--x:9%;--y:41%}main.club .seat:nth-child(3){--x:23%;--y:24%}main.club .seat:nth-child(4){--x:39%;--y:19%}main.club .seat:nth-child(5){--x:61%;--y:19%}main.club .seat:nth-child(6){--x:77%;--y:24%}main.club .seat:nth-child(7){--x:91%;--y:41%}main.club .seat:nth-child(8){--x:91%;--y:59%}
 main.club #banner{top:38%;left:18%;width:14%}
+
+/* トーナメント一覧・詳細タブ・レベルアップの帯(縦横どちらでも) */
+.badge{display:inline-block;font:700 .72em system-ui;border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:.1em;letter-spacing:.04em}
+.st-open{background:#2f7d4f;color:#fff}.st-late{background:#c88b22;color:#140c02}.st-run{background:#3a4a66;color:#e8eefc}.st-over{background:#4a4448;color:#cfc8cc}
+#tlist{max-height:52dvh;overflow:auto}
+dialog .trow{display:block;width:100%;text-align:left;line-height:1.45;padding:.6em .8em;min-height:0}dialog .trow small{opacity:.82}
+.tabs{display:flex;gap:4px;margin:.4em 0 .8em}.tabs button{flex:1;min-height:0;padding:.45em 0;margin:0;opacity:.62}.tabs button.on{opacity:1;border-color:#ffd77a;color:#ffe3a5}
+.btab{width:100%;border-collapse:collapse;font-size:.86em}.btab th,.btab td{padding:3px 6px;border-bottom:1px solid #ffffff1a;text-align:center}.btab tr.now td{background:#ffd77a26;color:#ffe3a5;font-weight:700}.btab tr.note td{font-size:.82em;color:#d7b779;border-bottom:1px dashed #d7b77955}
+#lvup{position:absolute;top:0;left:50%;translate:-50% -120%;z-index:20;white-space:nowrap;background:linear-gradient(90deg,#0a0a0c,#17130b 45%,#0a0a0c);color:#f6e2b0;border:1px solid #c9a24f;border-top:0;border-radius:0 0 10px 10px;padding:6px 18px;font:600 clamp(12px,2.6cqh,20px) system-ui;box-shadow:0 4px 14px #000a;pointer-events:none}
+#lvup b{color:#ffd77a;font-family:Georgia;letter-spacing:.12em}
+#lvup.show{animation:lvup 2.4s ease both}
+@keyframes lvup{0%{translate:-50% -120%}12%,85%{translate:-50% calc(env(safe-area-inset-top) + 11cqh)}100%{translate:-50% -120%}}
