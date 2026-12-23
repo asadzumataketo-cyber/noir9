@@ -10,6 +10,8 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 // 設計図 Noir-A01 の円卓は Ø2200 の正円(1単位 ≈ 180mm、半径6.1)。席の中心は半径1490mm ≈ 8.3
 // 卓は本人の NOIR-Club の楕円(横5.84m×奥3.84m)に合わせて横長。会場が読めない時の自前の卓も同じ形
 const SX=1.52,SEAT_R=8.3
+// NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置(NOIR-Host と同じ、卓の中心が原点、単位は NOIR-Club のまま)。伏せた手札はこの6割の所の卓の上に置く
+const GUEST_AT=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]],K_CLUB=6.1/1.92
 import {simple} from './fx.mjs'
 import {renderScale,useShadows,onQuality,level,asset,frameSample} from './mobile.mjs'
 import {pose} from './hall'
@@ -105,6 +107,7 @@ export function setup(el){
  // メートル単位・卓面 0.83m なので、卓の半径 1.1m → 6.1 に合わせて拡大し、卓面を y=0 にそろえる。読めない時は上の簡易な椅子のまま
  let venue=null,dealer=null,venueOn=false
  let guests=null,guestRoot=null,heroRoot=null
+ let clubOn=false,clubRoom=null,clubLoading=false
  function showGuests(s){if(!guests)return;let occ=new Set()
  if(s?.seats)for(let p of s.seats){let k=((p.seat-s.me)%9+9)%9;if(k)occ.add(k)}
  for(let k=1;k<9;k++)if(guests[k])guests[k].visible=occ.has(k)}
@@ -123,7 +126,6 @@ export function setup(el){
  main.classList.add('venue');r.shadowMap.needsUpdate=true;draw()},undefined,()=>{})
  // 本人の NOIR-Club(会場と楕円の卓が一体)。卓の上に作り込まれたチップとカードは外してある(noir-club.glb)。
  // 卓面(床から1.103m)を y=0、卓の奥行きの半径 1.92m を 6.1 に合わせる。自前の卓・レール・椅子は隠す。読めない時は前の会場に戻る
- let clubOn=false,clubRoom=null,clubLoading=false
  main.classList.add('club')   // 名前の枠の並びは、会場があってもなくても座った目線用
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset('noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()==='high'
@@ -144,7 +146,8 @@ export function setup(el){
  // 本人の NOIR-Nine の対戦相手8人(Guest 01〜08)。NOIR-Host と同じ置き方で、席が埋まっている所だけ出す。
  // Guest 01 は右手前、番号順に右奥→左奥→左手前。名前の枠の k 番目(左手前が1)は Guest (9-k)
  new GLTFLoader().load(asset('noir-guests.glb'),d=>{let s=d.scene;guests=[]
- for(let n=1;n<9;n++){let g=s.getObjectByName('Guest 0'+n);if(g)guests[9-n]=g}
+ for(let n=1;n<9;n++){let g=s.getObjectByName('Guest_0'+n)||s.getObjectByName('Guest 0'+n);   // three.js は名前の空白を _ に変える
+ if(g)guests[9-n]=g}
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
  s.scale.setScalar(K);s.position.set(0,-1.103*K,0);guestRoot=s;scene.add(s);showGuests(last);lowSwap();draw()},undefined,()=>{})
  // 自分の腕と手袋(NOIR-Nine の Hero Left / Right)。卓の手前の縁に置いたまま
@@ -376,7 +379,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(motion){write(now);more=true}
  draw();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
  }
- el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw);new ResizeObserver(size).observe(el);size();onQuality(size)
+ el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw,k=>{if(!clubOn||level()==='low'||!guests?.[k]?.visible)return null;let [x,z]=GUEST_AT[9-k];return new T.Vector3(x*.6*K_CLUB,.03,z*.6*K_CLUB)});new ResizeObserver(size).observe(el);size();onQuality(size)
  // シェーダーを先にまとめて用意する(初めてALL-IN印などが出た瞬間に止まらないように)
  {let m=marker(0),keep=[puck.visible,m.visible];puck.visible=m.visible=true;key.castShadow=true;inst.forEach(o=>o.count=1);casters.count=1;blobs.count=1
  let done=()=>{write(performance.now());draw()}

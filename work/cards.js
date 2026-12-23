@@ -2,7 +2,8 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
 import {asset} from './mobile.mjs'
-export function deck3d(scene,cam,el,tex,draw){
+// spot(k): 名前の枠 k 番目の人の伏せた手札を置く卓の上の位置(NOIR-Club で対戦相手が座っている時だけ。なければ名前の枠の所に浮かべる)
+export function deck3d(scene,cam,el,tex,draw,spot){
  // 実物のカード(63×88mm、角の丸み3mm)の比: 幅1に対して高さ1.397、角の丸み0.048。表・裏・側面を別のマテリアルにする
  const ASP=88/63
  let geo=(()=>{let w=.5,h=ASP/2,r=3/63,d=.028,sh=new T.Shape();sh.moveTo(-w+r,-h);sh.lineTo(w-r,-h);sh.quadraticCurveTo(w,-h,w,-h+r);sh.lineTo(w,h-r);sh.quadraticCurveTo(w,h,w-r,h);sh.lineTo(-w+r,h);sh.quadraticCurveTo(-w,h,-w,h-r);sh.lineTo(-w,-h+r);sh.quadraticCurveTo(-w,-h,-w+r,-h)
@@ -62,11 +63,11 @@ export function deck3d(scene,cam,el,tex,draw){
  let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
- p={o,shadow,c,el:e,id,i,flip,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(450,count++*65))}
+ p={o,shadow,c,el:e,id,i,flip,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
  let halo=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffdc7e,transparent:true,opacity:0,depthWrite:false}));halo.scale.set(1.095,1.065,.9);halo.position.z=-.018;o.add(halo);p.halo=halo;pieces.set(k,p)
  }
  for(let [k,p] of pieces)if(!live.has(k)){scene.remove(p.o,p.shadow);p.halo.material.dispose();pieces.delete(k)}
- request(1700)
+ request(spot?3300:1700)   // 配札は1枚ずつずらすので、最後の1枚が置かれるまで描き続ける
  }
  function request(ms){
  until=Math.max(until,performance.now()+ms)
@@ -82,11 +83,22 @@ export function deck3d(scene,cam,el,tex,draw){
  for(let p of pieces.values()){
  let {el:e,o,shadow,c,i,id}=p
  let b=e.getBoundingClientRect(),hand=id==='hand',mini=id.startsWith('seat')
+ let on=mini&&spot?spot(+id.slice(4)+1):null
  o.visible=shadow.visible=!!b.width
  let glow=e.getAnimations().some(a=>a.playState==='running'&&a.effect.getComputedTiming().progress!=null)
  p.halo.material.opacity=glow?.88:0;p.halo.visible=glow
  if(!b.width)continue
  let u=Math.max(0,Math.min(1,(now-p.start)/(p.peel?1500:500))),a=1-(1-u)**3
+ // 配る元: NOIR-Club ではディーラーの手元(卓の奥の中央)、それ以外は従来どおり右奥
+ let ox=spot?.2:.9,oz=spot?-5.7:-4.1
+ if(on){
+ // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
+ let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
+ target.set(on.x+tx*(i?.28:-.28),on.y,on.z+tz*(i?.28:-.28))
+ o.position.copy(target);o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);o.position.y+=Math.sin(u*Math.PI)*.9+.01*i
+ o.rotation.set(c==='?'?Math.PI/2:-Math.PI/2,0,yaw+(i?-.08:.08)-(1-a)*1.2,'XYZ');o.scale.set(sz,sz,sz)
+ shadow.visible=true;shadow.position.set(target.x+.03,.015,target.z+.05);shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(sz,sz,1)
+ continue}
  let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2,y=1-(b.top+b.height/2-rect.top)/rect.height*2
  v.set(x,y);ray.setFromCamera(v,cam)
  plane.constant=-(hand?.86+i*.055:mini?.63:.55)
@@ -101,7 +113,7 @@ export function deck3d(scene,cam,el,tex,draw){
  // 最後の1枚の演出(スクイーズ): 置いてから、ゆっくり端をめくって表にする
  let arc=p.peel?Math.sin(Math.min(1,u/.3)*Math.PI)*.15:Math.sin(u*Math.PI),turn=p.peel?Math.max(0,(u-.3)/.7):u,ease=turn<.7?turn*.35/.7:.35+(turn-.7)/.3*.65
  o.position.copy(target)
- if(!p.flip){o.position.x+=(.9-target.x)*(1-a);o.position.z+=(-4.1-target.z)*(1-a)}
+ if(!p.flip){o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a)}
  o.position.y+=arc*.79+.018
  o.rotation.set(z+arc*.25,c==='?'?Math.PI:(1-(p.peel?ease:u))*Math.PI,spin+arc*.15,'XYZ')
  o.scale.set(size,size*(hand||mini?1:1.03),size)
