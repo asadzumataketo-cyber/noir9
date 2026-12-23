@@ -249,6 +249,22 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  L.load(asset('art/button-dealer-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let m=new T.MeshStandardMaterial({map:t,roughness:.42,envMapIntensity:.5,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12});puckBody.material=[puckBody.material[0],m,puckBody.material[2]]
   L.load(asset('art/button-dealer-rim.webp'),u=>{u.colorSpace=T.SRGBColorSpace;puckBody.material=[new T.MeshStandardMaterial({map:u,roughness:.5}),m,puckBody.material[2]];draw()},undefined,()=>{});draw()},undefined,()=>{})}
  const CAP=700,inst=chipMats.map(m=>{let o=new T.InstancedMesh(chipGeo,m,CAP);o.count=0;o.frustumCulled=false;scene.add(o);return o})
+ // 本人の NOIR9-Regalia の黒曜チップ(OnyxTable.glb、直径39mm、縁に金の象嵌9つと中央の9)。高・中で使う。
+ // 地の色は額面ごとに変えて見分けられるようにし、金の象嵌は全額面で共通。低画質と読み込み失敗時は今のクレイチップのまま
+ // 見本の比較用に localStorage.noirChip で 'clay'(今のまま)・'onyx'(全部黒曜)・'jewel'(額面ごとの地色)を選べる
+ {const style=localStorage.noirChip||'jewel'
+ if(style!=='clay'&&level()!=='low')new GLTFLoader().load(asset('art/onyx-chip.glb'),g=>{let parts=[];g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)parts.push(o)});if(parts.length<2)return
+  // 1つのメッシュが金と黒の2つに分かれて届くので、まとめて1つの形(材質2つ)にする
+  let keep=n=>{let q=parts[n].geometry.clone().applyMatrix4(parts[n].matrixWorld);for(let a of Object.keys(q.attributes))if(a!=='position'&&a!=='normal')q.deleteAttribute(a);return q}
+  let geo=mergeGeometries(parts.map((p,n)=>keep(n)),true);if(!geo)return
+  let k=R/.0195;geo.scale(k,k,k);geo.computeBoundingBox();geo.translate(0,-geo.boundingBox.min.y,0)
+  let mats=parts.map(p=>p.material),gi=mats.findIndex(m=>/champagne/i.test(m.name)),bi=gi===0?1:0
+  let gold=new T.MeshStandardMaterial({color:mats[gi]?.color||0xe8b25a,metalness:.94,roughness:.22,envMapIntensity:1.5})
+  const tints=['#e8dfcc','#9a1626','#101318','#5c3796','#b5801f','#16805a','#bb4f1d']   // 10 象牙 / 50 ガーネット / 100 黒曜 / 500 アメジスト / 1000 琥珀 / 5000 マラカイト / 25000 カーネリアン
+  inst.forEach((o,d)=>{let c=style==='onyx'||d===2?mats[bi].color.clone():new T.Color(tints[d]).convertSRGBToLinear()
+   let body=new T.MeshStandardMaterial({color:c,metalness:d===0?0:.14,roughness:d===0?.5:.4,envMapIntensity:.8})
+   o.geometry=geo;o.material=mats.map((m,n)=>n===gi?gold:body)})
+  draw()},undefined,()=>{})}
  // 影を落とすのは山ごとの軽い円柱(画面には描かない)。チップ1枚ずつより影の計算がずっと軽い
  const casterGeo=new T.CylinderGeometry(R*.96,R*.96,1,14);casterGeo.translate(0,.5,0)
  const casters=new T.InstancedMesh(casterGeo,new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),CAP);casters.count=0;casters.castShadow=true;casters.frustumCulled=false;scene.add(casters)
