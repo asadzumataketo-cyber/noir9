@@ -97,3 +97,10 @@ main.venue:has(#game:not([hidden])) #hall{visibility:hidden}
 /* NOIR-Club の一人称視点(座った目線): 名前の枠は、卓の奥のレールに沿った弧に並べる(左手前→奥→右手前)。中央の奥にはディーラーが立つ */
 main.club .seat:nth-child(1){--x:9%;--y:59%}main.club .seat:nth-child(2){--x:9%;--y:41%}main.club .seat:nth-child(3){--x:23%;--y:24%}main.club .seat:nth-child(4){--x:39%;--y:19%}main.club .seat:nth-child(5){--x:61%;--y:19%}main.club .seat:nth-child(6){--x:77%;--y:24%}main.club .seat:nth-child(7){--x:91%;--y:41%}main.club .seat:nth-child(8){--x:91%;--y:59%}
 main.club #banner{top:38%;left:18%;width:14%}
+/* ドラッグで見回している間は、卓に重なる名前や表示を薄くする(離すと戻る) */
+main #seats,main #pot,main #street,main #banner,main #status{transition:opacity .25s}
+main.looking #seats,main.looking #pot,main.looking #street,main.looking #banner,main.looking #status{opacity:.12}
+main.looking #board{opacity:.12}
+/* ピーク: NOIR-Club では手札の上を上へドラッグして少しずつめくる(タップで開く) */
+main.card3d.peekable #hand{pointer-events:auto;touch-action:none;cursor:grab}
+main.peekwait #hand::after{content:'上へドラッグでめくる ・ タップで開く';position:absolute;left:50%;top:40%;z-index:3;padding:.2em .7em;border-radius:1em;background:rgba(0,0,0,.55);translate:-50% 0;font-size:min(2.6cqw,3.4cqh);color:#e8d9b0;opacity:.85;letter-spacing:.06em;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}

@@ -105,13 +105,25 @@ export function sfx(name, delay = 0) {
   if (!buf) { load(name); return }
   const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxGain); s.start(ctx.currentTime + delay)
 }
+// 配る音を1枚ずつ: 少し音量と高さを変え、配る先の左右に振る(NOIR-Nine の cues.json と同じ考え)
+export const dealMode = { perCard: false }
+export function sfxAt(name, delay = 0, gain = 1, pan = 0, rate = 1) {
+  if (!ctx || !sfxOn()) return
+  const buf = buffers.get(name)
+  if (!buf) { load(name); return }
+  const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate
+  const g = ctx.createGain(); g.gain.value = gain
+  let out = g
+  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p }
+  s.connect(g); out.connect(sfxGain); s.start(ctx.currentTime + delay)
+}
 const check = () => { sfx('check'); sfx('check', 0.15) } // 卓を2回叩く(0.15秒間隔)
 
 // 複数人卓: 前の状態と今の状態を比べて鳴らす
 export function fromMulti(old, v) {
   if (!v) return
   const fresh = !old || old.no !== v.no || old.id !== v.id
-  if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); sfx('deal', 0.45) } return }
+  if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); if (!dealMode.perCard) sfx('deal', 0.45) } return }
   if ((v.board?.length || 0) > (old.board?.length || 0)) sfx('turn')
   // 1回の更新で鳴らすのは一番強い動作だけ(オールインはベット音と重ねない)
   const rank = {'ALL IN': 5, RAISE: 4, BET: 4, CALL: 3, CHECK: 2, FOLD: 1}
