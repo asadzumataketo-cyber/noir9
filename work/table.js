@@ -104,6 +104,10 @@ export function setup(el){
  // 会場: 本人の Noir9.blend を変換した venue.glb(卓の上のカード・チップと自分の椅子は除いてある)。
  // メートル単位・卓面 0.83m なので、卓の半径 1.1m → 6.1 に合わせて拡大し、卓面を y=0 にそろえる。読めない時は上の簡易な椅子のまま
  let venue=null,dealer=null,venueOn=false
+ let guests=null,guestRoot=null,heroRoot=null
+ function showGuests(s){if(!guests)return;let occ=new Set()
+ if(s?.seats)for(let p of s.seats){let k=((p.seat-s.me)%9+9)%9;if(k)occ.add(k)}
+ for(let k=1;k<9;k++)if(guests[k])guests[k].visible=occ.has(k)}
  {const K=6.1/1.1,look={Brass:[.3,.9],Walnut:[.45,0],Ebony:[.38,0],Merlot:[.5,0],Silk:[.4,.6],Midnight:[.8,0],Ink:[.5,0],Jade:[.95,0],Ivory:[.5,0]}
  const oldVenue=()=>new GLTFLoader().load(asset('venue.glb'),g=>{
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();o.geometry.computeVertexNormals()
@@ -137,11 +141,22 @@ export function setup(el){
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&o.material.name!=='Brushed brass'&&o.material.name!=='Gilt'&&o.material.name!=='Alabaster')o.material=new T.MeshLambertMaterial({color:o.material.color})}})
  s.scale.setScalar(K);s.position.set(0,-1.103*K,-2.31*K);s.userData={mask,base:mask.rotation.clone(),club:1}
  if(dealer)scene.remove(dealer);dealer=s;scene.add(s);r.shadowMap.needsUpdate=true;draw()},undefined,()=>{})
+ // 本人の NOIR-Nine の対戦相手8人(Guest 01〜08)。NOIR-Host と同じ置き方で、席が埋まっている所だけ出す。
+ // Guest 01 は右手前、番号順に右奥→左奥→左手前。名前の枠の k 番目(左手前が1)は Guest (9-k)
+ new GLTFLoader().load(asset('noir-guests.glb'),d=>{let s=d.scene;guests=[]
+ for(let n=1;n<9;n++){let g=s.getObjectByName('Guest 0'+n);if(g)guests[9-n]=g}
+ s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
+ s.scale.setScalar(K);s.position.set(0,-1.103*K,0);guestRoot=s;scene.add(s);showGuests(last);lowSwap();draw()},undefined,()=>{})
+ // 自分の腕と手袋(NOIR-Nine の Hero Left / Right)。卓の手前の縁に置いたまま
+ new GLTFLoader().load(asset('noir-hero.glb'),d=>{let s=d.scene
+ s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
+ s.scale.setScalar(K);s.position.set(0,(-1.103-.12)*K,-.3*K);heroRoot=s;   // 座った目線(案B)で手袋が手前のレールの上に見えるよう、少し前と下へ
+scene.add(s);lowSwap();draw()},undefined,()=>{})
  main.classList.add('venue');lowSwap();size()},undefined,()=>{clubLoading=false;oldVenue()})}
  if(level()!=='low')loadClub()
  // 画質「低」(自動で下がった時も)は会場とディーラーを隠し、自前の軽い卓だけにする。戻したら会場を出す(まだなら読む)
  const lowSwap=()=>{let low=level()==='low';if(!clubOn){if(!low)loadClub();return}
- clubRoom.visible=!low;if(dealer)dealer.visible=!low;table.visible=low;railMeshes.forEach(o=>o.visible=low);main.classList.toggle('venue',!low);r.shadowMap.needsUpdate=true}
+ clubRoom.visible=!low;if(dealer)dealer.visible=!low;if(guestRoot)guestRoot.visible=!low;if(heroRoot)heroRoot.visible=!low;table.visible=low;railMeshes.forEach(o=>o.visible=low);main.classList.toggle('venue',!low);r.shadowMap.needsUpdate=true}
  onQuality(lowSwap)
  // ジャッカルのディーラー: 卓の奥、05と06の椅子の間の後ろに立つ(club.glb の仮面と上着だけを使う)
  new GLTFLoader().load(asset('club.glb'),g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
@@ -298,7 +313,7 @@ export function setup(el){
  const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296}
  let piles=[],taken=[],chips=new Map(),money={},shots=[],motion=false,prevAn={}
  function layout(s,animate){
- aim(true);let amt=amounts(s),an=anchors(s);aim();let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
+ aim(true);showGuests(s);let amt=amounts(s),an=anchors(s);aim();let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
  let down=Object.keys(money).filter(k=>(amt[k]||0)<money[k]&&chips.size)
  let fresh={},src=k=>{
  if(k[0]==='B'){let own='S'+k.slice(1);if(down.includes(own))return own}
