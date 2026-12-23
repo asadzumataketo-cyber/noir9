@@ -71,23 +71,31 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  club=!!spot&&[...main.querySelectorAll('#seats .seat')].some((s,n)=>spot(n+1))
  if(club&&dealt.some(p=>p.id==='hand')&&peek.key!==main.dataset.hand){peek.key=main.dataset.hand;peek.amt=peek.goal=0}
  if(club&&main.dataset.phase==='end')peek.goal=1
- main.classList.toggle('peekwait',club&&!simple&&peek.goal<1&&!!main.querySelector('#hand .card'))
+ main.classList.toggle('peekwait',club&&!simple&&peek.goal<1&&peek.key===main.dataset.hand&&!!main.querySelector('#hand .card'))
  main.classList.toggle('peekable',club&&!simple)
  dealMode.perCard=club&&!simple
  if(club&&dealt.length)schedule(dealt,now)
- for(let [k,p] of pieces)if(!live.has(k)){scene.remove(p.o,p.shadow);p.halo.material.dispose();pieces.delete(k)}
+ for(let [k,p] of pieces)if(!live.has(k)){pieces.delete(k)
+ // NOIR-Club: 消える札(フォールド・ハンドの終わり)はディーラーの方へ回りながら滑らせ、速さを落として止めてから消す
+ if(club&&!simple&&p.o.visible&&p.id!=='enemy'){gone.push({p,t:now+(p.id==='board'?120:0),from:p.o.position.clone(),ry:p.o.rotation.z,rx:p.o.rotation.x,sx:p.o.scale.x});continue}
+ scene.remove(p.o,p.shadow);p.halo.material.dispose()}
  request(spot?3300:1700)   // 配札は1枚ずつずらすので、最後の1枚が置かれるまで描き続ける
  }
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
- let club=false
+ let club=false,gone=[]
+ const MUCK=new T.Vector3(-.5,.012,-3.3)
+ function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/520;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
+ p.o.position.lerpVectors(g.from,MUCK,a);p.o.position.y=g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.04
+ p.o.rotation.set(Math.PI/2,0,g.ry+a*2.4,'XYZ');let s=g.sx*(1-a*.15);p.o.scale.set(s,s,s);p.shadow.visible=false;p.halo.visible=false
+ if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return gone.length>0}
  // ピーク(NOIR-Club): 自分の手札は伏せたまま届き、上へドラッグした分だけめくれる。タップで一気に開く/閉じる。ショーダウンでは自動で開く
  const peek={amt:0,goal:0,key:'',drag:false}
  function peekStep(){let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(peek.drag?.55:.22);return true}
  {let hand=document.getElementById('hand'),sy=0,sx=0,id=null,g0=0,moved=false
  if(hand){hand.addEventListener('pointerdown',e=>{if(!club||simple)return;id=e.pointerId;sy=e.clientY;sx=e.clientX;g0=peek.goal;moved=false;peek.drag=true;hand.setPointerCapture?.(id);e.preventDefault()})
  hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;let h=(hand.getBoundingClientRect().height||120)*1.1;peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})
- let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1);request(900)}
+ let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
  hand.addEventListener('pointerup',up);hand.addEventListener('pointercancel',up)}}
  const GAP=150,FLY=430,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
  function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return {x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
@@ -114,6 +122,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let cam=hooks.cam||cam0;cam.updateMatrixWorld()
  let now=performance.now()
  if(peekStep())request(120)
+ if(gone.length&&muckStep(now))request(120)
  for(let p of pieces.values()){
  let {el:e,o,shadow,c,i,id}=p
  let b=e.getBoundingClientRect(),hand=id==='hand',mini=id.startsWith('seat')

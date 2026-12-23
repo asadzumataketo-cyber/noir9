@@ -13,6 +13,7 @@ const SX=1.52,SEAT_R=8.3
 // NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置(NOIR-Host と同じ、卓の中心が原点、単位は NOIR-Club のまま)。伏せた手札はこの6割の所の卓の上に置く
 const GUEST_AT=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]],K_CLUB=6.1/1.92
 import {simple} from './fx.mjs'
+import {sfxAt} from './audio.mjs'
 import {renderScale,useShadows,onQuality,level,asset,frameSample} from './mobile.mjs'
 import {pose} from './hall'
 import {DENOMS,columns,ledger} from './chips.mjs'
@@ -56,6 +57,7 @@ export function setup(el){
  // 見回し: 配置やカードの位置合わせは正面の向き(camL)で行い、描く時だけ首を回した向きにする
  camL.copy(cam);camL.updateMatrixWorld()
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
+ if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
  function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();let k=renderScale(simple);r.setSize(Math.min(1750,w*k),Math.min(1400,h*k),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}draw()}
  // 奥のぼけ(重い)は画質「高」と「中」だけ。低とシンプルモードは普通に描く
@@ -271,6 +273,22 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  const allinText=tex(256,c=>{c.clearRect(0,0,256,80);c.fillStyle='#f3d27e';c.textAlign='center';c.font='bold 62px Georgia';c.fillText('ALL IN',128,62)},80)
  const textGeo=new T.PlaneGeometry(.62,.194);textGeo.rotateX(-Math.PI/2);textGeo.translate(0,.083,.1)
  const textMat=new T.MeshBasicMaterial({map:allinText,transparent:true,depthWrite:false})
+ // 波紋(チェックで卓を叩いた所、ALL IN の着地)。使い回しの輪を8つ
+ const ripples=[],ringGeo=new T.RingGeometry(.42,.5,48)
+ function ripple(at,gold,delay=0){if(simple)return;let r=ripples.find(x=>!x.visible);if(!r){if(ripples.length>=8)r=ripples[0];else{r=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));r.rotation.x=-Math.PI/2;scene.add(r);ripples.push(r)}}
+ r.material.color.set(gold?0xf2c66d:0xdfe8dc);r.position.set(at.x,.02,at.z);r.userData={t:performance.now()+delay,gold};r.visible=true;r.scale.setScalar(.4)}
+ // 席ごとの動作を前の状態と比べる: チェックは波紋(自分なら画面が少し揺れる)。音は audio.mjs が鳴らす
+ let actPrev={}
+ function actWatch(s,an){
+ if(!s.seats)return;let fresh=s.no!==actPrev.no
+ for(let p of s.seats){let old=actPrev[p.seat];actPrev[p.seat]=p.label
+ if(fresh||old===p.label||p.label!=='CHECK')continue
+ let a=an['S'+p.seat];if(!a)continue;let at=a.pos.clone().lerp(new T.Vector3(0,0,0),.35)
+ ripple(at,false,0);ripple(at,false,150)
+ if(p.seat===s.me)shake(0),shake(150)}
+ actPrev.no=s.no}
+ let shakes=[]
+ function shake(delay){if(simple)return;shakes.push(performance.now()+delay);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  const markers=[],marker=i=>{while(markers.length<=i){let g=new T.Group(),f=new T.Mesh(frameGeo,gold),c=new T.Mesh(coreGeo,obsidian);f.castShadow=c.castShadow=true;f.receiveShadow=true;g.add(f,c,new T.Mesh(textGeo,textMat));scene.add(g);markers.push(g)}return markers[i]}
 
  // 置き場所: 各席の表示位置から卓上へ光線を落として決める(視点や画面サイズが変わっても席に付いてくる)
@@ -353,7 +371,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296}
  let piles=[],taken=[],chips=new Map(),money={},shots=[],motion=false,prevAn={}
  function layout(s,animate){
- aim(true);showGuests(s);let amt=amounts(s),an=anchors(s);aim();let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
+ aim(true);showGuests(s);let amt=amounts(s),an=anchors(s);aim();if(animate)actWatch(s,an);else actPrev={no:s.no};let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
  let down=Object.keys(money).filter(k=>(amt[k]||0)<money[k]&&chips.size)
  let fresh={},src=k=>{
  if(k[0]==='B'){let own='S'+k.slice(1);if(down.includes(own))return own}
@@ -373,7 +391,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let to=new T.Vector3(base.x+(hash(id+'x')-.5)*.022,j*H*1.004,base.z+(hash(id+'y')-.5)*.022),c={d:col.d,to,ry:hash(id)*6.28,start:0,from:null}
  if(old){let at=old.cur||old.to;if(animate&&at.distanceToSquared(to)>1e-5){c.from=at.clone();c.start=now;c.lift=.12}}
  else if(animate&&grow){let s0=src(k);fresh[k]=(fresh[k]||0)+1
- let sa=s0&&(an[s0]||was[s0]);if(sa){c.from=sa.pos.clone().add(new T.Vector3((hash(id+'a')-.5)*.3,.05,(hash(id+'b')-.5)*.3));c.start=now+Math.min(420,(fresh[k]-1)*22)+(k[0]==='S'?260:0);c.lift=.55}
+ let sa=s0&&(an[s0]||was[s0]);if(sa){c.from=sa.pos.clone().add(new T.Vector3((hash(id+'a')-.5)*.3,.05,(hash(id+'b')-.5)*.3));c.start=now+Math.min(420,(fresh[k]-1)*22)+(k[0]==='S'?260:0);c.lift=.55;if(clubOn&&level()!=='low'){c.lift=k[0]==='S'?.16:.05;c.slide=1}}   // NOIR-Club: 放物線で投げず、フェルトに沿って低く滑らせる
  else if(money[k]!=null){c.from=to.clone().setY(to.y+.9);c.start=now+Math.min(300,j*20);c.lift=0}}
  next.set(id,c)
  }
@@ -385,7 +403,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let side=(f,k)=>{let [sx,sy]=screen(f.pos),[x1]=screen(f.pos.clone().add(new T.Vector3(1,0,0))),px=Math.abs(x1-sx);return search(sx,sy,[1.3,1.7,2.1,2.6].map(t=>t*px),obstacles(null),GAP*k,GAP*k*.9,taken)||f.pos.clone().addScaledVector(f.rad,GAP*1.5)}
  if(btn){puck.position.copy(an.D||side(btn,1.7));extra.push(puck.position)}
  let mi=0
- if(s.seats&&s.phase!=='end')for(let p of s.seats)if(p.label==='ALL IN'&&!p.fold){let st=an['S'+p.seat],f=an['B'+p.seat]||st;if(!f)continue;let m=marker(mi++);m.position.copy(st&&!p.cash?st.pos:side(f,2.3));m.visible=true;extra.push(m.position)}
+ if(s.seats&&s.phase!=='end')for(let p of s.seats)if(p.label==='ALL IN'&&!p.fold){let st=an['S'+p.seat],f=an['B'+p.seat]||st;if(!f)continue;let m=marker(mi++),was=m.visible;m.position.copy(st&&!p.cash?st.pos:side(f,2.3));m.userData.y0=m.position.y;if(!was&&animate&&!simple){m.userData.drop=now;m.userData.ry=m.rotation.y;sfxAt('check',.42,.9,0,.8);ripple(m.position,true,420)}m.visible=true;extra.push(m.position)}
  for(let i=mi;i<markers.length;i++)markers[i].visible=false
  targets.push(...extra)
  chips=next;money=amt;prevAn=an;piles=heights;shots=targets;el.dataset.chips=Object.values(amt).reduce((t,n)=>t+n,0)
@@ -394,11 +412,16 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  const m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),tmp=new T.Vector3(),blobScale=new T.Vector3(R*2.9,1,R*2.9)
  function write(now){
  let n=DENOMS.map(()=>0);motion=false
+ // ALL IN の三角プレート: 上から落ちて、小さく跳ねて止まる(0.42秒で着地の音)
+ for(let m of markers){let d=m.userData;if(!m.visible||d.drop==null)continue;let u=(now-d.drop)/700;if(u>=1){m.position.y=d.y0;m.rotation.set(0,d.ry||0,0);d.drop=null;continue}
+ motion=true;u=Math.max(0,u);let y=u<.6?(1-(u/.6)**2)*1.6:Math.abs(Math.sin((u-.6)/.4*Math.PI))*.18*(1-(u-.6)/.4);m.position.y=d.y0+y;m.rotation.set(Math.sin(u*9)*.25*(1-u),(d.ry||0)+(1-u)*1.4,0)}
+ // チェックの波紋: 叩いた所からフェルトの上に輪が広がって消える
+ for(let r of ripples){if(!r.visible)continue;let u=(now-r.userData.t)/650;if(u>=1){r.visible=false;continue}if(u<0){r.material.opacity=0;motion=true;continue}motion=true;let s=.4+u*2.6;r.scale.set(s,s,s);r.material.opacity=(1-u)**2*(r.userData.gold?.9:.55)}
  for(let c of chips.values()){
  let p=c.to,tilt=0
- if(c.from){let dur=c.lift>.3?500:320,u=(now-c.start)/dur
+ if(c.from){let dur=c.slide?560:c.lift>.3?500:320,u=(now-c.start)/dur
  if(u>=1){c.from=null;c.cur=null}
- else{motion=true;u=Math.max(0,u);let a=u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}
+ else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}
  if(n[c.d]>=CAP)continue
  q.setFromEuler(e.set(tilt,c.ry,0));m4.compose(p,q,one);inst[c.d].setMatrixAt(n[c.d]++,m4)
  }
@@ -415,6 +438,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(foc.distanceToSquared(focGoal)>4e-5){foc.lerp(focGoal,simple?1:1-Math.exp(-dt/.16));more=true}else foc.copy(focGoal)
  if(motion){write(now);more=true}
  if(armAnim.length&&armStep(now))more=true
+ if(shakes.length)more=true
  if(Math.abs(look.gy-look.yaw)+Math.abs(look.gp-look.pitch)>.0008){let k=look.drag?1-Math.exp(-dt/.05):1-Math.exp(-dt/.22);look.yaw+=(look.gy-look.yaw)*k;look.pitch+=(look.gp-look.pitch)*k;more=true}else{look.yaw=look.gy;look.pitch=look.gp}
  main.classList.toggle('looking',Math.abs(look.yaw)>.12||Math.abs(look.pitch)>.1)
  draw();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
