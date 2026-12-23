@@ -43,7 +43,8 @@ workflows:
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName NOIR 9" $PLIST
           sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" mobile/ios/App/App.xcodeproj/project.pbxproj
       - name: 署名の設定
-        script: xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+        script: |
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
       - name: ipa を作る
         script: |
           cd mobile/ios/App
