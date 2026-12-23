@@ -91,6 +91,25 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return gone.length>0}
  // ピーク(NOIR-Club): 自分の手札は伏せたまま届き、上へドラッグした分だけめくれる。タップで一気に開く/閉じる。ショーダウンでは自動で開く
  const peek={amt:0,goal:0,key:'',drag:false}
+ // カードプロテクター: 手札を開き終えたら、金のコインを2枚の上に「チャッ」と置く(新しいハンド・フォールドで消える)
+ const guard=new T.Group()
+ {let rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.05,40),new T.MeshStandardMaterial({color:0xc9a44c,metalness:.9,roughness:.32}))
+ let face=new T.Mesh(new T.CircleGeometry(.19,40),new T.MeshStandardMaterial({map:tex(128,g=>{g.fillStyle='#1b1712';g.fillRect(0,0,128,128);g.strokeStyle='#d9b45e';g.lineWidth=5;g.beginPath();g.arc(64,64,54,0,7);g.stroke();g.fillStyle='#e6c477';g.font='bold 64px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('N',64,68)}),metalness:.5,roughness:.4}))
+ face.rotation.x=-Math.PI/2;face.position.y=.026;guard.add(rim,face);rim.castShadow=true;guard.visible=false;scene.add(guard)}
+ let guardAt=0,guardKey=''
+ const gn=new T.Vector3(),gu=new T.Vector3(),gc=new T.Vector3(),gt=new T.Vector3()
+ function guardStep(now,handPieces){
+ let open=club&&!simple&&peek.amt>.98&&peek.goal===1&&peek.key===main.dataset.hand&&handPieces.length===2&&handPieces.every(p=>p.o.visible)
+ if(!open){guard.visible=false;guardKey='';return false}
+ if(guardKey!==peek.key){guardKey=peek.key;guardAt=now+250;sfxAt('chip',.25+.33,.5,0,1.35)}
+ let a=handPieces[0].o.position,b=handPieces[1].o.position,u=Math.min(1,Math.max(0,(now-guardAt)/330))
+ let o0=handPieces[0].o,s=o0.scale.x,lift=(.09+(1-u)**2*1.2+Math.abs(Math.sin(u*Math.PI*2))*(1-u)*.1)*s
+ gn.set(0,0,1).applyQuaternion(o0.quaternion);gu.set(0,1,0).applyQuaternion(o0.quaternion)
+ gc.set((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);if(gn.dot(gt.copy(cam0.position).sub(gc))<0)gn.negate()
+ {let f=Math.max(a.dot(gn),b.dot(gn));gc.addScaledVector(gn,f-gc.dot(gn))}   // 手前側の札の面より前に置く
+ guard.visible=u>0;guard.scale.setScalar(s*1.05);guard.position.copy(gc).addScaledVector(gn,lift).addScaledVector(gu,-ASP*.22*s)
+ guard.quaternion.setFromUnitVectors(gt.set(0,1,0),gn)
+ return u<1}
  function peekStep(){let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(peek.drag?.55:.22);return true}
  {let hand=document.getElementById('hand'),sy=0,sx=0,id=null,g0=0,moved=false
  if(hand){hand.addEventListener('pointerdown',e=>{if(!club||simple)return;id=e.pointerId;sy=e.clientY;sx=e.clientX;g0=peek.goal;moved=false;peek.drag=true;hand.setPointerCapture?.(id);e.preventDefault()})
@@ -123,6 +142,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let now=performance.now()
  if(peekStep())request(120)
  if(gone.length&&muckStep(now))request(120)
+ let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
  for(let p of pieces.values()){
  let {el:e,o,shadow,c,i,id}=p
  let b=e.getBoundingClientRect(),hand=id==='hand',mini=id.startsWith('seat')
