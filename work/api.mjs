@@ -5,6 +5,7 @@
 //   GET  /api/me                 自分の所持品・装備・アバター
 //   POST /api/equip {change}     装備の変更(試着はブラウザ内だけで、確定したときにここへ送る)
 //   POST /api/avatar {settings}  顔・肌・髪色・体型など
+//   GET  /api/wallet             保有チップ(ゲーム内通貨)の残高
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
@@ -54,7 +55,9 @@ export function createApi({ store, catalog, allowOrigin }) {
       const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
       const user = await store.auth(auth)
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
-      if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); return send(200, await store.me(user)) }
+      if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); return send(200, { ...await store.me(user), wallet: await store.wallet(user.id) }) }
+      // 保有チップ(ゲーム内通貨)の残高。読むたびに1日1回の補充を確かめる
+      if (path === '/api/wallet' && req.method === 'GET') return send(200, await store.wallet(user.id))
       if (path === '/api/equip' && req.method === 'POST') {
         const r = await store.equip(user, body.change)
         return r.ok ? send(200, await store.me(user)) : send(400, { error: r.error })
