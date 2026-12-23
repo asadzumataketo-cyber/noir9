@@ -93,3 +93,6 @@ dialog .row button small{font-size:.8em}
 /* 対戦中だけ奥をぼかす。会場を卓の側で描くときは後ろの #hall は隠れるので描かない(ロビーに戻ったらぼかしも外す) */
 main.dof:not(.venue):has(#game:not([hidden])) #hall{filter:blur(1.2px) brightness(.92)}
 main.venue:has(#game:not([hidden])) #hall{visibility:hidden}
+
+/* NOIR-Club の一人称視点: 名前の枠は、卓の奥のレールに沿った弧に並べる(左手前→奥→右手前) */
+main.club .seat:nth-child(1){--x:10%;--y:62%}main.club .seat:nth-child(2){--x:10%;--y:38%}main.club .seat:nth-child(3){--x:21%;--y:20%}main.club .seat:nth-child(4){--x:39%;--y:13%}main.club .seat:nth-child(5){--x:61%;--y:13%}main.club .seat:nth-child(6){--x:79%;--y:20%}main.club .seat:nth-child(7){--x:90%;--y:38%}main.club .seat:nth-child(8){--x:90%;--y:62%}

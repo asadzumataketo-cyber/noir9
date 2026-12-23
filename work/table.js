@@ -8,7 +8,8 @@ import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 // 設計図 Noir-A01 の円卓は Ø2200 の正円(1単位 ≈ 180mm、半径6.1)。席の中心は半径1490mm ≈ 8.3
-const SX=1,SEAT_R=8.3
+// 卓は本人の NOIR-Club の楕円(横5.84m×奥3.84m)に合わせて横長。会場が読めない時の自前の卓も同じ形
+const SX=1.52,SEAT_R=8.3
 import {simple} from './fx.mjs'
 import {renderScale,useShadows,onQuality,level,asset} from './mobile.mjs'
 import {pose} from './hall'
@@ -29,7 +30,9 @@ export function setup(el){
  composer.addPass(new RenderPass(scene,cam));composer.addPass(blur);composer.addPass(new OutputPass())
  main.classList.toggle('dof',!simple)
  // 低い着席目線: 自分の席の少し上から卓を見る。相手の番にはその席の方へ少しだけ寄る(foc)
- const PITCHES=[.36,.48,.28],EYE={d:17,z:1.6,w:6.3}
+ // 一人称の視点: 本人の NOIR-Club.blend のカメラ(卓の手前の席、床から2.32m・卓面から1.22m、下向き22.4°、縦の画角52.8°)を卓の単位に直したもの
+ // d=目から卓面の注視点までの距離、z=注視点の奥行き、w=その距離での横の半分の幅。視点ボタンの残り2つは少し高い・低い
+ const PITCHES=[.391,.5,.3],EYE={d:10.18,z:-.69,w:10.9}
  let pitch=PITCHES[0],goal=pitch,frame,tickAt=0,last=null,foc=new T.Vector3(),focGoal=new T.Vector3(),focusSeat=null
  function aim(neutral){
  let f=neutral?0:1,tx=foc.x*f,tz=EYE.z+foc.z*f,d=EYE.d*(1-.05*f*Math.min(1,foc.length()/.6))
@@ -89,7 +92,7 @@ export function setup(el){
  woodMap.wrapS=T.RepeatWrapping;woodMap.repeat.set(8,1)
  const brass=new T.MeshStandardMaterial({color:0xd4a95e,roughness:.27,metalness:1})
  const rails=[[6.46,.36,-.05,new T.MeshPhysicalMaterial({map:leatherMap,bumpMap:leatherBump,bumpScale:.9,roughness:.5,clearcoat:.4,clearcoatRoughness:.38,sheen:.3,sheenRoughness:.6,sheenColor:new T.Color(0x6a5a50)})],[6.1,.055,.1,brass],[6.74,.08,.14,new T.MeshPhysicalMaterial({map:woodMap,roughness:.42,clearcoat:.85,clearcoatRoughness:.2})],[6.36,.015,.31,brass]]
- for(let [rad,t,h,m] of rails){let o=mesh(new T.TorusGeometry(rad,t,24,160),m,0,h,0);o.rotation.x=-Math.PI/2;o.scale.x=SX;o.castShadow=o.receiveShadow=true}
+ const railMeshes=[];for(let [rad,t,h,m] of rails){let o=mesh(new T.TorusGeometry(rad,t,24,160),m,0,h,0);o.rotation.x=-Math.PI/2;o.scale.x=SX;o.castShadow=o.receiveShadow=true;railMeshes.push(o)}
  // ワインレッドの椅子9脚(設計図は8脚、NOIR 9 に合わせて9脚)。座面は卓面より低く、背もたれの上が奥の席でレールの上に見える
  const chairMat=new T.MeshPhysicalMaterial({color:0x5c1020,roughness:.46,clearcoat:.3,clearcoatRoughness:.4,bumpMap:leatherBump,bumpScale:.6}),baseMat=new T.MeshStandardMaterial({color:0x17120f,roughness:.35,metalness:.6})
  const chairs=[...Array(9)].map(()=>{let g=new T.Group(),seat=new T.Mesh(new RoundedBoxGeometry(2.7,.55,2.5,3,.18),chairMat),back=new T.Mesh(new RoundedBoxGeometry(2.6,3.1,.5,3,.2),chairMat),post=new T.Mesh(new T.CylinderGeometry(.16,.2,1.9,12),baseMat),foot=new T.Mesh(new T.CylinderGeometry(1.05,1.1,.12,24),baseMat)
@@ -99,8 +102,9 @@ export function setup(el){
  // 会場: 本人の Noir9.blend を変換した venue.glb(卓の上のカード・チップと自分の椅子は除いてある)。
  // メートル単位・卓面 0.83m なので、卓の半径 1.1m → 6.1 に合わせて拡大し、卓面を y=0 にそろえる。読めない時は上の簡易な椅子のまま
  let venue=null,dealer=null,venueOn=false
+ const DEALER_Z=9.5
  {const K=6.1/1.1,look={Brass:[.3,.9],Walnut:[.45,0],Ebony:[.38,0],Merlot:[.5,0],Silk:[.4,.6],Midnight:[.8,0],Ink:[.5,0],Jade:[.95,0],Ivory:[.5,0]}
- if(level()!=='low')new GLTFLoader().load(asset('venue.glb'),g=>{
+ const oldVenue=()=>new GLTFLoader().load(asset('venue.glb'),g=>{
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();o.geometry.computeVertexNormals()
  let m
  if(n==='Opal')m=new T.MeshBasicMaterial({color:c.multiplyScalar(1.6)})               // 吊照明の光る部分
@@ -112,10 +116,24 @@ export function setup(el){
  g.scene.scale.setScalar(K);g.scene.position.y=-.83*K;scene.add(g.scene);venue=g.scene;venueOn=true
  chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
  main.classList.add('venue');r.shadowMap.needsUpdate=true;draw()},undefined,()=>{})
+ // 本人の NOIR-Club(会場と楕円の卓が一体)。卓の上に作り込まれたチップとカードは外してある(noir-club.glb)。
+ // 卓面(床から1.103m)を y=0、卓の奥行きの半径 1.92m を 6.1 に合わせる。自前の卓・レール・椅子は隠す。読めない時は前の会場に戻る
+ if(level()!=='low')new GLTFLoader().load(asset('noir-club.glb'),g=>{
+ const K=6.1/1.92,hi=level()==='high'
+ g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone()
+ if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
+ if(n==='Baize'){o.material=new T.MeshStandardMaterial({color:c.multiplyScalar(1.6),roughness:.92,envMapIntensity:.4});o.receiveShadow=true;return}
+ if(n==='Foil'){o.material=new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.6,envMapIntensity:.8});o.receiveShadow=true;return}
+ if(hi||n==='Brushed brass'){o.material.envMapIntensity=.7;return}   // 画質「高」は本人の材質のまま
+ o.material=new T.MeshLambertMaterial({color:c})})                     // 「中」は軽い材質
+ g.scene.scale.setScalar(K);g.scene.position.y=-1.103*K;scene.add(g.scene);venue=g.scene;venueOn=true
+ table.visible=false;railMeshes.forEach(o=>o.visible=false);chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
+ if(dealer)dealer.position.set(0,-3.4,-DEALER_Z)
+ main.classList.add('venue','club');size()},undefined,oldVenue)
  // ジャッカルのディーラー: 卓の奥、05と06の椅子の間の後ろに立つ(club.glb の仮面と上着だけを使う)
- new GLTFLoader().load('/club.glb',g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
+ new GLTFLoader().load(asset('club.glb'),g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
  dealer=new T.Group();dealer.add(suit,mask);g.scene.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.metalness=Math.min(.5,o.material.metalness);o.material.emissive?.copy(o.material.color).multiplyScalar(.12)}})  // 明かりを足すと卓全体の計算が増えるので、ほんの少し自分で光らせる
- dealer.scale.setScalar(.62);dealer.position.set(0,-3.4,-16.5);dealer.userData={mask,suit};scene.add(dealer);draw()},undefined,()=>{})}
+ dealer.scale.setScalar(.62);dealer.position.set(0,-3.4,main.classList.contains('club')?-DEALER_Z:-16.5);dealer.userData={mask,suit};scene.add(dealer);draw()},undefined,()=>{})}
  // ディーラーの視線: 誰かが動いた直後の約2.5秒だけ顔を向けて描き直す。それ以外は止めて、卓全体を描き直す回数を増やさない(電池と発熱のため)
  let lastWake=-1
  setInterval(()=>{if(!dealer||simple||document.hidden||!el.offsetParent||!venueOn)return
