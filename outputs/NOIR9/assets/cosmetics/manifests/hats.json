@@ -1,0 +1,267 @@
+{
+ "category": "hats",
+ "version": 1,
+ "items": [
+  {
+   "id": "hats.flat-cap",
+   "name": "フラットキャップ",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/flat-cap.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#2b2a2c",
+    "shape": "cap"
+   }
+  },
+  {
+   "id": "hats.beanie",
+   "name": "ニット帽",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/beanie.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "beanie"
+   }
+  },
+  {
+   "id": "hats.fedora-black",
+   "name": "ブラック・フェドラ",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/fedora-black.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "fedora"
+   }
+  },
+  {
+   "id": "hats.trilby-grey",
+   "name": "グレー・トリルビー",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/trilby-grey.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#5a5a5e",
+    "shape": "trilby"
+   }
+  },
+  {
+   "id": "hats.beret",
+   "name": "ベレー",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/beret.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#6e1f2a",
+    "shape": "beret"
+   }
+  },
+  {
+   "id": "hats.panama",
+   "name": "パナマ",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/panama.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#e9e0cc",
+    "shape": "fedora"
+   }
+  },
+  {
+   "id": "hats.bowler",
+   "name": "ボウラー",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/bowler.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "bowler"
+   }
+  },
+  {
+   "id": "hats.emerald-fedora",
+   "name": "エメラルド・フェドラ",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/emerald-fedora.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#1f5a45",
+    "shape": "fedora"
+   }
+  },
+  {
+   "id": "hats.top-hat",
+   "name": "トップハット",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/top-hat.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "top"
+   }
+  },
+  {
+   "id": "hats.crown-noir",
+   "name": "クラウン・ノワール",
+   "category": "hats",
+   "slot": "hat",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hats/crown-noir.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#d8c08a",
+    "shape": "crown",
+    "glow": true
+   }
+  }
+ ]
+}

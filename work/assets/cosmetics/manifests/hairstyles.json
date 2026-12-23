@@ -1,0 +1,384 @@
+{
+ "category": "hairstyles",
+ "version": 1,
+ "items": [
+  {
+   "id": "hairstyles.short-crop",
+   "name": "ショートクロップ",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/short-crop.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "crop"
+   }
+  },
+  {
+   "id": "hairstyles.side-part",
+   "name": "サイドパート",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/side-part.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "part"
+   }
+  },
+  {
+   "id": "hairstyles.bob",
+   "name": "ボブ",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/bob.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "bob"
+   }
+  },
+  {
+   "id": "hairstyles.long-straight",
+   "name": "ロングストレート",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/long-straight.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "long"
+   }
+  },
+  {
+   "id": "hairstyles.buzz",
+   "name": "バズカット",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/buzz.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "buzz"
+   }
+  },
+  {
+   "id": "hairstyles.slick-back",
+   "name": "スリックバック",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/slick-back.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "slick"
+   }
+  },
+  {
+   "id": "hairstyles.curls",
+   "name": "カール",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/curls.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "curls"
+   }
+  },
+  {
+   "id": "hairstyles.ponytail",
+   "name": "ポニーテール",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/ponytail.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "pony"
+   }
+  },
+  {
+   "id": "hairstyles.undercut",
+   "name": "アンダーカット",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/undercut.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "undercut"
+   }
+  },
+  {
+   "id": "hairstyles.braids",
+   "name": "ブレイズ",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/braids.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "braids"
+   }
+  },
+  {
+   "id": "hairstyles.bun",
+   "name": "シニヨン",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/bun.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 10,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "bun"
+   }
+  },
+  {
+   "id": "hairstyles.waves",
+   "name": "ウェーブ",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/waves.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 11,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "waves"
+   }
+  },
+  {
+   "id": "hairstyles.pompadour",
+   "name": "ポンパドール",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/pompadour.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 12,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "pomp"
+   }
+  },
+  {
+   "id": "hairstyles.silver-fox",
+   "name": "シルバーフォックス",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/silver-fox.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 13,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "slick",
+    "tint": "#bfc3c8"
+   }
+  },
+  {
+   "id": "hairstyles.noir-flame",
+   "name": "ノワール・フレイム",
+   "category": "hairstyles",
+   "slot": "hair",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/hairstyles/noir-flame.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 14,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "shape": "waves",
+    "tint": "#7a1f22",
+    "glow": true
+   }
+  }
+ ]
+}

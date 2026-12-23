@@ -1,0 +1,271 @@
+{
+ "category": "backgrounds",
+ "version": 1,
+ "items": [
+  {
+   "id": "backgrounds.lounge-dark",
+   "name": "ラウンジ・ダーク",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/lounge-dark.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#141214",
+    "b": "#2b2a2c"
+   }
+  },
+  {
+   "id": "backgrounds.felt-green",
+   "name": "フェルト・グリーン",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/felt-green.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#0c2018",
+    "b": "#1f5a45"
+   }
+  },
+  {
+   "id": "backgrounds.walnut",
+   "name": "ウォルナット",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/walnut.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#20150e",
+    "b": "#4a3426"
+   }
+  },
+  {
+   "id": "backgrounds.marble-bg",
+   "name": "黒大理石",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/marble-bg.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#1c1b1d",
+    "b": "#2a2a2c",
+    "pattern": "marble"
+   }
+  },
+  {
+   "id": "backgrounds.brass-lines",
+   "name": "ブラス・ライン",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/brass-lines.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#141214",
+    "b": "#b08a4a",
+    "pattern": "lines"
+   }
+  },
+  {
+   "id": "backgrounds.night-city",
+   "name": "ナイト・シティ",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/night-city.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#0a0d16",
+    "b": "#1c2740"
+   }
+  },
+  {
+   "id": "backgrounds.velvet-curtain",
+   "name": "ベルベット・カーテン",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/velvet-curtain.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#1a0709",
+    "b": "#6e1f2a"
+   }
+  },
+  {
+   "id": "backgrounds.champagne-glow",
+   "name": "シャンパン・グロー",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/champagne-glow.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#141214",
+    "b": "#d8c08a"
+   }
+  },
+  {
+   "id": "backgrounds.vault",
+   "name": "ヴォールト",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/vault.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#0d0d0f",
+    "b": "#bfc3c8",
+    "pattern": "lines"
+   }
+  },
+  {
+   "id": "backgrounds.royal-s1-bg",
+   "name": "ROYAL NOIR S1",
+   "category": "backgrounds",
+   "slot": "background",
+   "description": "シーズン1限定",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/backgrounds/royal-s1-bg.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium",
+    "season": "2027-01"
+   },
+   "season": "2027-01",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "a": "#060607",
+    "b": "#d8c08a",
+    "glow": true
+   }
+  }
+ ]
+}

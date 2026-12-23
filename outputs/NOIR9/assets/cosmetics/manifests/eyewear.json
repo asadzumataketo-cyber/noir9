@@ -1,0 +1,277 @@
+{
+ "category": "eyewear",
+ "version": 1,
+ "items": [
+  {
+   "id": "eyewear.round-black",
+   "name": "ラウンド・ブラック",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/round-black.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#141214",
+    "rim": "#141214",
+    "shape": "round"
+   }
+  },
+  {
+   "id": "eyewear.square-tort",
+   "name": "スクエア・べっ甲",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/square-tort.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#2a1a10",
+    "rim": "#5a3a22",
+    "shape": "square"
+   }
+  },
+  {
+   "id": "eyewear.aviator-gold",
+   "name": "アビエーター・ゴールド",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/aviator-gold.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#3a3528",
+    "rim": "#d8c08a",
+    "shape": "aviator"
+   }
+  },
+  {
+   "id": "eyewear.cat-eye",
+   "name": "キャットアイ",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/cat-eye.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#141214",
+    "rim": "#141214",
+    "shape": "cat"
+   }
+  },
+  {
+   "id": "eyewear.clubmaster",
+   "name": "クラブマスター",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/clubmaster.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#222",
+    "rim": "#b08a4a",
+    "shape": "club"
+   }
+  },
+  {
+   "id": "eyewear.emerald-tint",
+   "name": "エメラルド・ティント",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/emerald-tint.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#1f5a45",
+    "rim": "#bfc3c8",
+    "shape": "round"
+   }
+  },
+  {
+   "id": "eyewear.shield",
+   "name": "シールド",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/shield.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#111",
+    "rim": "#bfc3c8",
+    "shape": "shield"
+   }
+  },
+  {
+   "id": "eyewear.rose-lens",
+   "name": "ローズ・レンズ",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/rose-lens.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#c9907a",
+    "rim": "#d8c08a",
+    "shape": "square"
+   }
+  },
+  {
+   "id": "eyewear.dealer-shade",
+   "name": "ディーラーズ・シェード",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/dealer-shade.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#080808",
+    "rim": "#d8c08a",
+    "shape": "aviator"
+   }
+  },
+  {
+   "id": "eyewear.noir-mirror",
+   "name": "ノワール・ミラー",
+   "category": "eyewear",
+   "slot": "eyewear",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/eyewear/noir-mirror.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "lens": "#c9c9cc",
+    "rim": "#141214",
+    "shape": "shield",
+    "glow": true
+   }
+  }
+ ]
+}

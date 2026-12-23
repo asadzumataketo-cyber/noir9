@@ -1,0 +1,135 @@
+{
+ "category": "winfx",
+ "version": 1,
+ "items": [
+  {
+   "id": "winfx.win-classic",
+   "name": "クラシック",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "今の勝利演出",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/winfx/win-classic.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "fx": "sparkle"
+   }
+  },
+  {
+   "id": "winfx.win-champagne",
+   "name": "シャンパン",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/winfx/win-champagne.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "bubbles",
+    "color": "#d8c08a"
+   }
+  },
+  {
+   "id": "winfx.win-emerald",
+   "name": "エメラルドの光",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/winfx/win-emerald.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "beam",
+    "color": "#1f5a45"
+   }
+  },
+  {
+   "id": "winfx.win-gold-rain",
+   "name": "ゴールドレイン",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/winfx/win-gold-rain.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "rain",
+    "color": "#d8c08a"
+   }
+  },
+  {
+   "id": "winfx.win-royal",
+   "name": "ロイヤル・ノワール",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/winfx/win-royal.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "crown",
+    "color": "#d8c08a"
+   }
+  }
+ ]
+}

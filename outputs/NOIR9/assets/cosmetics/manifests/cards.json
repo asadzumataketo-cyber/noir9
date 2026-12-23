@@ -1,0 +1,260 @@
+{
+ "category": "cards",
+ "version": 1,
+ "items": [
+  {
+   "id": "cards.classic-2",
+   "name": "NOIR クラシック(2色)",
+   "category": "cards",
+   "slot": "cards",
+   "description": "今の卓で使っているカード",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/classic-2.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "deck": "current-2"
+   }
+  },
+  {
+   "id": "cards.classic-4",
+   "name": "NOIR クラシック(4色)",
+   "category": "cards",
+   "slot": "cards",
+   "description": "スートごとに色を分けた見やすい版",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/classic-4.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "deck": "current-4"
+   }
+  },
+  {
+   "id": "cards.jackal",
+   "name": "ジャッカル",
+   "category": "cards",
+   "slot": "cards",
+   "description": "以前のジャッカル版の絵札",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/jackal.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "source",
+   "look": {
+    "back": "#7a1f22"
+   }
+  },
+  {
+   "id": "cards.minimal",
+   "name": "ミニマル",
+   "category": "cards",
+   "slot": "cards",
+   "description": "Claudeが作ったミニマル版",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/minimal.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "source",
+   "look": {
+    "back": "#141214"
+   }
+  },
+  {
+   "id": "cards.emerald-back",
+   "name": "エメラルド・バック",
+   "category": "cards",
+   "slot": "cards",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/emerald-back.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "back": "#1f5a45"
+   }
+  },
+  {
+   "id": "cards.brass-etch",
+   "name": "真鍮エッチング",
+   "category": "cards",
+   "slot": "cards",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/brass-etch.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "back": "#b08a4a"
+   }
+  },
+  {
+   "id": "cards.marble-back",
+   "name": "黒大理石",
+   "category": "cards",
+   "slot": "cards",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/marble-back.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "back": "#1c1b1d"
+   }
+  },
+  {
+   "id": "cards.velvet",
+   "name": "ヴェルヴェット",
+   "category": "cards",
+   "slot": "cards",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/velvet.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "back": "#6e1f2a"
+   }
+  },
+  {
+   "id": "cards.gold-foil",
+   "name": "ゴールドフォイル",
+   "category": "cards",
+   "slot": "cards",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/gold-foil.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "back": "#d8c08a",
+    "foil": true
+   }
+  },
+  {
+   "id": "cards.royal-s1-deck",
+   "name": "ROYAL NOIR S1",
+   "category": "cards",
+   "slot": "cards",
+   "description": "シーズン1限定",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/cards/royal-s1-deck.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium",
+    "season": "2027-01"
+   },
+   "season": "2027-01",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "back": "#08080a",
+    "foil": true,
+    "glow": true
+   }
+  }
+ ]
+}

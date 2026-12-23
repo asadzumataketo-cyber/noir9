@@ -1,0 +1,816 @@
+{
+ "category": "avatars",
+ "version": 1,
+ "items": [
+  {
+   "id": "avatars.victor",
+   "name": "ヴィクター",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/victor.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 1,
+    "face": 0
+   }
+  },
+  {
+   "id": "avatars.iris",
+   "name": "アイリス",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/iris.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 0,
+    "face": 1
+   }
+  },
+  {
+   "id": "avatars.kenji",
+   "name": "ケンジ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/kenji.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 2,
+    "face": 2
+   }
+  },
+  {
+   "id": "avatars.amara",
+   "name": "アマラ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/amara.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 5,
+    "face": 3
+   }
+  },
+  {
+   "id": "avatars.leon",
+   "name": "レオン",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/leon.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 3,
+    "face": 4
+   }
+  },
+  {
+   "id": "avatars.mei",
+   "name": "メイ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/mei.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 1,
+    "face": 5
+   }
+  },
+  {
+   "id": "avatars.rafael",
+   "name": "ラファエル",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/rafael.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 3,
+    "face": 0
+   }
+  },
+  {
+   "id": "avatars.noor",
+   "name": "ヌール",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/noor.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 4,
+    "face": 1
+   }
+  },
+  {
+   "id": "avatars.elena",
+   "name": "エレナ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/elena.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 0,
+    "face": 2
+   }
+  },
+  {
+   "id": "avatars.tariq",
+   "name": "タリク",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/tariq.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 4,
+    "face": 3
+   }
+  },
+  {
+   "id": "avatars.sora",
+   "name": "ソラ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/sora.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 10,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 1,
+    "face": 4
+   }
+  },
+  {
+   "id": "avatars.ingrid",
+   "name": "イングリッド",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/ingrid.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 11,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 0,
+    "face": 5
+   }
+  },
+  {
+   "id": "avatars.mateo",
+   "name": "マテオ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/mateo.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 12,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 2,
+    "face": 0
+   }
+  },
+  {
+   "id": "avatars.yuna",
+   "name": "ユナ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/yuna.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 13,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 1,
+    "face": 1
+   }
+  },
+  {
+   "id": "avatars.dmitri",
+   "name": "ドミトリ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/dmitri.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 14,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 0,
+    "face": 2
+   }
+  },
+  {
+   "id": "avatars.zara",
+   "name": "ザラ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/zara.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 15,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 5,
+    "face": 3
+   }
+  },
+  {
+   "id": "avatars.kofi",
+   "name": "コフィ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/kofi.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 16,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 5,
+    "face": 4
+   }
+  },
+  {
+   "id": "avatars.lucia",
+   "name": "ルシア",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/lucia.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 17,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 2,
+    "face": 5
+   }
+  },
+  {
+   "id": "avatars.haruto",
+   "name": "ハルト",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/haruto.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 18,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 1,
+    "face": 0
+   }
+  },
+  {
+   "id": "avatars.freya",
+   "name": "フレイヤ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/freya.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 19,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 0,
+    "face": 1
+   }
+  },
+  {
+   "id": "avatars.omar",
+   "name": "オマール",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/omar.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 20,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 3,
+    "face": 2
+   }
+  },
+  {
+   "id": "avatars.camille",
+   "name": "カミーユ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/camille.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 21,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 0,
+    "face": 3
+   }
+  },
+  {
+   "id": "avatars.jin",
+   "name": "ジン",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/jin.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 22,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 1,
+    "face": 4
+   }
+  },
+  {
+   "id": "avatars.priya",
+   "name": "プリヤ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/priya.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 23,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 3,
+    "face": 5
+   }
+  },
+  {
+   "id": "avatars.lars",
+   "name": "ラーシュ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/lars.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 24,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 0,
+    "face": 0
+   }
+  },
+  {
+   "id": "avatars.ayo",
+   "name": "アヨ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/ayo.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 25,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 5,
+    "face": 1
+   }
+  },
+  {
+   "id": "avatars.rin",
+   "name": "リン",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/rin.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 26,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 1,
+    "face": 2
+   }
+  },
+  {
+   "id": "avatars.diego",
+   "name": "ディエゴ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/diego.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 27,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "regular",
+    "skin": 3,
+    "face": 3
+   }
+  },
+  {
+   "id": "avatars.selene",
+   "name": "セレネ",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "月間1位の報酬",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/selene.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 28,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "slim",
+    "skin": 2,
+    "face": 4
+   }
+  },
+  {
+   "id": "avatars.marcus",
+   "name": "マーカス",
+   "category": "avatars",
+   "slot": "avatar",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/avatars/marcus.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 29,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "build": "broad",
+    "skin": 4,
+    "face": 5
+   }
+  }
+ ]
+}

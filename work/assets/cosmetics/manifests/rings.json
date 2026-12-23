@@ -1,0 +1,264 @@
+{
+ "category": "rings",
+ "version": 1,
+ "items": [
+  {
+   "id": "rings.silver-band",
+   "name": "シルバーバンド",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/silver-band.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#bfc3c8"
+   }
+  },
+  {
+   "id": "rings.onyx-signet",
+   "name": "オニキス・シグネット",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/onyx-signet.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#bfc3c8",
+    "stone": "#141214"
+   }
+  },
+  {
+   "id": "rings.gold-band",
+   "name": "ゴールドバンド",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/gold-band.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a"
+   }
+  },
+  {
+   "id": "rings.emerald-signet",
+   "name": "エメラルド・シグネット",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/emerald-signet.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "stone": "#1f5a45"
+   }
+  },
+  {
+   "id": "rings.brass-knot",
+   "name": "ブラス・ノット",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/brass-knot.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#b08a4a"
+   }
+  },
+  {
+   "id": "rings.garnet-cut",
+   "name": "ガーネット・カット",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/garnet-cut.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#bfc3c8",
+    "stone": "#6e1f2a"
+   }
+  },
+  {
+   "id": "rings.spade-seal",
+   "name": "スペード・シール",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/spade-seal.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#141214",
+    "stone": "#bfc3c8"
+   }
+  },
+  {
+   "id": "rings.marble-inlay",
+   "name": "マーブル・インレイ",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/marble-inlay.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "stone": "#1c1b1d"
+   }
+  },
+  {
+   "id": "rings.royal-crest",
+   "name": "ロイヤル・クレスト",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/royal-crest.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "stone": "#141214"
+   }
+  },
+  {
+   "id": "rings.nine-crown",
+   "name": "ナイン・クラウン",
+   "category": "rings",
+   "slot": "ring",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/rings/nine-crown.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "stone": "#6e1f2a",
+    "glow": true
+   }
+  }
+ ]
+}

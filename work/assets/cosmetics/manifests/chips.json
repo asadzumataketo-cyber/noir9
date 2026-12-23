@@ -1,0 +1,270 @@
+{
+ "category": "chips",
+ "version": 1,
+ "items": [
+  {
+   "id": "chips.noir-clay",
+   "name": "NOIR クレイ",
+   "category": "chips",
+   "slot": "chips",
+   "description": "今の卓で使っている粘土チップ",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/noir-clay.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "set": "current"
+   }
+  },
+  {
+   "id": "chips.onyx",
+   "name": "オニキス",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/onyx.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#141214",
+    "edge": "#bfc3c8"
+   }
+  },
+  {
+   "id": "chips.ivory",
+   "name": "アイボリー",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/ivory.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#e9e0cc",
+    "edge": "#4a3426"
+   }
+  },
+  {
+   "id": "chips.emerald-chip",
+   "name": "エメラルド",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/emerald-chip.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#1f5a45",
+    "edge": "#e9e0cc"
+   }
+  },
+  {
+   "id": "chips.brass-inlay",
+   "name": "真鍮インレイ",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/brass-inlay.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#2b2a2c",
+    "edge": "#b08a4a",
+    "metal": true
+   }
+  },
+  {
+   "id": "chips.marble-chip",
+   "name": "黒大理石",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/marble-chip.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#1c1b1d",
+    "edge": "#f1eee8"
+   }
+  },
+  {
+   "id": "chips.ceramic-white",
+   "name": "セラミック・ホワイト",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/ceramic-white.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#f1eee8",
+    "edge": "#141214"
+   }
+  },
+  {
+   "id": "chips.garnet-chip",
+   "name": "ガーネット",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/garnet-chip.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#6e1f2a",
+    "edge": "#d8c08a"
+   }
+  },
+  {
+   "id": "chips.champagne-chip",
+   "name": "シャンパン",
+   "category": "chips",
+   "slot": "chips",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/champagne-chip.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#d8c08a",
+    "edge": "#141214",
+    "metal": true
+   }
+  },
+  {
+   "id": "chips.royal-s1-chip",
+   "name": "ROYAL NOIR S1",
+   "category": "chips",
+   "slot": "chips",
+   "description": "シーズン1限定",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/chips/royal-s1-chip.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium",
+    "season": "2027-01"
+   },
+   "season": "2027-01",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "body": "#0a0a0c",
+    "edge": "#d8c08a",
+    "metal": true,
+    "glow": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "category": "allinfx",
+ "version": 1,
+ "items": [
+  {
+   "id": "allinfx.allin-classic",
+   "name": "クラシック",
+   "category": "allinfx",
+   "slot": "allinfx",
+   "description": "今のオールイン演出",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/allinfx/allin-classic.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "fx": "slide"
+   }
+  },
+  {
+   "id": "allinfx.allin-brass",
+   "name": "ブラス・プレート",
+   "category": "allinfx",
+   "slot": "allinfx",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/allinfx/allin-brass.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "plate",
+    "color": "#b08a4a"
+   }
+  },
+  {
+   "id": "allinfx.allin-spot",
+   "name": "スポットライト",
+   "category": "allinfx",
+   "slot": "allinfx",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/allinfx/allin-spot.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "spot"
+   }
+  },
+  {
+   "id": "allinfx.allin-thunder",
+   "name": "サンダー",
+   "category": "allinfx",
+   "slot": "allinfx",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/allinfx/allin-thunder.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "flash",
+    "color": "#bfc3c8"
+   }
+  },
+  {
+   "id": "allinfx.allin-royal",
+   "name": "ロイヤル・ノワール",
+   "category": "allinfx",
+   "slot": "allinfx",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/allinfx/allin-royal.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "fx": "crown",
+    "color": "#d8c08a"
+   }
+  }
+ ]
+}
