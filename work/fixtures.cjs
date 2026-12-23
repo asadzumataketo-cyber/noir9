@@ -15,4 +15,6 @@ const hands=[['A♣','Q♥'],['K♠','J♦'],['7♦','7♣'],['Q♣','T♦'],['3
 const showdown={id:'NOIRTEST',priv:false,no:3,ms:8000,phase:'end',turn:-1,button:5,board:['A♦','6♠','2♣','8♥','9♥'],pot:18000,logs:[],seq:40,me:0,limits:null,
  pots:[{size:18000,winners:['アトラス'],refund:false}],
  seats:hands.map((h,i)=>seat(i,{cash:i===8?18000:0,bet:1980,label:'ALL IN',won:i===8?18000:0,cards:h,rank:i===8?'ツーペア':i===0?'ワンペア':'ハイカード'}))}
-module.exports={flopAllIn,preflop,showdown}
+// D: プリフロップでアレス(右上)の番。カメラがその席へ少し寄る場面(変更後のみの動き)
+const oppTurn={...preflop,turn:6,limits:null,seq:6}
+module.exports={flopAllIn,preflop,showdown,oppTurn}

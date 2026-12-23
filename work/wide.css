@@ -89,3 +89,7 @@ main.real #club,main.real:before{display:none}
 .peel{animation:peel 1.5s both cubic-bezier(.3,.7,.2,1)}@keyframes peel{0%{opacity:0;transform:translateY(-4cqh) rotateY(170deg)}25%{opacity:1;transform:rotateY(160deg) scale(1.06)}75%{transform:rotateY(110deg) scale(1.08)}100%{transform:none}}
 #racelist{text-align:left;line-height:2;font-size:3cqh}#racelist div{opacity:.72}#racelist .won{opacity:1;color:#ffe08f}#racelist span{background:#fff8e6;color:#0b1924;border-radius:4px;padding:0 4px;font:bold 1em Georgia}#racelist .red{color:#c12842}
 dialog .row button small{font-size:.8em}
+/* 奥のぼけ(シンプルモード以外): 背景の会場を少しぼかして暗くする */
+/* 対戦中だけ奥をぼかす。会場を卓の側で描くときは後ろの #hall は隠れるので描かない(ロビーに戻ったらぼかしも外す) */
+main.dof:not(.venue):has(#game:not([hidden])) #hall{filter:blur(1.2px) brightness(.92)}
+main.venue:has(#game:not([hidden])) #hall{visibility:hidden}

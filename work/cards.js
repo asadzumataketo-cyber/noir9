@@ -1,22 +1,38 @@
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
+import {asset} from './mobile.mjs'
 export function deck3d(scene,cam,el,tex,draw){
- let geo=new RoundedBoxGeometry(1,1.36,.028,2,.014)
+ // 実物のカード(63×88mm、角の丸み3mm)の比: 幅1に対して高さ1.397、角の丸み0.048。表・裏・側面を別のマテリアルにする
+ const ASP=88/63
+ let geo=(()=>{let w=.5,h=ASP/2,r=3/63,d=.028,sh=new T.Shape();sh.moveTo(-w+r,-h);sh.lineTo(w-r,-h);sh.quadraticCurveTo(w,-h,w,-h+r);sh.lineTo(w,h-r);sh.quadraticCurveTo(w,h,w-r,h);sh.lineTo(-w+r,h);sh.quadraticCurveTo(-w,h,-w,h-r);sh.lineTo(-w,-h+r);sh.quadraticCurveTo(-w,-h,-w+r,-h)
+ let front=new T.ShapeGeometry(sh,5),back=new T.ShapeGeometry(sh,5)
+ for(let g of [front,back]){let uv=g.attributes.uv,p=g.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)+w)/(2*w),(p.getY(i)+h)/(2*h))}
+ front.translate(0,0,d/2);back.rotateY(Math.PI);back.translate(0,0,-d/2)
+ // 側面: ExtrudeGeometry の groups は 0=ふた, 1=側面。側面の三角形だけを取り出す
+ let ex=new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:5});ex.translate(0,0,-d/2);ex=ex.index?ex.toNonIndexed():ex
+ let sg=ex.groups.find(g=>g.materialIndex===1),side=new T.BufferGeometry()
+ for(let k of ['position','normal','uv']){let at=ex.attributes[k],n=at.itemSize;side.setAttribute(k,new T.BufferAttribute(at.array.slice(sg.start*n,(sg.start+sg.count)*n),n))}
+ return mergeGeometries([side,front.toNonIndexed(),back.toNonIndexed()],true)})()
+ // まとめ画像(13列×5行、行は♠♥♦♣と裏面、列は A23456789TJQK)を1枚読み、カードごとに切り出す
+ const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}draw()},undefined,()=>{})
+ atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
+ function cut(t,c){let col,row;if(c==='?'){col=0;row=4}else{col='A23456789TJQK'.indexOf(c[0]);row='♠♥♦♣'.indexOf(c[1])}if(col<0||row<0)return false
+ t.repeat.set(1/13,1/5);t.offset.set(col/13,1-(row+1)/5);return true}
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
  const edge=new T.MeshStandardMaterial({color:0xf3e6cc,roughness:.6})
  function face(c){
  if(mats.has(c))return mats.get(c)
  let map=tex(256,g=>{
- g.scale(1,1/1.36)
+ g.scale(1,1/ASP)
  if(c==='?'){
- g.fillStyle='#301423';g.fillRect(0,0,256,350)
- g.strokeStyle='#a16c44';g.lineWidth=4;g.beginPath()
- for(let x=-340;x<640;x+=31){g.moveTo(x,0);g.lineTo(x+350,350);g.moveTo(x,0);g.lineTo(x-350,350)}g.stroke()
- g.strokeStyle='#ffdd96';g.lineWidth=12;g.strokeRect(6,6,244,336)
- g.fillStyle='#ffda8e';g.font='bold 154px Georgia';g.fillText('♠',50,220)
+ // 写真と同じ赤い裏面: 白い縁取りと細かい菱形の格子
+ g.fillStyle='#f6f1e7';g.fillRect(0,0,256,350);g.fillStyle='#a8202f';g.fillRect(16,16,224,318)
+ g.save();g.beginPath();g.rect(22,22,212,306);g.clip();g.strokeStyle='#e6a3a8';g.lineWidth=1.6;g.beginPath()
+ for(let x=-340;x<640;x+=11){g.moveTo(x,0);g.lineTo(x+350,350);g.moveTo(x,0);g.lineTo(x-350,350)}g.stroke();g.restore()
+ g.strokeStyle='#f6f1e7';g.lineWidth=2;g.strokeRect(22,22,212,306)
  }else{
- g.fillStyle='#fffaf0';g.fillRect(0,0,256,350)
+ g.fillStyle='#f8f4ea';g.fillRect(0,0,256,350);g.globalAlpha=.05;for(let i=0;i<2600;i++){g.fillStyle=i%2?'#7a6a50':'#fff';g.fillRect(Math.random()*256,Math.random()*350,1,1)}g.globalAlpha=1
  g.fillStyle='♥♦'.includes(c[1])?'#bc1838':'#101828'
  g.font='bold 113px Georgia';g.fillText(c[0]=='T'?'10':c[0],14,105)
  g.font='85px Georgia';g.fillText(c[1],14,190)
@@ -24,12 +40,14 @@ export function deck3d(scene,cam,el,tex,draw){
  }
  })
  map.anisotropy=4
+ // デザインの画像があればそちらを使う(読み込み前は下のCanvasの絵、読み込み後に差し替え)
+ let art=atlas.clone(),ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
- let m=new T.MeshPhysicalMaterial({map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.32,envMapIntensity:.12});mats.set(c,m);return m
+ let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
  const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(0,0,0,.06)';let m=4+i*2.6,r=18-i*.9;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
- const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.2,1.58)
+ const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.2,1.2*ASP+.06)
  let raf,until=0
  function sync(){
  let live=new Set(),now=performance.now(),count=0
@@ -41,14 +59,14 @@ export function deck3d(scene,cam,el,tex,draw){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,edge,edge,edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(450,count++*65))}
  let halo=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffdc7e,transparent:true,opacity:0,depthWrite:false}));halo.scale.set(1.095,1.065,.9);halo.position.z=-.018;o.add(halo);p.halo=halo;pieces.set(k,p)
  }
  for(let [k,p] of pieces)if(!live.has(k)){scene.remove(p.o,p.shadow);p.halo.material.dispose();pieces.delete(k)}
- request([...pieces.values()].some(p=>p.peel&&now-p.start<1500)?1700:1350)
+ request(1700)
  }
  function request(ms){
  until=Math.max(until,performance.now()+ms)
@@ -74,7 +92,7 @@ export function deck3d(scene,cam,el,tex,draw){
  plane.constant=-(hand?.86+i*.055:mini?.63:.55)
  ray.ray.intersectPlane(plane,target)
  cv.copy(target).applyMatrix4(cam.matrixWorldInverse)
- let size=-cv.z*2*Math.tan(cam.fov*Math.PI/360)*b.height/rect.height/1.36
+ let size=-cv.z*2*Math.tan(cam.fov*Math.PI/360)*b.height/rect.height/ASP
  if(hand||id==='enemy')size*=.94
  if(mini)size*=1.06
  let tilt=hand?.21:mini?.05:.31

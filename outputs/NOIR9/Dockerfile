@@ -1,7 +1,8 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY Lobby.html NOIR.html club.glb server.cjs manifest.webmanifest sw.js icon-180.png icon-192.png icon-512.png ./
+COPY Lobby.html NOIR.html club.glb venue.glb server.cjs manifest.webmanifest sw.js icon-180.png icon-192.png icon-512.png ./
 COPY audio ./audio
+COPY art ./art
 USER node
 ENV PORT=8790
 EXPOSE 8790
