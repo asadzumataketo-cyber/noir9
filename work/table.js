@@ -121,6 +121,9 @@ export function setup(el){
  for(let s of ['L','R']){let [o,b]=arms[s];o.position.set(b.x+off[s][0],b.y+off[s][1],b.z+off[s][2])}
  return live}
  // 手番の情報から腕を動かす: 新しいハンドで手札が来たら両手でのぞく、自分の賭けが増えたら左手で押す
+ // 視線の行き先: 相手の番はその席の方へ少し、ショーダウンでは卓の中央(場札と勝者へのチップ)へ少し身を乗り出す
+ let leanIn=false
+ function aimGoal(){let a=focusSeat==null?null:prevAn['S'+focusSeat];focGoal.set(0,0,0);if(leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  function armWatch(s){
  if(!s.seats||s.me==null)return
  let me=s.seats.find(p=>p.seat===s.me),bet=me&&!me.fold?me.bet||0:0
@@ -405,7 +408,8 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let done=()=>{write(performance.now());draw()}
  try{let p=r.compileAsync(scene,cam);puck.visible=keep[0];m.visible=false;p.then(done,done)}catch{puck.visible=keep[0];m.visible=false;done()}}
  return {angle(v){goal=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
- focus(seat){if(seat===focusSeat)return;focusSeat=seat;let a=seat==null?null:prevAn['S'+seat];focGoal.set(0,0,0);if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)},
+ focus(seat){if(seat===focusSeat)return;focusSeat=seat;aimGoal()},
  update(s,fly){
+ let lean=!simple&&s.phase==='end'&&!!s.seats;if(lean!==leanIn){leanIn=lean;aimGoal()}
  last=s;armWatch(s);aim();layout(s,!simple&&fly!==0&&chips.size>0);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}}
 }
