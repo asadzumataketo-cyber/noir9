@@ -1,6 +1,6 @@
 # Codemagic(クラウドのMac)で NOIR 9 のアプリを作る設定。Macがなくてもここで iOS をビルドして TestFlight に出せる。
 # 事前に本人がすること: Apple Developer Program 登録 → App Store Connect で API キー作成 → Codemagic の
-# Team integrations > Developer Portal にキーを「NOIR9 ASC」の名前で登録 → App Store Connect でアプリ(jp.noir9.poker)を作成。
+# Team integrations > Developer Portal にキーを「NOIR9 ASC」の名前で登録 → App Store Connect でアプリ(com.asazumataketo.noir9)を作成。
 # 接続先 NOIR_SERVER は下の vars に書いてある(Render の noir9.onrender.com)。
 workflows:
   ios-testflight:
@@ -14,7 +14,7 @@ workflows:
       xcode: latest
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: jp.noir9.poker
+        bundle_identifier: com.asazumataketo.noir9
       vars:
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         NOIR_SERVER: https://noir9.onrender.com
