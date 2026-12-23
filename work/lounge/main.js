@@ -3,6 +3,8 @@
 import * as T from 'three'
 import { LoungeScene, STATIONS } from './scene.js'
 import { Avatar, EMOTE_OWN, SKIN, HAIR } from './avatar.js'
+import { GuestAvatar } from './guest.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { chipStack, cardPair, pokerTable, frameModel, plate, trophy, FxPreview } from './props.js'
 import { initMobile, server, renderScale, useShadows, level } from '../mobile.mjs'
 
@@ -32,7 +34,18 @@ let saved = {}, trial = {}, tab = null, avatarSettings = null
 
 const q = level()
 const scene = new LoungeScene($('view'), { quality: q, scale: renderScale(false), shadows: useShadows(false) })
-const avatar = new Avatar(); scene.podium.add(avatar.root)
+let avatar = new Avatar(); scene.podium.add(avatar.root)
+// 画質「中」「高」: 本人の NOIR-Club を部屋に、NOIR-Nine のキャラ(Guest 01)を中央のアバターにする。
+// 読めないとき(古い端末・通信の失敗)はコードで作った仮の部屋と人物のまま
+if (q !== 'low') {
+  const load = url => new Promise((ok, ng) => new GLTFLoader().load(url, g => ok(g.scene), undefined, ng))
+  Promise.all([load('noir-club.glb'), load('noir-guests.glb')]).then(([club, guests]) => {
+    scene.useClub(club)
+    const ga = new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI })
+    avatar.root.removeFromParent(); scene.scene.add(ga.root); avatar = ga
+    if (me) wear(current())
+  }).catch(e => console.warn('会場を読めませんでした', e))
+}
 const fx = new FxPreview(scene.scene, new T.Vector3(0, 1.2, 0))
 scene.anims.add(dt => { avatar.update(dt); fx.update(dt) })
 const fit = () => scene.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit()

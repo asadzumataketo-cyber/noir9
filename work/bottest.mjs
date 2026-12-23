@@ -105,3 +105,14 @@ assert.equal(plan(fake(1), 'mixed', { fillTo: 6, perTable: 5, maxActive: 3, enab
 assert.equal(plan(fake(1), 'mixed', { fillTo: 6, perTable: 5, maxActive: 40, enabled: false }, 0).add, 0)
 
 console.log('台帳', cat.items.length, '種(仮素材', placeholders, ')・BOT', roster.length, '体・BOTだけで', hands, 'ハンド(1ハンド平均', ms.toFixed(1), 'ミリ秒)・公平性', same, '場面 PASS')
+
+// 成長: たくさん打った BOT は読み違いが減り、性格は残る
+{
+  const { record, effectiveStyle, level, profile } = await import('./bots/growth.mjs')
+  const { buildRoster } = await import('./bots/roster.mjs')
+  const b = buildRoster()[0], s0 = effectiveStyle(b)
+  for (let i = 0; i < 2000; i++) record(b, { net: (i % 3 ? -20 : 45), won: i % 3 === 0, showdown: i % 5 === 0, bb: 20 })
+  const s1 = effectiveStyle(b), p = profile(b)
+  if (!(s1.noise < s0.noise) || !(level(b) > .8) || p.hands !== 2000) { console.log('成長 FAIL', s0, s1, p); process.exit(1) }
+  console.log('成長 PASS', b.type, 'noise', s0.noise, '→', s1.noise, 'vpip', s0.vpip, '→', s1.vpip, '戦績', JSON.stringify(p))
+}

@@ -3,6 +3,7 @@
 // - 入れ替えはハンドとハンドの間だけ(ハンド中に BOT を抜かない)
 // - 卓ごとの BOT 上限、サーバー全体で動かす BOT 数の上限、同じ BOT は同時に1卓だけ
 // - 人のいない卓では BOT を動かさない(卓ごと片付ける)
+import { record, effectiveStyle } from './growth.mjs'
 import { buildRoster } from './roster.mjs'
 import { publicView, decide, thinkMs } from './brain.mjs'
 import { randomInt } from 'node:crypto'
@@ -71,7 +72,7 @@ export function botTurn(h, p, now) {
   if (now < p.actAt) return false
   p.actAt = 0
   let d
-  try { d = decide(v, p.bot.style, Math.random, p.mood) } catch { d = { cmd: v.call ? 'fold' : 'call' } }
+  try { d = decide(v, effectiveStyle(p.bot), Math.random, p.mood) } catch { d = { cmd: v.call ? 'fold' : 'call' } }
   if (!h.move(p, d.cmd, d.n)) h.move(p, v.call ? 'fold' : 'call')
   return true
 }
@@ -85,6 +86,8 @@ export function afterHand(h) {
     p.mood = lost > h.bb * 25 ? 1 : Math.max(0, p.mood - .34)
     // 大きく勝ったら、ときどき自分のエモートを出す(表示はサーバーの catalog で名前に変える)
     const won = p.cash - start
+    // 戦績を積み、打ち方を少しずつ育てる(growth.mjs)
+    record(p.bot, { net: won, won: won > 0, showdown: !p.fold && h.p.filter(x => !x.fold).length > 1, bb: h.bb })
     if (won > h.bb * 10 && p.bot.equipment?.emotes?.length && randomInt(100) < 25) p.emoteNext = p.bot.equipment.emotes[randomInt(p.bot.equipment.emotes.length)]
     // 決めた最低ハンド数を過ぎたら、ときどき自然に席を立つ
     if (p.hands >= p.bot.style.session.minHands && randomInt(100) < 5) p.leaveNext = true
