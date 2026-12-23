@@ -2,10 +2,11 @@ import {react,roomAngle} from './hall'
 import {setup} from './table'
 import {score} from './game.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
-import {riverMatters} from './runout.mjs'
+import {riverMatters,equity,best5} from './runout.mjs'
+import {ShowdownDirector} from './showdown.mjs'
 import QR from 'qrcode'
 import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
-import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh} from './audio.mjs'
+import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh,sfx,sfxAt,muffle,heartbeat} from './audio.mjs'
 initMobile();initAudio('lobby')
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$('modal'),txt=(id,x)=>$(id).textContent=x
 // 名前を HTML に入れるときの文字の置き換え(BOT の名前にも記号があるため)
@@ -209,9 +210,41 @@ function receive(v){
  if(peel){steps.push([t,{...base,board:v.board.slice(0,4),squeeze:true}]);t+=500}
  steps.push([t,{...base,board:v.board,peeled:peel}]);t+=peel?1600:600
  let me={pending:v};stage=me
+ if(!simple&&on('allin')){showdown(me,old,v,base,live,peel);return}
  $('club').animate([{filter:'brightness(1)'},{filter:'brightness(.55)'},{filter:'brightness(1)'}],650)
  for(let [at,st] of steps)setTimeout(()=>{if(stage===me)draw(st)},at)
  setTimeout(()=>{if(stage!==me)return;stage=null;draw(me.pending)},t)
+}
+// オールインとショーダウン(本人の設計書と試作 ShowdownDirector の時間表、約8.5秒)
+// 0 減光・スポット・ローアングル・BGMをこもらせる → 1.2 手札を開いて勝率 → 2.5 卓へ寄って残りの場札 → 4.2 リバー(逆転の目があればゆっくり)
+// → 4.75 一瞬止める → 5 照明を戻し役名と5枚の金縁 → 6.5 ポットを勝者へ → 8.5 元に戻す
+function showdown(me,old,v,base,live,peel){
+ let hidden={...base,seats:old.seats.map(p=>({...p}))},n=old.board.length,hands=live.map(p=>p.cards),seats=live.map(p=>p.seat),M=document.querySelector('main')
+ let at=(ms,fn)=>setTimeout(()=>{if(stage===me)fn()},ms)
+ let node=seat=>seat===s.me?$('hero'):$('seats').children[((seat-s.me+9)%9)-1]
+ let eq=board=>{let e=equity(hands,board);seats.forEach((st,i)=>{let o=node(st);if(!o)return;let b=o.querySelector('.eq')||o.appendChild(document.createElement('i'));b.className='eq'+(e[i]>=50?' lead':'');b.style.setProperty('--p',e[i]+'%');b.textContent=e[i]+'%'})}
+ let shown=old.board,step=(board,extra={})=>{shown=board;draw({...base,board,...extra});eq(board)}
+ let d=new ShowdownDirector((phase,se)=>{
+  if(se==='CHIP_SLIDE')sfx('all-in');if(se==='PLATE_DROP')sfxAt('check',0,.9,0,.8);if(se==='HEARTBEAT')heartbeat();if(se==='CARD_FLIP')sfxAt('turn',0,1,0,phase==='HAND_OPEN'?1:.82)
+  if(phase==='ALLIN_DECLARE'){draw(hidden);M.classList.add('sd-dim');muffle(true);table?.cine?.('low')}
+  if(phase==='HAND_OPEN')step(old.board)
+  if(phase==='BOARD_REVEAL'){table?.cine?.('board')
+   if(n<3)step(v.board.slice(0,3))
+   if(n<4)at(n<3?800:300,()=>step(v.board.slice(0,4)))
+   if(peel)at(1400,()=>step(v.board.slice(0,4),{squeeze:true}))}
+  if(phase==='RIVER_FACE'){M.classList.add('sd-hit');setTimeout(()=>M.classList.remove('sd-hit'),160)}
+  if(phase==='DECISION'){M.classList.remove('sd-dim');muffle(false);sfx('win')
+   let wn=v.pots.filter(p=>!p.refund).flatMap(p=>p.winners)[0],w=v.seats.find(p=>p.name===wn),wi=w?seats.indexOf(w.seat):-1
+   if(wi>=0){let five=new Set(best5([...hands[wi],...v.board]))
+    for(let e of document.querySelectorAll('#board .card,#hand .card,.mini span'))if(five.has(e.dataset.card)&&(e.closest('#board')||e.closest(w.seat===s.me?'#hand':'.mini')&&(w.seat===s.me||node(w.seat)?.contains(e))))e.classList.add('win5')
+    let tl=document.createElement('div');tl.id='telop';tl.textContent=(w.rank||'');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
+  if(phase==='POT_COLLECT'){table?.cine?.(null);let p=me.pending;stage=null;draw(p)}
+  if(phase==='END'){M.classList.remove('sd-dim','sd-hit');document.querySelectorAll('.win5').forEach(e=>e.classList.remove('win5'))}
+ })
+ // リバーは4.2秒で出す(逆転の目があれば試作どおり少し前から絞る)
+ at(4200,()=>step(v.board,{peeled:peel}))
+ let t0=performance.now(),tick=()=>{d.update((performance.now()-t0)/1000-d.elapsed);if(d.running)requestAnimationFrame(tick)}
+ d.start();requestAnimationFrame(tick)
 }
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
