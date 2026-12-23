@@ -7,6 +7,8 @@ import { Avatar, mat } from './avatar.js'
 
 // 仮面の色(アバター設定の「肌」の番号で選ぶ)
 export const MASK = ['#0f2a2a', '#1c2740', '#2a1a12', '#3a0e16', '#141214', '#3b3d44']
+// 仮面の縁取りの金属(選んだアバターごと)
+export const TRIM = ['#c9cdd3', '#d4ad62', '#b87333', '#e8e4dc', '#8d8f94', '#d9c39a']
 
 export class GuestAvatar extends Avatar {
   // src: noir-guests.glb の scene。seat: 置く位置(会場の座標)と向き
@@ -33,11 +35,11 @@ export class GuestAvatar extends Avatar {
     pin('LFoot', g, [0, -9, 0]); pin('RFoot', g, [0, -9, 0])          // 靴は見えない
     this.pose = {}; this.rest = {}
   }
-  // 体: 仮面の色(肌の番号)。表情・ひげ・体型は仮面と服で隠れる
+  // 体: 仮面の色は「仮面の色」の設定(肌の番号を使う)、縁取りの金属は選んだアバターで変わる。表情・ひげ・体型は仮面と服で隠れる
   setBody(settings = this.settings, avatarLook = {}) {
     this.settings = { ...this.settings, ...settings }
-    const c = avatarLook.mask || MASK[avatarLook.skin ?? this.settings.skin] || MASK[0]
-    for (const k of Object.keys(this.mats)) if (/^mask:Velvet/.test(k)) this.tint(k, c)
+    const c = MASK[this.settings.skin] || MASK[0], trim = TRIM[avatarLook.skin ?? 0] || TRIM[0]
+    for (const k of Object.keys(this.mats)) { if (/^mask:Velvet/.test(k)) this.tint(k, c); if (/^mask:Silver/.test(k)) this.tint(k, trim) }
   }
   setFace() {}
   setHair() {}

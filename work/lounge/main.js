@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { LoungeScene, STATIONS } from './scene.js'
 import { Avatar, EMOTE_OWN, SKIN, HAIR } from './avatar.js'
-import { GuestAvatar } from './guest.js'
+import { GuestAvatar, MASK } from './guest.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { chipStack, cardPair, pokerTable, frameModel, plate, trophy, FxPreview } from './props.js'
 import { initMobile, server, renderScale, useShadows, level } from '../mobile.mjs'
@@ -43,6 +43,10 @@ if (q !== 'low') {
     scene.useClub(club)
     const ga = new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI })
     avatar.root.removeFromParent(); scene.scene.add(ga.root); avatar = ga
+    // 仮面の下の髪と顔は見えないので、「仮面と小物」の展示では帽子・サングラス・仮面の色を選ぶ
+    PANELS.face = [['hats', '帽子'], ['eyewear', 'サングラス'], ['_custom', '仮面の色']]
+    $('stations').querySelector('[data-k="face"]').textContent = STATIONS.face.label
+    if (scene.station === 'face') openStation('face')
     if (me) wear(current())
   }).catch(e => console.warn('会場を読めませんでした', e))
 }
@@ -102,7 +106,8 @@ function showcase(eq) {
   }
   if (visited.has('vault')) put('vault', eq.chips, () => { const g = chipStack(byId.get(eq.chips), base); g.scale.setScalar(2.2); return g })
   if (visited.has('cards')) put('cards', eq.cards, () => { const g = cardPair(byId.get(eq.cards), base); g.rotation.x = -.2; g.scale.setScalar(2.6); return g })
-  if (visited.has('table')) put('table', eq.table, () => pokerTable(byId.get(eq.table)))
+  if (scene.clubMode) scene.tableSkin(byId.get(eq.table)?.look)
+  else if (visited.has('table')) put('table', eq.table, () => pokerTable(byId.get(eq.table)))
   if (visited.has('frames')) put('frames', eq.frame + eq.nameplate + eq.background, () => shelfOf(['frames', 'nameplates', 'backgrounds'], eq))
   if (visited.has('trophies')) put('trophies', eq.title + (me?.inventory.length || 0), () => trophyShelf(eq))
 }
@@ -134,7 +139,7 @@ function openStation(key) {
 }
 const current = () => ({ ...saved, ...trial })
 function list() {
-  const box = $('items')
+  const box = $('items'); box.onclick = null   // 「顔・肌・体型」の操作を外してから一覧を出す
   if (tab === '_custom') return custom(box)
   const items = catalog.items.filter(i => i.category === tab), owned = new Set(me?.inventory || []), eq = current()
   box.innerHTML = items.map(it => {
@@ -176,11 +181,16 @@ const CUSTOM = [['face', '顔', 6], ['skin', '肌の色', 6], ['hairColor', '髪
 const NAMES = { build: ['細身', '標準', 'がっしり'], mood: ['ふつう', '笑顔', '自信', '真剣', '驚き'], beard: ['なし', '口ひげ', '短いひげ', '口ひげ+ひげ', '長いひげ'] }
 function custom(box) {
   const s = avatarSettings
+  if (scene.clubMode) {
+    box.innerHTML = '<div class="step"><span>仮面の色</span><button data-k="skin" data-d="-1">‹</button><b><i class="dot" style="background:' + MASK[s.skin % MASK.length] + '"></i></b><button data-k="skin" data-d="1">›</button></div><p class="note">仮面の縁の金属は、選んだアバターで変わります。</p>'
+    box.onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; s.skin = (s.skin + Number(b.dataset.d) + MASK.length) % MASK.length; trial._avatar = true; wear(current()); custom(box); updateBar() }
+    return updateBar()
+  }
   box.innerHTML = CUSTOM.map(([k, n, max]) => '<div class="step"><span>' + n + '</span><button data-k="' + k + '" data-d="-1">‹</button><b>' +
     (k === 'skin' ? '<i class="dot" style="background:' + SKIN[s[k]] + '"></i>' : k === 'hairColor' ? '<i class="dot" style="background:' + HAIR[s[k]] + '"></i>' : NAMES[k]?.[s[k]] || (s[k] + 1)) +
     '</b><button data-k="' + k + '" data-d="1">›</button></div>').join('') + '<p class="note">体型と肌の色は、選んだアバターの設定より優先されます。</p>'
   box.onclick = e => {
-    const b = e.target.closest('button'); if (!b) return
+    const b = e.target.closest('button[data-k]'); if (!b) return
     const [, , max] = CUSTOM.find(c => c[0] === b.dataset.k); s[b.dataset.k] = (s[b.dataset.k] + Number(b.dataset.d) + max) % max
     trial._avatar = true; wear(current()); custom(box); updateBar()
   }

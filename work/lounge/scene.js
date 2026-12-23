@@ -153,12 +153,17 @@ export class LoungeScene {
       frames:  { label: 'フレーム',     eye: [3.3, 1.6, -2.2], at: [5.6, 1.3, -2.2] },
       vault:   { label: 'チップ金庫',   eye: [1.55, 1.75, .55], at: [.85, 1.15, -.35] },
       cards:   { label: 'カード',       eye: [-1.55, 1.75, .55], at: [-.85, 1.2, -.35] },
-      table:   { label: 'テーブル',     eye: [0, 2.3, -2.2], at: [0, .9, -4.7] },
+      table:   { label: 'テーブル',     eye: [2.7, 3.1, -3.0], at: [0, 1.0, 0] },
       trophies:{ label: 'トロフィー',   eye: [-3.3, 1.6, -2.2], at: [-5.6, 1.3, -2.2] },
       stage:   { label: '演出',         eye: [0, 3.1, z + 2.6], at: [0, 1.3, 0] },
     })
     this.clubMode = true
+    // テーブルのスキンは会場の卓そのものの羅紗(Baize)の色で見せる
+    this.felt = []; club.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.name === 'Baize') this.felt.push([m, m.color.clone()]) })
     this.go(this.station)
+  }
+  tableSkin(look = {}) {
+    for (const [m, c] of this.felt || []) { if (!look.felt || look.felt === 'current') m.color.copy(c); else m.color.set(look.felt).multiplyScalar(1.6); m.emissive?.set(look.glow ? '#0b1a14' : '#000') }
   }
   resize(w, h) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix() }
   // 展示エリアへ滑らかにカメラを動かす
