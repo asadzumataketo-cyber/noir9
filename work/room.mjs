@@ -6,13 +6,15 @@ import {itmLine,handForHand,draw as drawSeats,worstSeat,plan,placeRound,nextBlin
 import {WebSocketServer} from 'ws'
 import {createServer} from 'node:http'
 import {randomBytes,randomInt} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {join} from 'node:path'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))]])
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
-const TYPES={'.glb':'model/gltf-binary','.png':'image/png','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json'}
+// 効果音とBGM(audio/*.mp3)
+try{for(const f of readdirSync(join(__dirname,'audio')))if(f.endsWith('.mp3'))files.set('/audio/'+f,readFileSync(join(__dirname,'audio',f)))}catch{}
+const TYPES={'.mp3':'audio/mpeg','.glb':'model/gltf-binary','.png':'image/png','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json'}
 // アプリ版(Capacitor)からの接続を許す送り元。NOIR_ORIGINS にカンマ区切りで足せる
 // 接続を断った理由の直近20件(/diag で見る。送り元とアドレスだけで個人情報は持たない)
 const rejected=[]
@@ -26,7 +28,7 @@ const server=createServer((req,res)=>{
  if(path==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('ok')}
  let f=files.get(path)
  if(!f||req.method!=='GET'){res.writeHead(404);return res.end()}
- let ext=path.match(/\.[a-z]+$/)?.[0];res.writeHead(200,{'Content-Type':TYPES[ext]||'text/html; charset=utf-8','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-store'});res.end(f)
+ let ext=path.match(/\.[a-z0-9]+$/)?.[0];res.writeHead(200,{'Content-Type':TYPES[ext]||'text/html; charset=utf-8','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':ext==='.mp3'?'public, max-age=604800':'no-store'});res.end(f)
 })
 const ws=new WebSocketServer({server,maxPayload:1024,perMessageDeflate:false})
 const code=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')

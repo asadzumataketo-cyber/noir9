@@ -5,10 +5,11 @@ import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optN
 import {riverMatters} from './runout.mjs'
 import QR from 'qrcode'
 import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
-initMobile()
+import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh} from './audio.mjs'
+initMobile();initAudio('lobby')
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$('modal'),txt=(id,x)=>$(id).textContent=x
 let socket,s,table,angle=0,deadline=0,leaving=false,historyLog=[],fxTimer,tAt=0,stage=null,raceSeen=0
-function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a}
+function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a;setScene(id==='game'?'table':'lobby')}
 function dialog(body){modal.innerHTML=body+'<button id="close">閉じる</button>';if(!modal.open)modal.showModal();$('close').onclick=()=>modal.close()}
 function faces(el,cards,from=9,peel=-1){
  el.replaceChildren()
@@ -28,8 +29,8 @@ labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.
 $('demo').onclick=()=>demo(9);$('back').onclick=()=>{stop();show('home')}
 $('solo').onclick=()=>go('solo')
 function settings(){
- dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
- $('lite').onclick=()=>{lite();settings()};$('mute').onclick=()=>{mute();settings()};bindQuality(settings)
+ dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
+ $('lite').onclick=()=>{lite();settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
  for(let k in optNames)$('o-'+k).onclick=()=>{toggle(k);settings()}
  $('o-guide').onclick=()=>{toggle('guide');settings()}
  if(s)$('exit').onclick=leave
@@ -151,13 +152,13 @@ function receive(v){
  if(peel){steps.push([t,{...base,board:v.board.slice(0,4),squeeze:true}]);t+=500}
  steps.push([t,{...base,board:v.board,peeled:peel}]);t+=peel?1600:600
  let me={pending:v};stage=me
- $('club').animate([{filter:'brightness(1)'},{filter:'brightness(.55)'},{filter:'brightness(1)'}],650);note(72,0,.28,'sine',.42);note(65,.22,.28)
+ $('club').animate([{filter:'brightness(1)'},{filter:'brightness(.55)'},{filter:'brightness(1)'}],650)
  for(let [at,st] of steps)setTimeout(()=>{if(stage===me)draw(st)},at)
  setTimeout(()=>{if(stage!==me)return;stage=null;draw(me.pending)},t)
 }
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
- let old=s;s=v;tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=Date.now()+v.ms;show('game')
+ let old=s;s=v;try{fromMulti(old,v)}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=Date.now()+v.ms;show('game')
  if(!old||v.no!==old.no||v.seq!==old.seq){if($('range')||v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
@@ -225,7 +226,7 @@ function draw(v){
  if(newEnd){
  historyLog.unshift('HAND '+v.no+'　'+v.board.join(' ')+'\n'+v.seats.filter(p=>p.active).map(p=>p.name+'　'+(p.fold?'FOLD':p.cards?.join(' ')||'非公開')+' '+(p.rank||'')+(p.won?'　+'+p.won:'')).join('\n')+'\n'+v.pots.map((p,i)=>(p.refund?'返却':i?'サイド '+i:'メイン')+' '+p.size+' → '+p.winners.join('・')).join('\n')+'\n'+v.logs.join('\n'));historyLog.length=Math.min(20,historyLog.length)
  if(role){
- if(v.seats.some(p=>p.label==='ALL IN')&&old&&old.board.length<5&&on('allin')){note(72,0,.28,'sine',.42);note(65,.22,.28);$('club').animate([{filter:'brightness(1)'},{filter:'brightness(.52)'},{filter:'brightness(1)'}],650)}
+ if(v.seats.some(p=>p.label==='ALL IN')&&old&&old.board.length<5&&on('allin')){$('club').animate([{filter:'brightness(1)'},{filter:'brightness(.52)'},{filter:'brightness(1)'}],650)}
  fxTimer=setTimeout(()=>play($('game'),[...winner.cards,...v.board],v.pot),on('cutin')?500:0)
  }
  }

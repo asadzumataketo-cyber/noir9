@@ -3,7 +3,8 @@ import {Game,score,deck} from './game.mjs'
 import {react,roomAngle} from './hall'
 import {setup} from './table'
 import {initMobile,go,qualityRow,bindQuality} from './mobile.mjs'
-initMobile()
+import {initAudio,fromSolo,soundRow,bindSound,refresh as audioRefresh} from './audio.mjs'
+initMobile();initAudio('table')
 const $=id=>document.getElementById(id),modal=$('modal'),main=document.querySelector('main'),fmt=n=>Number(n).toLocaleString('en-US')
 let g,s,timer,net,guest=false,table,angle=0,fx=0
 try{table=setup($('table'))}catch(e){console.warn(e);$('table').className='felt'}
@@ -20,7 +21,7 @@ function cards(id,list,from){
  if(!c)el.className='slot'
  else if(!deck().includes(c)){el.className='card back';el.textContent='♠'}
  else{el.className='card'+('♥♦'.includes(c[1])?' red':'');el.innerHTML=(c[0]=='T'?'10':c[0])+'<i>'+c[1]+'</i><b>'+c[1]+'</b>'}
- if(c)el.dataset.card=c;if(!simple&&c&&i>=from){el.classList.add('deal');el.style.animationDelay=(i-from)*.11+'s';ping(id=='board'?600:440,(i-from)*.12,.065)}
+ if(c)el.dataset.card=c;if(!simple&&c&&i>=from){el.classList.add('deal');el.style.animationDelay=(i-from)*.11+'s'}
  box.append(el)})
 }
 
@@ -79,7 +80,7 @@ function render(v){react(v.my?-.8:.8)
  $('status').textContent=(s.win==0?'引き分け':s.win==1?(bust?'マッチ勝利！':'勝利！'):'敗北')+' ・ '+(s.opp?(s.win<0?score([...s.opp,...s.board]).name:desc):'フォールド')+' ・ '+fmt(s.pot)
  if(s.opp&&!simple)fx=setTimeout(()=>play(main,[...(s.win<0?s.opp:s.h),...s.board],s.pot),850)
  }else $('status').textContent=[s.my?'あなたの番':net?'友達の番':'思考中…',s.msg,desc].filter(Boolean).join('  ·  ')
- s.caption=$('status').textContent;if(!fresh)s.premium=old.premium;if(!fresh&&s.pot>old.pot){ping(1120);ping(1580,.055)}
+ s.caption=$('status').textContent;if(!fresh)s.premium=old.premium;try{fromSolo(old,s)}catch{}
  table?.update(s,simple?0:fresh?1:s.pot>old.pot?(old.my?1:-1):0)
 }
 function update(){
@@ -103,9 +104,9 @@ $('raise').onclick=()=>{
 }
 $('cam').onclick=()=>{angle=(angle+1)%3;roomAngle(angle);table?.angle?.(angle);$('club').style.transform='scale('+[1,1.09,1.04][angle]+')';$('hand').style.transform=['','rotateX(24deg) scale(.94)','rotateX(-12deg) scale(1.04)'][angle];ping()}
 $('menu').onclick=()=>{
- dialog('<h2>♠　NOIR</h2><p>テキサスホールデム ・ 2人対戦<br>手札2枚と場の5枚から最強の5枚を作ります。Ⓓ はディーラーです。<br>持ち点は各2,000。片方が0で決着です。</p><button id="lobby">9人卓のロビーへ</button><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="audio">効果音　'+(sound?'ON':'OFF')+'</button><div class="row"><button id="demo">AA 演出</button><button id="kings">KK 演出</button></div><button id="reset">対戦を終了して新しくAI戦を開始</button>')
+ dialog('<h2>♠　NOIR</h2><p>テキサスホールデム ・ 2人対戦<br>手札2枚と場の5枚から最強の5枚を作ります。Ⓓ はディーラーです。<br>持ち点は各2,000。片方が0で決着です。</p><button id="lobby">9人卓のロビーへ</button><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="audio">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+'<div class="row"><button id="demo">AA 演出</button><button id="kings">KK 演出</button></div><button id="reset">対戦を終了して新しくAI戦を開始</button>')
  $('lobby').onclick=()=>go('lobby');$('lite').onclick=()=>{lite();$('lite').textContent='シンプルモード　'+(simple?'ON':'OFF')};$('reset').onclick=()=>{modal.close();solo()}
- $('audio').onclick=()=>{mute();$('audio').textContent='効果音　'+(sound?'ON':'OFF');ping()}
+ $('audio').onclick=()=>{mute();audioRefresh();$('audio').textContent='効果音　'+(sound?'ON':'OFF')};bindSound(()=>$('menu').click());bindQuality(()=>$('menu').click())
  $('demo').onclick=()=>preview('A');$('kings').onclick=()=>preview('K')
 }
 

@@ -18,6 +18,9 @@ const manifest={name:'NOIR 9',short_name:'NOIR 9',lang:'ja',start_url:'/',scope:
 fs.writeFileSync(dir+'manifest.webmanifest',JSON.stringify(manifest))
 fs.copyFileSync('work/sw.js',dir+'sw.js')
 for(const n of [180,192,512,1024])fs.copyFileSync('work/icons/icon-'+n+'.png',dir+'icon-'+n+'.png')
+// 効果音とBGM
+const copyAudio=to=>{fs.mkdirSync(to+'audio',{recursive:true});for(const f of fs.readdirSync('work/audio'))if(f.endsWith('.mp3'))fs.copyFileSync('work/audio/'+f,to+'audio/'+f)}
+copyAudio(dir)
 // アプリ版の中身(Capacitor の webDir)
 if(process.env.NOIR_SERVER){
  const app='outputs/app-web/',cfg='<script>window.NOIR_SERVER='+JSON.stringify(new URL(process.env.NOIR_SERVER).origin)+'</script>'
@@ -26,5 +29,6 @@ if(process.env.NOIR_SERVER){
  fs.writeFileSync(app+'solo.html',built['NOIR.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.copyFileSync('work/club.glb',app+'club.glb')
  for(const n of [180,192,512])fs.copyFileSync('work/icons/icon-'+n+'.png',app+'icon-'+n+'.png')
+ copyAudio(app)
 }
 require('qrcode').toFile('outputs/NOIR9-QR.png',process.env.NOIR_SERVER||('http://'+(process.env.NOIR_HOST||'127.0.0.1:8790')+'/'),{width:320})

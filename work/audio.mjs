@@ -1,0 +1,166 @@
+// 効果音とBGM(本人提供の NOIR-Sound、2026-12-23)。見た目のファイルとは独立。
+// 音は最初のタップのあとにだけ鳴る(iPhone の決まり)。設定は端末に保存。
+// 呼び出し側は initAudio(場面) と sfx(名前) と fromMulti(前, 今) / fromSolo(前, 今) だけ使う。
+import {asset} from './mobile.mjs'
+
+const NAMES = ['shuffle', 'deal', 'turn', 'fold', 'check', 'chip', 'bet', 'call', 'all-in', 'win']
+// BGM の正確な長さ(WAV から。MP3 の前後の無音を除いてループするため)
+const BGM = {lobby: {file: 'Nightfall', sec: 48, gain: 0.7}, table: {file: 'Velvet', sec: 60, gain: 0.6}}
+const LS = typeof localStorage === 'undefined' ? {} : localStorage
+const num = (k, d) => { const v = parseFloat(LS[k]); return isFinite(v) ? v : d }
+export const prefs = {
+  bgm: LS.noirBgm !== '0',
+  bgmVol: num('noirBgmVol', 1),
+  sfxVol: num('noirSfxVol', 1),
+}
+// 効果音のオン・オフは従来の「効果音」設定(fx.mjs の noirMute)と同じものを使う
+const sfxOn = () => LS.noirMute !== '1'
+
+let ctx, master, bgmGain, sfxGain, scene = 'lobby', bgmNode = null, bgmName = null, unlocked = false
+const buffers = new Map(), loading = new Map()
+
+function load(name) {
+  if (buffers.has(name)) return Promise.resolve(buffers.get(name))
+  if (loading.has(name)) return loading.get(name)
+  const p = fetch(asset('audio/' + name + '.mp3')).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))).then(buf => { buffers.set(name, buf); return buf }).catch(() => null)
+  loading.set(name, p)
+  return p
+}
+
+function applyGains() {
+  if (!ctx) return
+  const t = ctx.currentTime
+  bgmGain.gain.setTargetAtTime(prefs.bgm ? prefs.bgmVol * (BGM[scene]?.gain ?? 0.6) : 0, t, 0.15)
+  sfxGain.gain.setTargetAtTime(sfxOn() ? prefs.sfxVol : 0, t, 0.02)
+}
+
+function unlock() {
+  if (unlocked) { ctx?.resume?.(); return }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext
+    ctx = new AC({latencyHint: 'interactive'})
+    master = ctx.createGain(); master.connect(ctx.destination)
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0; bgmGain.connect(master)
+    sfxGain = ctx.createGain(); sfxGain.connect(master)
+    // iPhone はタップの中で無音を1回鳴らすと以後鳴るようになる
+    const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(master); s.start(0)
+    ctx.resume()
+    unlocked = true
+    applyGains()
+    NAMES.forEach(load)
+    startBgm()
+  } catch {}
+}
+
+async function startBgm() {
+  if (!ctx || !prefs.bgm) return
+  const want = BGM[scene]; if (!want || bgmName === want.file) return
+  bgmName = want.file
+  const buf = await load(want.file)
+  if (!buf || bgmName !== want.file) return
+  stopBgm(false)
+  const src = ctx.createBufferSource()
+  src.buffer = buf; src.loop = true
+  // MP3 は前に無音が付くことがあるので、最初の音から正確な長さでループさせる
+  const data = buf.getChannelData(0), extra = buf.duration - want.sec
+  let lead = 0
+  if (extra > 0.001) { const max = Math.min(data.length, Math.ceil(extra * buf.sampleRate)); while (lead < max && Math.abs(data[lead]) < 1e-4) lead++ }
+  src.loopStart = lead / buf.sampleRate
+  src.loopEnd = Math.min(buf.duration, src.loopStart + want.sec)
+  src.connect(bgmGain); src.start(0, src.loopStart)
+  bgmNode = src
+  applyGains()
+}
+function stopBgm(clearName = true) {
+  try { bgmNode?.stop() } catch {}
+  bgmNode = null
+  if (clearName) bgmName = null
+}
+
+// 場面: 'lobby'(ロビー)か 'table'(対戦)
+export function initAudio(where) {
+  scene = where
+  if (typeof document === 'undefined') return
+  for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, unlock, {passive: true})
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return
+    if (document.visibilityState === 'hidden') ctx.suspend?.(); else ctx.resume?.()
+  })
+}
+export function setScene(where) {
+  if (scene === where) return
+  scene = where
+  if (!ctx) return
+  stopBgm(); startBgm(); applyGains()
+}
+
+// 効果音。同じ音の連打は 60ms 以内なら1回にまとめる
+const last = {}
+export function sfx(name, delay = 0) {
+  if (!ctx || !sfxOn()) return
+  const now = performance.now()
+  if (last[name] && now - last[name] < 60 && !delay) return
+  last[name] = now
+  const buf = buffers.get(name)
+  if (!buf) { load(name); return }
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxGain); s.start(ctx.currentTime + delay)
+}
+const check = () => { sfx('check'); sfx('check', 0.15) } // 卓を2回叩く(0.15秒間隔)
+
+// 複数人卓: 前の状態と今の状態を比べて鳴らす
+export function fromMulti(old, v) {
+  if (!v) return
+  const fresh = !old || old.no !== v.no || old.id !== v.id
+  if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); sfx('deal', 0.45) } return }
+  if ((v.board?.length || 0) > (old.board?.length || 0)) sfx('turn')
+  // 1回の更新で鳴らすのは一番強い動作だけ(オールインはベット音と重ねない)
+  const rank = {'ALL IN': 5, RAISE: 4, BET: 4, CALL: 3, CHECK: 2, FOLD: 1}
+  let best = null
+  for (const p of v.seats || []) {
+    const q = old.seats?.find(x => x.seat === p.seat)
+    if (!q || q.label === p.label || !rank[p.label]) continue
+    if (!best || rank[p.label] > rank[best]) best = p.label
+  }
+  if (best === 'ALL IN') sfx('all-in')
+  else if (best === 'RAISE' || best === 'BET') sfx('bet')
+  else if (best === 'CALL') sfx('call')
+  else if (best === 'CHECK') check()
+  else if (best === 'FOLD') sfx('fold')
+  if (v.phase === 'end' && old.phase !== 'end') {
+    const me = v.seats?.find(p => p.seat === v.me)
+    if (me?.won > 0) sfx('win', 0.3); else sfx('chip', 0.3)
+  }
+}
+
+// AI練習(2人): 状態とメッセージから鳴らす
+export function fromSolo(old, v) {
+  if (!v) return
+  const fresh = !old || v.no !== old.no || old.end && !v.end
+  if (fresh) { sfx('shuffle'); sfx('deal', 0.45); return }
+  if (v.board.length > old.board.length) sfx('turn')
+  if (v.msg && (v.msg !== old.msg || v.seq !== old.seq)) {
+    if (/オールイン|ALL ?IN/i.test(v.msg) || (v.pot > old.pot && (!v.me || !v.them))) sfx('all-in')
+    else if (/レイズ|ベット/.test(v.msg)) sfx('bet')
+    else if (/コール/.test(v.msg)) sfx('call')
+    else if (/チェック/.test(v.msg)) check()
+    else if (/フォールド/.test(v.msg)) sfx('fold')
+  } else if (v.pot > old.pot) sfx('chip')
+  if (v.end && !old.end) { if (v.win === 1) sfx('win', 0.3); else sfx('chip', 0.3) }
+}
+
+// 設定画面の行(HTML)と処理
+const levels = [[0.4, '小'], [0.7, '中'], [1, '大']]
+const lv = v => levels.reduce((a, b) => Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a)[1]
+export const soundRow = () => '<div class="row" id="snd"><button data-s="bgm">BGM　' + (prefs.bgm ? 'ON' : 'OFF') + '</button><button data-s="bgmVol">BGM音量　' + lv(prefs.bgmVol) + '</button><button data-s="sfxVol">効果音の音量　' + lv(prefs.sfxVol) + '</button></div>'
+export function bindSound(after) {
+  document.querySelectorAll('#snd [data-s]').forEach(b => b.onclick = () => {
+    const k = b.dataset.s
+    if (k === 'bgm') { prefs.bgm = !prefs.bgm; LS.noirBgm = prefs.bgm ? '1' : '0'; if (prefs.bgm) startBgm(); else stopBgm() }
+    else { const i = levels.findIndex(x => x[1] === lv(prefs[k])); prefs[k] = levels[(i + 1) % levels.length][0]; LS[k === 'bgmVol' ? 'noirBgmVol' : 'noirSfxVol'] = prefs[k] }
+    applyGains()
+    if (k === 'sfxVol') sfx('chip')
+    after?.()
+  })
+}
+// 効果音の ON/OFF を切り替えたあとに呼ぶ
+export const refresh = () => applyGains()
