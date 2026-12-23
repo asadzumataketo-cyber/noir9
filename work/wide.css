@@ -94,5 +94,6 @@ dialog .row button small{font-size:.8em}
 main.dof:not(.venue):has(#game:not([hidden])) #hall{filter:blur(1.2px) brightness(.92)}
 main.venue:has(#game:not([hidden])) #hall{visibility:hidden}
 
-/* NOIR-Club の一人称視点: 名前の枠は、卓の奥のレールに沿った弧に並べる(左手前→奥→右手前) */
-main.club .seat:nth-child(1){--x:10%;--y:62%}main.club .seat:nth-child(2){--x:10%;--y:38%}main.club .seat:nth-child(3){--x:21%;--y:20%}main.club .seat:nth-child(4){--x:39%;--y:13%}main.club .seat:nth-child(5){--x:61%;--y:13%}main.club .seat:nth-child(6){--x:79%;--y:20%}main.club .seat:nth-child(7){--x:90%;--y:38%}main.club .seat:nth-child(8){--x:90%;--y:62%}
+/* NOIR-Club の一人称視点(座った目線): 名前の枠は、卓の奥のレールに沿った弧に並べる(左手前→奥→右手前)。中央の奥にはディーラーが立つ */
+main.club .seat:nth-child(1){--x:9%;--y:59%}main.club .seat:nth-child(2){--x:9%;--y:41%}main.club .seat:nth-child(3){--x:23%;--y:24%}main.club .seat:nth-child(4){--x:39%;--y:19%}main.club .seat:nth-child(5){--x:61%;--y:19%}main.club .seat:nth-child(6){--x:77%;--y:24%}main.club .seat:nth-child(7){--x:91%;--y:41%}main.club .seat:nth-child(8){--x:91%;--y:59%}
+main.club #banner{top:38%;left:18%;width:14%}

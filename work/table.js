@@ -32,7 +32,9 @@ export function setup(el){
  // 低い着席目線: 自分の席の少し上から卓を見る。相手の番にはその席の方へ少しだけ寄る(foc)
  // 一人称の視点: 本人の NOIR-Club.blend のカメラ(卓の手前の席、床から2.32m・卓面から1.22m、下向き22.4°、縦の画角52.8°)を卓の単位に直したもの
  // d=目から卓面の注視点までの距離、z=注視点の奥行き、w=その距離での横の半分の幅。視点ボタンの残り2つは少し高い・低い
- const PITCHES=[.391,.5,.3],EYE={d:10.18,z:-.69,w:10.9}
+ // 本人が選んだ「案B」: 卓面から0.5(NOIR-Club の単位)の座った目線。卓の手前の縁から0.4ほど後ろ、下向き16°。
+ // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
+ const PITCHES=[.28,.391,.33],EYE={d:5.75,z:1.94,w:6.16}
  let pitch=PITCHES[0],goal=pitch,frame,tickAt=0,last=null,foc=new T.Vector3(),focGoal=new T.Vector3(),focusSeat=null
  function aim(neutral){
  let f=neutral?0:1,tx=foc.x*f,tz=EYE.z+foc.z*f,d=EYE.d*(1-.05*f*Math.min(1,foc.length()/.6))
@@ -102,7 +104,6 @@ export function setup(el){
  // 会場: 本人の Noir9.blend を変換した venue.glb(卓の上のカード・チップと自分の椅子は除いてある)。
  // メートル単位・卓面 0.83m なので、卓の半径 1.1m → 6.1 に合わせて拡大し、卓面を y=0 にそろえる。読めない時は上の簡易な椅子のまま
  let venue=null,dealer=null,venueOn=false
- const DEALER_Z=9.5
  {const K=6.1/1.1,look={Brass:[.3,.9],Walnut:[.45,0],Ebony:[.38,0],Merlot:[.5,0],Silk:[.4,.6],Midnight:[.8,0],Ink:[.5,0],Jade:[.95,0],Ivory:[.5,0]}
  const oldVenue=()=>new GLTFLoader().load(asset('venue.glb'),g=>{
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();o.geometry.computeVertexNormals()
@@ -128,19 +129,24 @@ export function setup(el){
  o.material=new T.MeshLambertMaterial({color:c})})                     // 「中」は軽い材質
  g.scene.scale.setScalar(K);g.scene.position.y=-1.103*K;scene.add(g.scene);venue=g.scene;venueOn=true
  table.visible=false;railMeshes.forEach(o=>o.visible=false);chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
- if(dealer)dealer.position.set(0,-3.4,-DEALER_Z)
+ // 本人の NOIR-Dealer: NOIR-Host.blend の置き方のまま、卓の奥(中心から2.31)の床に立たせる。仮面は顔を向ける動きに使う
+ if(dealer){scene.remove(dealer);dealer=null}
+ new GLTFLoader().load(asset('noir-dealer.glb'),d=>{let s=d.scene,mask=s.getObjectByName('Mask');if(!mask)return
+ s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&o.material.name!=='Brushed brass'&&o.material.name!=='Gilt'&&o.material.name!=='Alabaster')o.material=new T.MeshLambertMaterial({color:o.material.color})}})
+ s.scale.setScalar(K);s.position.set(0,-1.103*K,-2.31*K);s.userData={mask,base:mask.rotation.clone(),club:1}
+ if(dealer)scene.remove(dealer);dealer=s;scene.add(s);r.shadowMap.needsUpdate=true;draw()},undefined,()=>{})
  main.classList.add('venue','club');size()},undefined,oldVenue)
  // ジャッカルのディーラー: 卓の奥、05と06の椅子の間の後ろに立つ(club.glb の仮面と上着だけを使う)
  new GLTFLoader().load(asset('club.glb'),g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
- dealer=new T.Group();dealer.add(suit,mask);g.scene.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.metalness=Math.min(.5,o.material.metalness);o.material.emissive?.copy(o.material.color).multiplyScalar(.12)}})  // 明かりを足すと卓全体の計算が増えるので、ほんの少し自分で光らせる
- dealer.scale.setScalar(.62);dealer.position.set(0,-3.4,main.classList.contains('club')?-DEALER_Z:-16.5);dealer.userData={mask,suit};scene.add(dealer);draw()},undefined,()=>{})}
+ if(main.classList.contains('club'))return;dealer=new T.Group();dealer.add(suit,mask);g.scene.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.metalness=Math.min(.5,o.material.metalness);o.material.emissive?.copy(o.material.color).multiplyScalar(.12)}})  // 明かりを足すと卓全体の計算が増えるので、ほんの少し自分で光らせる
+ dealer.scale.setScalar(.62);dealer.position.set(0,-3.4,-16.5);dealer.userData={mask,suit};scene.add(dealer);draw()},undefined,()=>{})}
  // ディーラーの視線: 誰かが動いた直後の約2.5秒だけ顔を向けて描き直す。それ以外は止めて、卓全体を描き直す回数を増やさない(電池と発熱のため)
  let lastWake=-1
  setInterval(()=>{if(!dealer||simple||document.hidden||!el.offsetParent||!venueOn)return
  let now=performance.now(),{look,wake}=pose(),dt=Math.max(0,(now-wake)/1000);if(dt>2.6&&lastWake===wake)return;lastWake=wake
- let t=now*.001,{mask,suit}=dealer.userData
- mask.rotation.y=look*.29*Math.exp(-dt*.65);mask.rotation.x=.05+.14*Math.sin(Math.min(Math.PI,dt*5))
- mask.position.y=2.37;suit.scale.y=.24
+ let {mask,suit,base,club}=dealer.userData,nod=.14*Math.sin(Math.min(Math.PI,dt*5))
+ if(club){mask.rotation.set(base.x+nod,look*.29*Math.exp(-dt*.65),0)}
+ else{mask.rotation.y=look*.29*Math.exp(-dt*.65);mask.rotation.x=.05+nod;mask.position.y=2.37;suit.scale.y=.24}
  if(!frame)draw()},50)
 
 
