@@ -1,0 +1,90 @@
+# Codemagic(クラウドのMac)で NOIR 9 のアプリを作る設定。Macがなくてもここで iOS をビルドして TestFlight に出せる。
+# 事前に本人がすること: Apple Developer Program 登録 → App Store Connect で API キー作成 → Codemagic の
+# Team integrations > Developer Portal にキーを「NOIR9 ASC」の名前で登録 → App Store Connect でアプリ(jp.noir9.poker)を作成。
+# 環境変数 NOIR_SERVER(サーバーの https アドレス)を Codemagic の Environment variables に入れる(グループ名 noir9)。
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: NOIR9 ASC
+    environment:
+      groups:
+        - noir9
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: jp.noir9.poker
+      vars:
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    scripts:
+      - name: ゲーム本体をビルド(接続先を埋め込む)
+        script: |
+          npm ci --prefix work
+          node work/pack.cjs
+          test -f outputs/app-web/index.html
+      - name: iOS プロジェクトを作る
+        script: |
+          cd mobile
+          npm install
+          npx cap add ios
+          npx capacitor-assets generate --ios
+          npx cap sync ios
+      - name: 横向き・表示名・番号
+        script: |
+          PLIST=mobile/ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $PLIST || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeRight" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeLeft" $PLIST
+          /usr/libexec/PlistBuddy -c "Set :UIRequiresFullScreen true" $PLIST || /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $PLIST || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName NOIR 9" $PLIST
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" mobile/ios/App/App.xcodeproj/project.pbxproj
+      - name: 署名の設定
+        script: xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: ipa を作る
+        script: |
+          cd mobile/ios/App
+          if [ -d App.xcworkspace ]; then
+            xcode-project build-ipa --workspace App.xcworkspace --scheme App
+          else
+            xcode-project build-ipa --project App.xcodeproj --scheme App
+          fi
+    artifacts:
+      - mobile/ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+
+  android-test-apk:
+    name: Android テスト用APK(ストアを通さず配る用)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      groups:
+        - noir9
+      node: 24
+      java: 21
+      vars:
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    scripts:
+      - name: ゲーム本体をビルド
+        script: |
+          npm ci --prefix work
+          node work/pack.cjs
+      - name: Android プロジェクトを作ってビルド
+        script: |
+          cd mobile
+          npm install
+          npx cap add android
+          npx capacitor-assets generate --android
+          npx cap sync android
+          sed -i '' 's/<activity /<activity android:screenOrientation="sensorLandscape" /' android/app/src/main/AndroidManifest.xml
+          cd android && ./gradlew assembleDebug
+    artifacts:
+      - mobile/android/app/build/outputs/apk/debug/*.apk

@@ -1,0 +1,6 @@
+node_modules/
+outputs/app-web/
+mobile/ios/
+mobile/android/
+mobile/node_modules/
+.DS_Store

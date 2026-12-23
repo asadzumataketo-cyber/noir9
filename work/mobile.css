@@ -1,0 +1,16 @@
+/* スマホ対応(mobile.mjs と対)。卓や札の見た目には触れない */
+html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+button{min-height:36px}
+#rotate,#offline{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:#08070bee;color:#f3dfb0;text-align:center;font:600 16px system-ui,sans-serif}
+#rotate div{display:grid;gap:12px;justify-items:center}
+#rotate b{font-size:56px;line-height:1;animation:noir-turn 2.4s ease-in-out infinite}
+#rotate button,#offline button{background:none;border:1px solid #d6b26a;color:#f3dfb0;border-radius:999px;padding:8px 18px;font:inherit}
+@keyframes noir-turn{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+/* 縦持ちで対戦画面が出ているときだけ案内(ロビーは縦でも使える) */
+@media (orientation:portrait){body:has(#game:not([hidden])) #rotate:not([hidden]){display:grid}}
+#offline:not([hidden]){display:grid;gap:12px;align-content:center}
+#offline[hidden]{display:none}
+/* 画質「低」: ぼかし・影の重い装飾を軽く */
+[data-quality=low] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+[data-quality=low] #dust{display:none}

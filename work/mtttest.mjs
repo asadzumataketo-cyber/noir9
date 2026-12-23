@@ -1,0 +1,30 @@
+import {itmLine,handForHand,draw,nextBlinds,worstSeat,plan,placeRound} from './mtt.mjs'
+import {Clock} from './tourney.mjs'
+import assert from 'node:assert/strict'
+assert.equal(itmLine(20),3);assert.equal(itmLine(5),1)
+assert.equal(handForHand(4,2,20,9),true)   // 入賞3人の1人手前
+assert.equal(handForHand(10,2,20,9),true)  // ファイナルテーブルの1人手前
+assert.equal(handForHand(4,1,20,9),false)  // 1卓なら不要
+assert.equal(handForHand(7,2,20,9),false)
+// 卓割り: 20人を9人卓 → 3卓(7,7,6)、席は重複しない
+{let t=draw([...Array(20).keys()],9);assert.deepEqual(t.map(x=>x.length),[7,7,6]);for(let x of t){assert.equal(new Set(x.map(y=>y.seat)).size,x.length);assert(x.every(y=>y.seat>=0&&y.seat<9))}}
+{let t=draw([...Array(13).keys()],6);assert.deepEqual(t.map(x=>x.length),[5,4,4]);for(let x of t)assert(x.every(y=>y.seat<6))}
+// 次のブラインド
+assert.deepEqual(nextBlinds([0,2,5,7],0,5),{btn:2,sb:5,bb:7})
+assert.deepEqual(nextBlinds([3,6],3,6),{btn:6,sb:6,bb:3})
+// 最も不利な席: SB(5)と BB(7)の間の空席6 → 次のハンドで BB
+assert.equal(worstSeat([0,2,5,7],[1,3,4,6,8],0,5,9),6)
+// SBとBBの間に空席がなければ、BBのあと(ボタンより前)の空席。SBになる席(ボタンとSBの間)は避ける
+assert.equal(worstSeat([0,1,2,3],[4,5,6,7,8],0,2,9),4)
+assert.equal(worstSeat([0,1,2,3,4,5,6,7],[8],7,1,9),8)
+// 組み替えの判断
+assert.deepEqual(plan([5,4],9),{final:true})
+assert.deepEqual(plan([6,6,5],9),{brk:2})
+assert.deepEqual(plan([8,6],9),{balance:{from:0,to:1}})
+assert.deepEqual(plan([8,7],9),{})
+// 同じ回の敗退: 同じ卓は持ち点順、別の卓は同順位
+assert.deepEqual(placeRound([{name:'A',startStack:800,table:1},{name:'B',startStack:500,table:1},{name:'C',startStack:300,table:2}],10).map(x=>x.name+x.place).join(' '),'A8 B9 C8')
+assert.deepEqual(placeRound([{name:'A',startStack:800,table:1},{name:'C',startStack:300,table:2}],4).map(x=>x.place),[3,3])
+// 時計を2分進める
+{let c=new Clock('standard',0);c.pause(60000);c.skip(120000);assert.equal(c.elapsed(999999),180000)}
+console.log('mtt PASS')

@@ -1,0 +1,18 @@
+// 比較撮影用の固定状態。サーバーから届く卓の状態と同じ形で、変更前後に同じものを送る。
+const names=['リゲル','ゼノ','ベガ','ノヴァ','シリウス','ポラリス','アレス','ソル','アトラス']
+const seat=(i,o)=>({seat:i,name:names[i],cash:0,online:true,active:true,bet:0,fold:false,label:'',won:0,rank:null,cards:null,...o})
+// A: reference/NOIR9-Table.png と同じ場面。フロップで8人が1,980のオールイン、自分がコールするか決める番。
+const flopAllIn={id:'NOIRTEST',priv:false,no:1,ms:24400,phase:'play',turn:0,button:0,board:['Q♦','8♣','K♣'],pot:16020,logs:[],pots:[],seq:30,me:0,
+ limits:{call:1980,min:1980,max:1980,can:false},
+ seats:[seat(0,{cash:1980,cards:['7♣','6♥']}),...[1,2,3,4,5,6,7,8].map(i=>seat(i,{bet:1980,label:'ALL IN'}))]}
+// B: プリフロップ。席ごとに残高が違い、ブラインドとレイズが前に出ている場面。
+const st=[[2340,0,''],[1460,0,''],[2890,0,''],[1720,0,''],[1990,10,'SB'],[2480,20,'BB'],[1140,60,'RAISE'],[3010,60,'CALL'],[1950,0,'FOLD']]
+const preflop={id:'NOIRTEST',priv:false,no:2,ms:24400,phase:'play',turn:0,button:3,board:[],pot:150,logs:[],pots:[],seq:5,me:0,
+ limits:{call:60,min:100,max:2340,can:true},
+ seats:st.map(([cash,bet,label],i)=>seat(i,{cash,bet,label,fold:label==='FOLD',cards:i?null:['A♠','J♥']}))}
+// C: ショーダウン後。全員オールインの結果、アトラスが18,000を獲得した場面(勝者へ押し出す演出の到着後)。
+const hands=[['A♣','Q♥'],['K♠','J♦'],['7♦','7♣'],['Q♣','T♦'],['3♥','4♥'],['J♣','5♦'],['K♥','T♠'],['5♣','3♠'],['9♦','8♣']]
+const showdown={id:'NOIRTEST',priv:false,no:3,ms:8000,phase:'end',turn:-1,button:5,board:['A♦','6♠','2♣','8♥','9♥'],pot:18000,logs:[],seq:40,me:0,limits:null,
+ pots:[{size:18000,winners:['アトラス'],refund:false}],
+ seats:hands.map((h,i)=>seat(i,{cash:i===8?18000:0,bet:1980,label:'ALL IN',won:i===8?18000:0,cards:h,rank:i===8?'ツーペア':i===0?'ワンペア':'ハイカード'}))}
+module.exports={flopAllIn,preflop,showdown}

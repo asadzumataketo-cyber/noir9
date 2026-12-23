@@ -1,0 +1,31 @@
+<style>
+#home,#game,#gallery{position:absolute;inset:0}
+#home,#gallery{background:linear-gradient(transparent 23%,#0d0b10 47%)}
+#home{text-align:center;padding:31cqh 7cqw 0}h1{font:normal 13cqw/1 Georgia;letter-spacing:.19em;margin:1.7cqh 0 0 2cqw;color:#ffe2a3;text-shadow:0 4px 16px #000} .kicker{letter-spacing:.36em;color:#d7b779;font:600 2.7cqw system-ui;letter-spacing:.32em}#home hr{margin:2.5cqh auto;border:0;height:1px;background:linear-gradient(90deg,transparent,#ba8a42,transparent)}
+#home button,#gallery button{font-size:3.6cqw;height:6.6cqh;min-height:36px;width:100%;margin:.5cqh 0}
+#home #quick{height:8.4cqh;font-size:4.6cqw;display:flex;justify-content:space-between;align-items:center;padding:0 5cqw}#quick span{font-size:3cqw}#home p{margin:1.3cqh 0;font-size:3.1cqw}#home .sub{color:#d0b57e;background:transparent;border-color:transparent}
+#game{background:linear-gradient(#0b090c70,#090a0b00 19%,#0b090c 34%)}#table{top:19%;height:66%}#top{position:absolute;top:max(1.6cqh,env(safe-area-inset-top));left:3%;right:3%;display:flex;align-items:center;gap:1.5cqw}#top strong{font:600 4.6cqw Georgia;color:#ffdf96;letter-spacing:.12em;margin-right:auto}#top button{min-height:38px;font-size:3.1cqw;padding:0 2.3cqw}
+.seat{position:absolute;translate:-50% -50%;width:21.8%;background:#0a1215f7;border:1px solid #948055;box-shadow:0 3px 7px #0007;border-radius:11px;text-align:center;padding:.5cqh 0;line-height:1.3;color:#f3deac;font-size:2.75cqw}
+.seat b{display:block;font-size:3.4cqw;color:white}.seat em{font:600 2.5cqw system-ui;color:#ecd6ab;position:absolute;top:100%;left:50%;translate:-50% 0;white-space:nowrap;background:#111819ed;border-radius:7px;padding:1px 5px}.seat em:empty{display:none}.seat.on{border-color:#ffe692;box-shadow:0 0 0 2px #ffd770,0 0 15px #ffaa45}.seat.off{opacity:.52}.seat.blank{background:#12141868;border:1px dashed #efe6bc4a;color:#eee7;height:5.2cqh;display:grid;place-items:center}
+.mini{display:flex;position:absolute;bottom:93%;left:50%;translate:-50% 0;gap:2px}.mini span{color:#0b1924;background:#fff8e6;border-radius:4px;font:bold 3.5cqw Georgia;padding:2px}.mini .red{color:#c12842}.mini .hide{background:repeating-linear-gradient(45deg,#4e2131 0 3px,#965542 3px 4px);color:#e6bb78;border:1px solid #e6bb78;width:4.4cqw}
+#board{top:44.5%;--w:min(15cqw,7.6cqh)}#hand{top:63%;--w:min(19cqw,9cqh)}#pot{top:38.5%}#street{top:56%;max-width:68%;overflow:hidden;text-overflow:ellipsis;font-size:3cqw;color:#f9dfac}#hero{top:76%;font-size:3.1cqw}#status{border-radius:14px;padding:2px 10px;background:#070909dd;top:81%;font-size:3.1cqw;max-width:99%;overflow:hidden;text-overflow:ellipsis}
+#banner{position:absolute;top:30%;width:100%;text-align:center;color:#ffe3a5;font-size:3.5cqw;line-height:1.5;text-shadow:0 2px 3px #000}#banner b{font:600 4.4cqw Georgia;letter-spacing:.04em}
+#banner span{display:block;font-size:2.95cqw}#clock{position:absolute;top:85%;left:4%;height:3px;width:92%;background:#ffa;transform-origin:left;z-index:3}
+#gallery{background:linear-gradient(#0b090b66,#0e0b10 35%);text-align:center;padding:5cqh 5cqw 0}#gallery .titlefx{font:600 5cqw Georgia;color:#fce0a9;margin:18cqh 0 3cqh}#gallery .surface{display:flex;gap:1.3cqw;justify-content:center;--w:15cqw;text-align:left}
+#options{display:grid;grid-template-columns:1fr 1fr;gap:.5cqh 2cqw;margin:3cqh auto 1cqh}#options button{padding:0;font-size:3.1cqw;height:5.2cqh;min-height:30px}#dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+#log{text-align:left;line-height:1.85;white-space:pre-wrap;max-height:55dvh;overflow:auto;font-size:13px}#share{user-select:text;word-break:break-all}#msg{color:#ffb999}#game footer{padding-top:2.4cqh}#actions button{font-size:3.3cqw}#next{height:7cqh;min-height:36px}#game #info{margin-top:.9cqh}
+</style>
+<main><div id="club"></div>
+<section id="home"><div class="kicker">♠　POKER CLUB　♠</div><h1>NOIR</h1><div class="kicker">TEXAS HOLD’EM</div><hr>
+<button id="quick" class="gold">クイック参加 <span>2 – 9 PLAYERS　→</span></button>
+<p>空席のある公開卓で自動マッチング</p>
+<div class="row"><button id="create">友達の卓を作る</button><button id="join">コードで参加</button></div>
+<div class="row"><button id="solo">AI と練習する</button><button id="tour">トーナメント</button></div>
+<div class="row"><button id="demo" class="sub">♣　役の演出を見る</button><button class="sub" id="settings">設定・遊び方</button></div>
+<p id="msg">ゲスト参加　・　無料チップ 2,000</p></section>
+<section id="game" hidden><div id="table"></div><div id="top"><strong>♠ NOIR</strong><button id="tbar" hidden></button><button id="invite">卓情報</button><button id="history">履歴</button><button id="cam">視点</button><button id="menu">☰</button></div>
+<div id="seats"></div><div id="banner" class="titlefx"></div><div id="pot"></div><div id="board" class="surface"></div><div id="street"></div><div id="hand"></div><div id="hero"></div><div id="status" aria-live="polite"></div><div id="clock"></div>
+<footer><div id="actions"><button id="fold">フォールド</button><button id="call"></button><button id="raise" class="gold">レイズ</button></div><button id="next" hidden></button><div id="info"><span id="round"></span><span id="blinds">BLINDS　10 / 20</span><span id="mode"></span></div></footer></section>
+<section id="gallery" hidden><div class="kicker">HAND COLLECTION</div><div class="titlefx" id="title"></div><div class="surface" id="example"></div><div id="options"></div><button id="back">ロビーへ</button></section>
+<canvas id="dust" width="720" height="1400"></canvas></main>
+<dialog id="modal"></dialog><script>APP_SCRIPT</script></html>

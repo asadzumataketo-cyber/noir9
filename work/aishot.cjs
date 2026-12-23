@@ -1,0 +1,13 @@
+// AIと練習の画面撮影。node work/aishot.cjs [出力フォルダ](NOIR_HOST、NOIR_CHROME は wide.cjs と同じ)
+const {chromium}=require('playwright'),fs=require('fs')
+const host=process.env.NOIR_HOST||'127.0.0.1:8790',out=process.argv[2]||'aishots',wait=n=>new Promise(r=>setTimeout(r,n))
+fs.mkdirSync(out,{recursive:true})
+;(async()=>{
+ let b=await chromium.launch(process.env.NOIR_CHROME?{executablePath:process.env.NOIR_CHROME,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox','--in-process-gpu']}:{channel:'msedge'})
+ let p=await b.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),errs=[];p.on('pageerror',e=>errs.push(e.message));p.setDefaultTimeout(240000)
+ await p.goto('http://'+host+'/');await wait(1500)
+ await p.click('#tour');await p.click('#tai');await wait(400);await p.screenshot({path:out+'/1-lobby-ai.png'})
+ await p.click('#t-turbo');await p.waitForSelector('#game:not([hidden])');await wait(3000);await p.screenshot({path:out+'/2-before-start.png'})
+ await p.click('#next');await p.waitForSelector('#actions:not([hidden])');await p.waitForFunction(()=>document.getElementById('street').textContent.startsWith('目安'));await p.screenshot({path:out+'/3-guide.png'})
+ await b.close();console.log(errs.length?'ERR '+errs.join(' / '):'shots saved to '+out);process.exit(errs.length?1:0)
+})().catch(e=>{console.log('FAIL',e.message);process.exit(1)})

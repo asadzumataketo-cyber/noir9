@@ -1,0 +1,30 @@
+const fs=require('fs'),es=require('esbuild'),dir='outputs/NOIR9/'
+// スマホ対応(2026-12-23): mobile.css を足し、PWA用のファイルと、アプリ版(Capacitor)用の app-web/ も作る。
+// アプリ版の接続先は NOIR_SERVER(例: https://noir9.onrender.com)。未指定なら app-web/ は作らない。
+fs.mkdirSync(dir,{recursive:true});fs.copyFileSync('work/club.glb',dir+'club.glb')
+const css=fs.readFileSync('work/wide.css','utf8')+fs.readFileSync('work/mobile.css','utf8')
+const built={}
+function pack(file,html,script){
+ let js=es.buildSync({entryPoints:['work/'+script],bundle:true,write:false,minify:true,target:'es2020'}).outputFiles[0].text
+ built[file]=html.replace('<main>','<style>'+css+'</style><main>').replace('CLUB_IMAGE','data:image/jpeg;base64,'+fs.readFileSync('work/club.jpg').toString('base64')).replace('APP_SCRIPT',()=>js.replace(/<\/script/gi,'<\\/script'))
+ fs.writeFileSync(dir+file,built[file].replace('<!--NOIR_CONFIG-->',''))
+}
+let base=fs.readFileSync('work/base.html','utf8').replace("url('CLUB_IMAGE')","var(--art)").replace('<style>',"<style>:root{--art:url('CLUB_IMAGE')}")
+pack('Lobby.html',base.split('<main>')[0]+fs.readFileSync('work/lobby.html','utf8'),'client.js')
+pack('NOIR.html',base.replace('<main>', '<main><canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10" id="dust" width="720" height="1400"></canvas>').replace('id="board"', 'id="board" class="surface"').replace('id="status"', 'id="status" class="titlefx"'),'practice.js')
+es.buildSync({entryPoints:['work/room.mjs'],platform:'node',format:'cjs',bundle:true,minify:true,outfile:dir+'server.cjs'})
+// PWA
+const manifest={name:'NOIR 9',short_name:'NOIR 9',lang:'ja',start_url:'/',scope:'/',display:'fullscreen',orientation:'landscape',background_color:'#0b090c',theme_color:'#0b090c',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]}
+fs.writeFileSync(dir+'manifest.webmanifest',JSON.stringify(manifest))
+fs.copyFileSync('work/sw.js',dir+'sw.js')
+for(const n of [180,192,512,1024])fs.copyFileSync('work/icons/icon-'+n+'.png',dir+'icon-'+n+'.png')
+// アプリ版の中身(Capacitor の webDir)
+if(process.env.NOIR_SERVER){
+ const app='outputs/app-web/',cfg='<script>window.NOIR_SERVER='+JSON.stringify(new URL(process.env.NOIR_SERVER).origin)+'</script>'
+ fs.rmSync(app,{recursive:true,force:true});fs.mkdirSync(app,{recursive:true})
+ fs.writeFileSync(app+'index.html',built['Lobby.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
+ fs.writeFileSync(app+'solo.html',built['NOIR.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
+ fs.copyFileSync('work/club.glb',app+'club.glb')
+ for(const n of [180,192,512])fs.copyFileSync('work/icons/icon-'+n+'.png',app+'icon-'+n+'.png')
+}
+require('qrcode').toFile('outputs/NOIR9-QR.png',process.env.NOIR_SERVER||('http://'+(process.env.NOIR_HOST||'127.0.0.1:8790')+'/'),{width:320})

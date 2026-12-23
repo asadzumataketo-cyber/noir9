@@ -1,0 +1,24 @@
+{
+  "name": "noir9-app",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "assets": "capacitor-assets generate --iconBackgroundColor '#0b090c' --splashBackgroundColor '#0b090c'",
+    "sync": "cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/screen-orientation": "9.0.3",
+    "@capacitor/share": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3",
+    "@capacitor/status-bar": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.2.1"
+  }
+}

@@ -1,0 +1,136 @@
+// スマホ対応(2026-12-23)。見た目の作り直し(table.js・cards.js・hall.js・design/)と切り離すため、
+// 画質・接続先・全画面・縦持ちの案内・復帰はこのファイルだけで受け持つ。
+// 他のファイルからは renderScale() / useShadows() / server() / onResume() だけを呼ぶ。
+
+const LS = typeof localStorage === 'undefined' ? {} : localStorage
+export const QUALITIES = {auto: '自動', high: '高', mid: '中', low: '低'}
+export let quality = QUALITIES[LS.noirQuality] ? LS.noirQuality : 'auto'
+const listeners = new Set()
+export function setQuality(q) {
+  if (!QUALITIES[q]) return
+  quality = q; LS.noirQuality = q
+  listeners.forEach(f => f())
+}
+export const onQuality = f => listeners.add(f)
+
+// 自動のときの見積もり: 物理コア数・メモリ・画面の細かさから。iPhone は deviceMemory を返さないので
+// コア数(iPhone 12以降は6)で判断し、迷ったら「中」に寄せる。
+function guess() {
+  if (typeof navigator === 'undefined') return 'mid'
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4
+  const save = navigator.connection?.saveData
+  if (save || cores <= 4 || mem <= 2) return 'low'
+  if (cores >= 8 && mem >= 6 && !/iPhone|Android/.test(navigator.userAgent)) return 'high'
+  return 'mid'
+}
+export const level = () => quality === 'auto' ? guess() : quality
+
+// 描画の解像度(CSSピクセルに対する倍率)。従来は通常2倍、シンプルモード1.4倍。
+export function renderScale(simple) {
+  const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 2
+  const cap = {high: 2, mid: 1.5, low: 1}[level()]
+  return Math.min(simple ? 1.4 : 2, cap, Math.max(1, dpr))
+}
+export const useShadows = simple => !simple && level() !== 'low'
+
+// 接続先。ブラウザ版は同じサーバー。アプリ版(Capacitor)はビルド時に window.NOIR_SERVER を入れる。
+export function server() {
+  const base = typeof window !== 'undefined' && window.NOIR_SERVER
+  if (base) {
+    const u = new URL(base)
+    return {http: u.origin, ws: (u.protocol === 'https:' ? 'wss://' : 'ws://') + u.host, app: true}
+  }
+  return {http: location.origin, ws: (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host, app: false}
+}
+
+// 画面に戻ったとき(iPhone は裏に回ると通信が切れる)に呼ぶ
+const resumers = new Set()
+export const onResume = f => resumers.add(f)
+
+let lock = null
+async function keepAwake() {
+  try { if (document.visibilityState === 'visible' && 'wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null) } } catch {}
+}
+
+export function initMobile() {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.dataset.quality = level()
+  onQuality(() => root.dataset.quality = level())
+  // 画面の高さ(iOS Safari のアドレスバー分を除く)
+  const vh = () => root.style.setProperty('--vh', innerHeight / 100 + 'px')
+  addEventListener('resize', vh); vh()
+  // 長押しメニュー・ダブルタップ拡大・ピンチを止める(カードやチップの長押しで画像保存が出ないように)
+  document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault() })
+  document.addEventListener('gesturestart', e => e.preventDefault())
+  document.addEventListener('dblclick', e => e.preventDefault(), {passive: false})
+  // 縦持ちのときだけ出す案内(閉じられる)
+  const tip = document.createElement('div')
+  tip.id = 'rotate'; tip.innerHTML = '<div><b>⟲</b><p>横向きにすると<br>卓が大きく見えます</p><button type="button">このまま続ける</button></div>'
+  tip.querySelector('button').onclick = () => { sessionStorage.noirPortrait = '1'; tip.hidden = true }
+  if (sessionStorage.noirPortrait === '1') tip.hidden = true
+  document.body.append(tip)
+  // 全画面と横向き固定(Android の Chrome だけ効く。iPhone はホーム画面に追加すると全画面になる)
+  const wide = async () => {
+    if (window.Capacitor || root.dataset.standalone) return
+    try { if (!document.fullscreenElement && root.requestFullscreen) await root.requestFullscreen({navigationUI: 'hide'}); await screen.orientation?.lock?.('landscape') } catch {}
+  }
+  document.addEventListener('click', e => { if (e.target.closest('#start,#join,#create,#solo,[data-wide]')) wide() }, true)
+  root.dataset.standalone = matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches || navigator.standalone ? '1' : ''
+  if (window.Capacitor) root.dataset.app = '1'
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { keepAwake(); resumers.forEach(f => f()) }
+  })
+  addEventListener('pageshow', e => { if (e.persisted) resumers.forEach(f => f()) })
+  document.addEventListener('click', keepAwake, {once: true})
+  // オフラインの知らせ(アプリ審査で「行き止まり」にならないように)
+  const net = document.createElement('div')
+  net.id = 'offline'; net.hidden = navigator.onLine !== false
+  net.innerHTML = '<p>インターネットにつながっていません</p><button type="button">もう一度試す</button>'
+  net.querySelector('button').onclick = () => location.reload()
+  document.body.append(net)
+  addEventListener('offline', () => net.hidden = false)
+  addEventListener('online', () => { net.hidden = true; resumers.forEach(f => f()) })
+  // ホーム画面に追加したとき用の読み込み保存(ブラウザ版のみ)
+  if ('serviceWorker' in navigator && !window.Capacitor && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {})
+}
+
+// ページ移動。ブラウザ版はサーバーの /・/solo、アプリ版は同梱の index.html・solo.html
+export function go(p) {
+  const app = typeof window !== 'undefined' && window.NOIR_SERVER
+  location.href = app ? (p === 'solo' ? 'solo.html' : 'index.html') : (p === 'solo' ? '/solo' : '/')
+}
+// 3Dの会場データの置き場所(アプリ版は同梱)
+export const asset = name => (typeof window !== 'undefined' && window.NOIR_SERVER ? '' : '/') + name
+// 設定画面に足す画質のボタン(HTML文字列)と、押したときの処理
+export const qualityRow = () => '<div class="row" id="quality">' + Object.entries(QUALITIES).map(([k, n]) => '<button data-q="' + k + '"' + (k === quality ? ' class="gold"' : '') + '>画質 ' + n + '</button>').join('') + '</div>'
+export function bindQuality(after) {
+  document.querySelectorAll('#quality [data-q]').forEach(b => b.onclick = () => { setQuality(b.dataset.q); after?.() })
+}
+
+// アプリ版の端末機能(Capacitor のプラグイン)。ブラウザ版では何もしないか、ブラウザの機能で代わりにする。
+const plug = name => typeof window !== 'undefined' && window.Capacitor?.Plugins?.[name]
+export function haptic(kind = 'light') {
+  try {
+    const h = plug('Haptics')
+    if (h) return kind === 'win' ? h.notification({type: 'SUCCESS'}) : h.impact({style: kind === 'heavy' ? 'HEAVY' : 'LIGHT'})
+    navigator.vibrate?.(kind === 'heavy' ? 25 : 10)
+  } catch {}
+}
+// 招待URLを共有シートで送る。共有できなければ false を返す(呼び出し側でコピーにする)
+export async function shareInvite(url, code) {
+  const text = 'NOIR 9 の卓に招待します。招待コード ' + code
+  try {
+    const s = plug('Share')
+    if (s) { await s.share({title: 'NOIR 9', text, url, dialogTitle: '招待を送る'}); return true }
+    if (navigator.share) { await navigator.share({title: 'NOIR 9', text, url}); return true }
+  } catch (e) { if (e?.name === 'AbortError' || /cancel/i.test(e?.message || '')) return true }
+  return false
+}
+// アプリ起動時: 横向き固定、ステータスバーを隠す、起動画面を閉じる
+if (typeof window !== 'undefined' && window.Capacitor) {
+  try { plug('ScreenOrientation')?.lock({orientation: 'landscape'}) } catch {}
+  try { plug('StatusBar')?.hide() } catch {}
+  addEventListener('load', () => { try { plug('SplashScreen')?.hide() } catch {} })
+  try { plug('App')?.addListener('appStateChange', st => { if (st.isActive) resumers.forEach(f => f()) }) } catch {}
+}
