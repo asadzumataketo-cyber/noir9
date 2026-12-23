@@ -14,12 +14,15 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/'
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
 const TYPES={'.glb':'model/gltf-binary','.png':'image/png','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json'}
 // アプリ版(Capacitor)からの接続を許す送り元。NOIR_ORIGINS にカンマ区切りで足せる
+// 接続を断った理由の直近20件(/diag で見る。送り元とアドレスだけで個人情報は持たない)
+const rejected=[]
 const ORIGINS=new Set(['capacitor://localhost','https://localhost','http://localhost',...(process.env.NOIR_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)])
 const rooms=new Map(),events=new Map(),sessions=new Map(),port=Number(process.env.PORT||8790)
 // 試験用: NOIR_PACE を 0.05 などにするとハンド間の待ち時間を縮める(既定1)
 const PACE=Number(process.env.NOIR_PACE)||1
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
+ if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  if(path==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('ok')}
  let f=files.get(path)
  if(!f||req.method!=='GET'){res.writeHead(404);return res.end()}
@@ -301,7 +304,10 @@ class Room{
  }
 }
 ws.on('connection',(c,req)=>{
- if(req.url!='/play'||!(['http://'+req.headers.host,'https://'+req.headers.host].includes(req.headers.origin)||ORIGINS.has(req.headers.origin))||ws.clients.size>300)return c.close()
+ {let hosts=[req.headers.host,...String(req.headers['x-forwarded-host']||'').split(',')].map(x=>x?.trim()).filter(Boolean)
+ let okOrigin=hosts.some(h=>['http://'+h,'https://'+h].includes(req.headers.origin))||ORIGINS.has(req.headers.origin)
+ let why=req.url.split('?')[0]!='/play'?'url':!okOrigin?'origin':ws.clients.size>300?'full':''
+ if(why){rejected.push({t:new Date().toISOString(),why,url:req.url,origin:req.headers.origin||'',host:hosts.join(',')});if(rejected.length>20)rejected.shift();return c.close()}}
  c.alive=true;c.on('pong',()=>c.alive=true);c.on('error',()=>c.terminate())
  let last=0,count=0
  c.on('message',buf=>{
