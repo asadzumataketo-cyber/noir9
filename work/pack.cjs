@@ -1,7 +1,7 @@
 const fs=require('fs'),es=require('esbuild'),dir='outputs/NOIR9/'
 // スマホ対応(2026-12-23): mobile.css を足し、PWA用のファイルと、アプリ版(Capacitor)用の app-web/ も作る。
 // アプリ版の接続先は NOIR_SERVER(例: https://noir9.onrender.com)。未指定なら app-web/ は作らない。
-fs.mkdirSync(dir,{recursive:true});fs.copyFileSync('work/club.glb',dir+'club.glb');fs.copyFileSync('work/venue.glb',dir+'venue.glb');fs.copyFileSync('work/noir-club.glb',dir+'noir-club.glb');fs.copyFileSync('work/noir-dealer.glb',dir+'noir-dealer.glb');fs.copyFileSync('work/noir-guests.glb',dir+'noir-guests.glb');fs.copyFileSync('work/noir-hero.glb',dir+'noir-hero.glb');fs.mkdirSync(dir+'art',{recursive:true});for(let f of fs.readdirSync('work/art'))fs.copyFileSync('work/art/'+f,dir+'art/'+f)
+fs.mkdirSync(dir,{recursive:true});fs.copyFileSync('work/club.glb',dir+'club.glb');fs.copyFileSync('work/venue.glb',dir+'venue.glb');fs.copyFileSync('work/noir-club.glb',dir+'noir-club.glb');fs.copyFileSync('work/noir-dealer.glb',dir+'noir-dealer.glb');fs.copyFileSync('work/noir-guests.glb',dir+'noir-guests.glb');fs.copyFileSync('work/noir-hero.glb',dir+'noir-hero.glb');fs.cpSync('work/art',dir+'art',{recursive:true})
 const css=fs.readFileSync('work/wide.css','utf8')+fs.readFileSync('work/mobile.css','utf8')
 const built={}
 function pack(file,html,script){
@@ -39,6 +39,6 @@ if(process.env.NOIR_SERVER){
  fs.rmSync(app+'regalia',{recursive:true,force:true});fs.cpSync('work/regalia',app+'regalia',{recursive:true,filter:f=>!/README/.test(f)})
  for(const n of [180,192,512])fs.copyFileSync('work/icons/icon-'+n+'.png',app+'icon-'+n+'.png')
  copyAudio(app)
- fs.copyFileSync('work/venue.glb',app+'venue.glb');fs.copyFileSync('work/noir-club.glb',app+'noir-club.glb');fs.copyFileSync('work/noir-dealer.glb',app+'noir-dealer.glb');fs.copyFileSync('work/noir-guests.glb',app+'noir-guests.glb');fs.copyFileSync('work/noir-hero.glb',app+'noir-hero.glb');fs.mkdirSync(app+'art',{recursive:true});for(let f of fs.readdirSync('work/art'))fs.copyFileSync('work/art/'+f,app+'art/'+f)
+ fs.copyFileSync('work/venue.glb',app+'venue.glb');fs.copyFileSync('work/noir-club.glb',app+'noir-club.glb');fs.copyFileSync('work/noir-dealer.glb',app+'noir-dealer.glb');fs.copyFileSync('work/noir-guests.glb',app+'noir-guests.glb');fs.copyFileSync('work/noir-hero.glb',app+'noir-hero.glb');fs.cpSync('work/art',app+'art',{recursive:true})
 }
 require('qrcode').toFile('outputs/NOIR9-QR.png',process.env.NOIR_SERVER||('http://'+(process.env.NOIR_HOST||'127.0.0.1:8790')+'/'),{width:320})

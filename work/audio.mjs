@@ -16,7 +16,7 @@ export const prefs = {
 // 効果音のオン・オフは従来の「効果音」設定(fx.mjs の noirMute)と同じものを使う
 const sfxOn = () => LS.noirMute !== '1'
 
-let ctx, master, bgmGain, sfxGain, scene = 'lobby', bgmNode = null, bgmName = null, unlocked = false
+let bgmLow, ctx, master, bgmGain, sfxGain, scene = 'lobby', bgmNode = null, bgmName = null, unlocked = false
 const buffers = new Map(), loading = new Map()
 
 function load(name) {
@@ -40,7 +40,8 @@ function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext
     ctx = new AC({latencyHint: 'interactive'})
     master = ctx.createGain(); master.connect(ctx.destination)
-    bgmGain = ctx.createGain(); bgmGain.gain.value = 0; bgmGain.connect(master)
+    bgmGain = ctx.createGain(); bgmGain.gain.value = 0
+    bgmLow = ctx.createBiquadFilter(); bgmLow.type = 'lowpass'; bgmLow.frequency.value = 20000; bgmGain.connect(bgmLow); bgmLow.connect(master)
     sfxGain = ctx.createGain(); sfxGain.connect(master)
     // iPhone はタップの中で無音を1回鳴らすと以後鳴るようになる
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(master); s.start(0)
@@ -105,13 +106,39 @@ export function sfx(name, delay = 0) {
   if (!buf) { load(name); return }
   const s = ctx.createBufferSource(); s.buffer = buf; s.connect(sfxGain); s.start(ctx.currentTime + delay)
 }
+// 配る音を1枚ずつ: 少し音量と高さを変え、配る先の左右に振る(NOIR-Nine の cues.json と同じ考え)
+export const dealMode = { perCard: false }
+export function sfxAt(name, delay = 0, gain = 1, pan = 0, rate = 1) {
+  if (!ctx || !sfxOn()) return
+  const buf = buffers.get(name)
+  if (!buf) { load(name); return }
+  const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate
+  const g = ctx.createGain(); g.gain.value = gain
+  let out = g
+  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p }
+  s.connect(g); out.connect(sfxGain); s.start(ctx.currentTime + delay)
+}
+// ショーダウンの演出用: BGM をこもらせる(ローパス)、低い鼓動
+export function muffle(on, sec = .6) {
+  if (!ctx || !bgmLow) return
+  bgmLow.frequency.setTargetAtTime(on ? 650 : 20000, ctx.currentTime, sec / 3)
+}
+export function heartbeat(delay = 0) {
+  if (!ctx || !sfxOn()) return
+  for (const [dt, g] of [[0, .9], [.17, .6]]) {
+    const t = ctx.currentTime + delay + dt, o = ctx.createOscillator(), v = ctx.createGain()
+    o.type = 'sine'; o.frequency.setValueAtTime(62, t); o.frequency.exponentialRampToValueAtTime(38, t + .16)
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g * .8, t + .015); v.gain.exponentialRampToValueAtTime(.001, t + .22)
+    o.connect(v); v.connect(sfxGain); o.start(t); o.stop(t + .25)
+  }
+}
 const check = () => { sfx('check'); sfx('check', 0.15) } // 卓を2回叩く(0.15秒間隔)
 
 // 複数人卓: 前の状態と今の状態を比べて鳴らす
 export function fromMulti(old, v) {
   if (!v) return
   const fresh = !old || old.no !== v.no || old.id !== v.id
-  if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); sfx('deal', 0.45) } return }
+  if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); if (!dealMode.perCard) sfx('deal', 0.45) } return }
   if ((v.board?.length || 0) > (old.board?.length || 0)) sfx('turn')
   // 1回の更新で鳴らすのは一番強い動作だけ(オールインはベット音と重ねない)
   const rank = {'ALL IN': 5, RAISE: 4, BET: 4, CALL: 3, CHECK: 2, FOLD: 1}

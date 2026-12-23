@@ -1,0 +1,28 @@
+// トーナメント一覧・詳細タブ・作成画面・レベルアップの帯の確認撮影。node work/lobbyshot.cjs [出力フォルダ]  (NOIR_HOST、NOIR_CHROME は wide.cjs と同じ)
+const {chromium}=require('playwright'),WS=require('ws'),fs=require('fs')
+const host=process.env.NOIR_HOST||'127.0.0.1:8790',out=process.argv[2]||'lobbyshots',wait=n=>new Promise(r=>setTimeout(r,n))
+fs.mkdirSync(out,{recursive:true})
+async function client(msg){let c=new WS('ws://'+host+'/play',{origin:'http://'+host});c.on('open',()=>c.send(JSON.stringify(msg)));c.on('message',x=>{let d=JSON.parse(x);if(!d.token&&!d.error)c.s=d});while(!c.s)await wait(30);return c}
+;(async()=>{
+ // 一覧に並べる公開トーナメント(受付中2つ、進行中1つ)
+ let a=await client({cmd:'tourney',preset:'standard',pub:true,anteFrom:3,late:'break',ai:5})
+ await client({cmd:'tourney',preset:'deep',pub:true,ai:2})
+ let r=await client({cmd:'tourney',preset:'hyper',pub:true,ai:7});r.send(JSON.stringify({cmd:'start'}))
+ let b=await chromium.launch(process.env.NOIR_CHROME?{executablePath:process.env.NOIR_CHROME,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-sandbox','--in-process-gpu']}:{channel:'msedge'})
+ let p=await b.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),errs=[];p.on('pageerror',e=>errs.push(e.message));p.setDefaultTimeout(120000)
+ await p.goto('http://'+host+'/');await wait(2500)
+ await p.click('#tour');await p.waitForSelector('.trow');await wait(400);await p.screenshot({path:out+'/1-一覧.png'})
+ await p.click('.trow');await p.waitForSelector('.tabs');await wait(300);await p.screenshot({path:out+'/2-詳細-概要.png'})
+ await p.click('[data-tab=blinds]');await p.waitForSelector('.btab');await wait(300);await p.screenshot({path:out+'/3-詳細-ブラインド.png'})
+ await p.click('[data-tab=players]');await wait(600);await p.screenshot({path:out+'/4-詳細-参加者.png'})
+ await p.click('#tback');await p.waitForSelector('#tmake');await p.click('#tmake');await wait(300);await p.screenshot({path:out+'/5-作成.png'})
+ // 一覧からエントリーして、主催者が開始。レベルが上がったところの帯を撮る
+ await p.click('#close');await p.click('#tour');await p.waitForSelector('.trow')
+ await p.click('.trow[data-code="'+a.s.t.code+'"]');await p.waitForSelector('#tjoin');await p.click('#tjoin')
+ await p.waitForSelector('#game:not([hidden])');await wait(3000);a.send(JSON.stringify({cmd:'start'}))
+ await p.waitForSelector('#lvup.show',{timeout:180000})
+ // 試験用の時計は数百ミリ秒ごとにレベルが上がり帯が出直すので、帯を表示位置で止めて撮る
+ await p.evaluate(()=>{let e=document.getElementById('lvup');e.style.animation='none';e.style.translate='-50% 11cqh'});await wait(300);await p.screenshot({path:out+'/6-レベルアップの帯.png'})
+ console.log('shots ok',errs.join(' | ')||'エラーなし')
+ await b.close();process.exit(0)
+})().catch(e=>{console.error(e);process.exit(1)})
