@@ -139,7 +139,7 @@ class Room{
  for(let me of this.players)if(me.c){
  let seats=this.players.map(p=>{
  let inHand=h?.p.includes(p)
- return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),emote:p.emote&&Date.now()-p.emote.at<3000?p.emote:null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
+ return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),emote:p.emote&&Date.now()-p.emote.at<3000?{id:p.emote.id,name:p.emote.name,ago:Date.now()-p.emote.at}:null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
  })
  send(me.c,{...common,seats,me:me.seat,emotes:emoteList(me).map(id=>({id,name:catalog.byId.get(id).name})),limits:common.turn===me.seat?h.limits(me):null,t:this.tinfo(now,me)})
  }
