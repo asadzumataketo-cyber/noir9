@@ -95,8 +95,15 @@ export function deck3d(scene,cam,el,tex,draw,spot){
  // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
  let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
  target.set(on.x+tx*(i?.28:-.28),on.y,on.z+tz*(i?.28:-.28))
- o.position.copy(target);o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);o.position.y+=Math.sin(u*Math.PI)*.9+.01*i
- o.rotation.set(c==='?'?Math.PI/2:-Math.PI/2,0,yaw+(i?-.08:.08)-(1-a)*1.2,'XYZ');o.scale.set(sz,sz,sz)
+ o.position.copy(target)
+ if(p.flip){
+ // ショーダウン: 置いた場所でその場に持ち上げて表に返す
+ o.position.y+=Math.sin(u*Math.PI)*.45+.01*i
+ o.rotation.set(Math.PI/2-a*Math.PI,0,yaw+(i?-.08:.08),'XYZ')
+ }else{
+ o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);o.position.y+=Math.sin(u*Math.PI)*.9+.01*i
+ o.rotation.set(c==='?'?Math.PI/2:-Math.PI/2,0,yaw+(i?-.08:.08)-(1-a)*1.2,'XYZ')}
+ o.scale.set(sz,sz,sz)
  shadow.visible=true;shadow.position.set(target.x+.03,.015,target.z+.05);shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(sz,sz,1)
  continue}
  let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2,y=1-(b.top+b.height/2-rect.top)/rect.height*2
