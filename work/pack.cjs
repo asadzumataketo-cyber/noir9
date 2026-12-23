@@ -12,7 +12,7 @@ function pack(file,html,script){
 let base=fs.readFileSync('work/base.html','utf8').replace("url('CLUB_IMAGE')","var(--art)").replace('<style>',"<style>:root{--art:url('CLUB_IMAGE')}")
 pack('Lobby.html',base.split('<main>')[0]+fs.readFileSync('work/lobby.html','utf8'),'client.js')
 pack('NOIR.html',base.replace('<main>', '<main><canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10" id="dust" width="720" height="1400"></canvas>').replace('id="board"', 'id="board" class="surface"').replace('id="status"', 'id="status" class="titlefx"'),'practice.js')
-es.buildSync({entryPoints:['work/room.mjs'],platform:'node',format:'cjs',bundle:true,minify:true,outfile:dir+'server.cjs'})
+es.buildSync({entryPoints:['work/room.mjs'],platform:'node',format:'cjs',bundle:true,minify:true,outfile:dir+'server.cjs',external:['pg-native']})
 // PWA
 const manifest={name:'NOIR 9',short_name:'NOIR 9',lang:'ja',start_url:'/',scope:'/',display:'fullscreen',orientation:'landscape',background_color:'#0b090c',theme_color:'#0b090c',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]}
 fs.writeFileSync(dir+'manifest.webmanifest',JSON.stringify(manifest))

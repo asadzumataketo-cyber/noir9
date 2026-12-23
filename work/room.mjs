@@ -9,6 +9,8 @@ import {join} from 'node:path'
 import {BotPool,botPlayer,plan as botPlan,botTurn,afterHand,BOT_CONFIG} from './bots/seats.mjs'
 import {loadCatalog} from './cosmetics/load.mjs'
 import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
+import {Store} from './store/store.mjs'
+import {createApi} from './api.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))])])
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
@@ -23,8 +25,12 @@ const ORIGINS=new Set(['capacitor://localhost','https://localhost','http://local
 const rooms=new Map(),events=new Map(),sessions=new Map(),port=Number(process.env.PORT||8790)
 // 試験用: NOIR_PACE を 0.05 などにするとハンド間の待ち時間を縮める(既定1)
 const PACE=Number(process.env.NOIR_PACE)||1
+const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers['x-forwarded-host']||'').split(',')].map(x=>x?.trim()).filter(Boolean);return hosts.some(h=>['http://'+h,'https://'+h].includes(origin))||ORIGINS.has(origin)}
+// API は台帳と保存先ができてから作る(このファイルでは下で定義しているため、最初の呼び出しで作る)
+let api=null
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
+ if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  if(path==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('ok')}
  let f=files.get(path)
@@ -37,6 +43,13 @@ const send=(c,data)=>{if(c?.readyState===1&&c.bufferedAmount<65536)c.send(JSON.s
 // 着せ替えの台帳と BOT 100体(BOT の装備は台帳の BOT 用の候補から選ぶ)
 const catalog=loadCatalog(join(__dirname,'assets','cosmetics','manifests'))
 const bots=new BotPool(botPool(catalog))
+// アカウントの保存先(Neon の PostgreSQL)。DATABASE_URL がなければアカウント機能だけ止まり、卓は今まで通り動く
+const store=process.env.DATABASE_URL?new Store(process.env.DATABASE_URL,catalog):null
+if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
+ // 運営が DB で変えた BOT の装備と稼働停止を反映する
+ for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment}
+ console.log('NOIR DB ready')
+}).catch(e=>console.warn('NOIR DB init failed',e.message))
 const names=['オリオン','シリウス','ルナ','アトラス','ノヴァ','レオ','ベガ','リゲル','ソル','ミラ','アルタイル','スピカ','ポラリス','ゼノ','アレス','ネロ','クロノ','イオ']
 class Room{
  // tour: トーナメントのプリセット名(招待制の1卓トーナメント)。null なら従来のキャッシュ形式の卓。
@@ -47,10 +60,12 @@ class Room{
  this.t=tour?{preset:tour,started:false,over:false,clock:null,entries:0,places:[]}:null
  this.priv=priv;this.players=[];this.no=0;this.button=-1;this.lastBB=-1;this.until=0;rooms.set(this.id,this)
  }
- add(c){
+ // who: ログインしている人のアカウント(名前と見せる装備)。なければ従来どおり星の名前
+ add(c,who=null){
  let used=new Set(this.players.map(p=>p.name)),opts=names.filter(n=>!used.has(n))
  let seat=[0,4,7,2,5,1,6,3,8].find(x=>!this.players.some(p=>p.seat===x))
- let p={seat,name:opts[randomInt(opts.length)],cash:this.t?PRESETS[this.t.preset].stack:2000,token:randomBytes(24).toString('hex'),room:this,host:!this.players.length}
+ let name=who&&!used.has(who.name)?who.name:opts[randomInt(opts.length)]
+ let p={seat,name,account:who?.id||null,look:who?.look||null,cash:this.t?PRESETS[this.t.preset].stack:2000,token:randomBytes(24).toString('hex'),room:this,host:!this.players.length}
  this.players.push(p);sessions.set(p.token,p);this.attach(p,c)
  }
  attach(p,c){
@@ -118,7 +133,7 @@ class Room{
  for(let me of this.players)if(me.c){
  let seats=this.players.map(p=>{
  let inHand=h?.p.includes(p)
- return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
+ return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
  })
  send(me.c,{...common,seats,me:me.seat,limits:common.turn===me.seat?h.limits(me):null,t:this.tinfo(now,me)})
  }
@@ -176,6 +191,7 @@ ws.on('connection',(c,req)=>{
  if(++count>12)return c.close()
  let p=c.p
  if(!p){
+ if(c.busy)return
  if(d.cmd==='resume'){
  let q=sessions.get(d.token)
  if(q)return q.room.attach(q,c)
@@ -190,7 +206,18 @@ ws.on('connection',(c,req)=>{
  if(d.cmd==='join'&&(!room?.priv||room.players.length>=9))return send(c,{error:'卓が見つからないか、満席です。'})
  if(d.cmd==='join'&&room.t?.started)return send(c,{error:'このトーナメントはすでに始まっています。'})
  if(!room&&rooms.size>=100)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
- ;(room||new Room(d.cmd!=='quick',d.cmd==='tourney'?d.preset:null,qmode)).add(c);return
+ // 座る卓を決める(ログインの確認を待つ間に卓が消えたり満席になったりしたら、決め直す)
+ const seatIn=who=>{
+  let r=room&&rooms.has(room.id)&&room.players.length<9?room:null
+  if(!r&&d.cmd==='join')return send(c,{error:'卓が見つからないか、満席です。'})
+  ;(r||new Room(d.cmd!=='quick',d.cmd==='tourney'?d.preset:null,qmode)).add(c,who)
+ }
+ // ログインしていれば、名前と他の人に見せる装備を付けて座る
+ if(store&&typeof d.auth==='string'&&d.auth.length<120){c.busy=true;store.auth(d.auth).then(async u=>{
+  if(c.readyState!==1)return
+  seatIn(u?{id:u.publicId,name:u.name,look:await store.publicLook(u).catch(()=>null)}:null)
+ }).catch(()=>{if(c.readyState===1)seatIn(null)}).finally(()=>{c.busy=false});return}
+ seatIn(null);return
  }
  if(p.c!==c)return
  let r=p.room,h=r.hand

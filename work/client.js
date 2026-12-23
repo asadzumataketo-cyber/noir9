@@ -45,7 +45,8 @@ function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
  let c=new WebSocket(server().ws+'/play')
  socket?.close();socket=c
- c.onopen=()=>c.send(JSON.stringify(message))
+ // ラウンジでアカウントを作っていれば、その名前と装備で座る(合言葉は端末だけが持つ)
+ c.onopen=()=>c.send(JSON.stringify(message.cmd!=='resume'&&localStorage.noirToken?{...message,auth:localStorage.noirToken}:message))
  c.onmessage=e=>{
  if(socket!==c||leaving)return
  let d=JSON.parse(e.data)
