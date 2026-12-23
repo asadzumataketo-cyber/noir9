@@ -1,5 +1,8 @@
 import {Hand,nextButton} from './multi.mjs'
-import {PRESETS,Clock,placeBusted,fieldInfo,chipRace,unit as T_UNIT} from './tourney.mjs'
+import {PRESETS,LEVELS,Clock,fieldInfo,chipRace,unit as T_UNIT} from './tourney.mjs'
+import {decide,advice} from './ai.mjs'
+import {ladder} from './icm.mjs'
+import {itmLine,handForHand,draw as drawSeats,worstSeat,plan,placeRound,nextBlinds} from './mtt.mjs'
 import {WebSocketServer} from 'ws'
 import {createServer} from 'node:http'
 import {randomBytes,randomInt} from 'node:crypto'
@@ -34,6 +37,14 @@ const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
  if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
+ // 公開トーナメントの一覧と詳細(無料・賞金なし)。アプリ版からも読めるよう、許可した送り元には CORS を返す
+ if(path==='/tournaments'||path.startsWith('/tournaments/')){
+  let o=req.headers.origin,head={'Content-Type':'application/json','Cache-Control':'no-store'};if(o&&sameHost(o,req))head['Access-Control-Allow-Origin']=o
+  let id=path.slice(13),body
+  if(!id){let now=Date.now();body={now,list:[...events.values()].filter(e=>e.pub).map(e=>e.summary(now)).sort((a,b)=>({open:0,late:1,running:2,over:3}[a.status]-{open:0,late:1,running:2,over:3}[b.status])||b.entries-a.entries).slice(0,40)}}
+  else{let e=events.get(id);if(!e||!e.pub){res.writeHead(404,head);return res.end('{}')}body=e.detail()}
+  res.writeHead(200,head);return res.end(JSON.stringify(body))
+ }
  if(path==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('ok')}
  let f=files.get(path)
  if(!f||req.method!=='GET'){res.writeHead(404);return res.end()}
@@ -58,33 +69,230 @@ const deco=l=>l?{frame:lookOf(l.frame).metal||null,plate:l.nameplate?[lookOf(l.n
 const STARTER_EMOTES=catalog.starters.emote||[]
 const emoteList=p=>(p.look?.emotes?.length?p.look.emotes:STARTER_EMOTES).filter(id=>catalog.byId.get(id)?.slot==='emote').slice(0,4)
 const names=['オリオン','シリウス','ルナ','アトラス','ノヴァ','レオ','ベガ','リゲル','ソル','ミラ','アルタイル','スピカ','ポラリス','ゼノ','アレス','ネロ','クロノ','イオ']
+// トーナメント1つ(1卓でも複数卓でも)。卓(Room)をまたぐ時計・順位・エントリー数・卓の組み替えを受け持つ。
+const MAX_ENTRIES=30
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+class Event{
+ // opt: pub=一覧に載せる公開トーナメント / anteFrom=アンティを始めるレベル(1か3) / late='preset'(プリセットのレベルまで)か'break'(最初の休憩の終わりまで)
+ constructor(preset,size,ai=0,opt={}){
+ do{this.code=code()}while(events.has(this.code)||rooms.has(this.code))
+ this.ai=ai;this.pub=!!opt.pub;this.anteFrom=opt.anteFrom===3?3:1;this.lateMode=opt.late==='break'&&PRESETS[preset].breakEvery?'break':'preset';this.made=Date.now();this.host=opt.host||''
+ Object.assign(this,{preset,size,started:false,over:false,clock:null,entries:0,places:[],total:0,tables:[],h4h:false,open:null,round:[],ft:false,brk:null,rail:new Set(),no:0})
+ events.set(this.code,this)
+ }
+ get cfg(){return PRESETS[this.preset]}
+ humans(){return [...this.players(),...this.rail].filter(p=>!p.ai)}
+ // 練習モード: 人が1人だけで、ほかは AI。ICM の目安を見せるのはこのときだけ(設計書 5.2)
+ practice(){return this.ai>0&&this.humans().length===1}
+ // AI の席。受付中に空きのある卓へ座らせる
+ addBot(){
+ let r=this.tables.find(t=>t.players.length<this.size)||new Room(true,this)
+ let used=new Set(this.players().map(p=>p.name)),opts=names.filter(n=>!used.has(n));if(!opts.length)opts=names.map(n=>n+'Ⅱ').filter(n=>!used.has(n))
+ let seat=[0,4,7,2,5,1,6,3,8].filter(x=>x<this.size).find(x=>!r.players.some(p=>p.seat===x))
+ r.players.push({seat,name:opts[randomInt(opts.length)],cash:this.cfg.stack,room:r,ai:true,ev:this})
+ }
+ players(){return this.tables.flatMap(r=>r.players)}
+ alive(){return this.players().filter(p=>!p.out)}
+ // 時計の位置に、このトーナメントのアンティの開始レベルを当てはめる(アンティ前のレベルは0)
+ blinds(L){if(!L)return L;let a=x=>x&&{...x,ante:x.level>=this.anteFrom?x.ante:0};return {...a(L),next:a(L.next)}}
+ level(now=Date.now()){return this.clock?this.blinds(this.clock.at(now)):null}
+ // レイトレジスト(と再エントリー)を受け付ける最後のレベル。'break' なら最初の休憩の前のレベルで、休憩中も受け付ける
+ get lateLevel(){return this.lateMode==='break'?this.cfg.breakEvery:this.cfg.late}
+ lateOpen(now=Date.now()){if(!this.started||this.over||this.ft)return false;let L=this.level(now);return L.level<=this.lateLevel||this.lateMode==='break'&&L.onBreak&&L.level===this.lateLevel+1}
+ // 受付前の席: 空きのある卓に座る(開始時に全員の席を抽選し直す)
+ add(c,who=null){
+ if(this.players().length+this.rail.size>=MAX_ENTRIES)return send(c,{error:'このトーナメントは満員です。'})
+ let r=this.tables.find(t=>t.players.length<this.size)||new Room(true,this)
+ r.add(c,who,{host:!this.players().some(p=>!p.ai)})
+ }
+ // レイトレジスト: 人数の一番少ない卓のランダムな空席へ。全卓が満席なら新しい卓を作る(バランシングで人が移ってくる)
+ late(c,who=null){
+ let r=[...this.tables].sort((a,b)=>a.count()-b.count())[0]
+ if(r.count()>=this.size)r=new Room(true,this)
+ this.entries++;this.total+=this.cfg.stack
+ r.add(c,who,{late:true})
+ }
+ reenter(p){
+ if(!p.out||p.reentered||!this.lateOpen())return false
+ let rec=this.places.find(x=>x.p===p&&!x.old);if(rec){rec.old=true;rec.name+='(1回目)'}
+ p.reentered=true;p.out=0;p.cash=this.cfg.stack;this.entries++;this.total+=this.cfg.stack;p.moved=null
+ this.rail.delete(p);let was=p.railed;p.railed=false
+ let r=[...this.tables].sort((a,b)=>a.count()-b.count())[0]
+ if(was||!r.players.includes(p)){if(r.count()>=this.size)r=new Room(true,this);this.seat(p,r,r.randomSeat())}
+ this.sync();return true
+ }
+ start(now){
+ let all=this.players();if(this.started||all.length<2)return false
+ this.started=true;this.entries=all.length;this.total=all.length*this.cfg.stack;this.clock=new Clock(this.preset,now)
+ for(let p of all){p.cash=this.cfg.stack}
+ let plan=drawSeats(shuffle(all),this.size,()=>randomInt(1<<30)/(1<<30)),old=this.tables
+ this.tables=[]
+ plan.forEach((list,i)=>{let r=old[i]||new Room(true,this);r.players=[];r.button=-1;r.lastBB=-1;if(!this.tables.includes(r))this.tables.push(r);for(let {p,seat} of list){p.room=r;p.seat=seat;r.players.push(p)}})
+ for(let r of old)if(!this.tables.includes(r))rooms.delete(r.id)
+ this.tables.forEach((r,i)=>{r.no2=i+1;r.until=now+5000*PACE})
+ this.sync();return true
+ }
+ // 席を移す。移り先の席が敗退者のままなら、その人は結果画面へ
+ seat(p,to,seat){
+ let from=p.room;if(from)from.players=from.players.filter(q=>q!==p)
+ let gone=to.players.find(q=>q.seat===seat&&q.out);if(gone){to.players=to.players.filter(q=>q!==gone);this.toRail(gone)}
+ p.railed=false
+ p.room=to;p.seat=seat;to.players.push(p);p.moved=to.no2
+ }
+ toRail(p){this.rail.add(p);p.railed=true;p.room?.railView(p)}
+ sync(){for(let r of this.tables)r.sync();for(let p of this.rail)p.room?.railView?.(p)}
+ idle(){return this.tables.every(r=>!r.hand||r.hand.end)}
+ // 卓が配る直前に呼ぶ。組み替えを行い、この卓が今配ってよいかを返す。
+ beforeDeal(room,now){
+ if(this.over)return false
+ // 敗退した人は複数卓では席を空ける(結果画面へ)。1卓なら席に残して観戦できる
+ if(this.tables.length>1)for(let p of room.players.filter(p=>p.out)){room.players=room.players.filter(q=>q!==p);this.toRail(p)}
+ for(let r of [...this.tables])if(!r.count()&&this.tables.length>1&&(!r.hand||r.hand.end)){this.tables=this.tables.filter(x=>x!==r);for(let p of r.players)this.toRail(p);r.players=[];rooms.delete(r.id)}
+ let pl=plan(this.tables.map(r=>r.count()),this.size)
+ if(pl.final){
+  if(!this.idle())return false
+  // ファイナルテーブル: 全員の席を抽選し直し、1卓に集める
+  let ft=this.tables[0],all=shuffle(this.alive()),seats=shuffle([...Array(this.size).keys()])
+  for(let r of this.tables.slice(1)){for(let p of r.players.filter(p=>p.out))this.toRail(p);r.players=[];rooms.delete(r.id)}
+  for(let p of ft.players.filter(p=>p.out))this.toRail(p);ft.players=[]
+  all.forEach((p,i)=>{p.room=ft;p.seat=seats[i];ft.players.push(p);p.moved=0})
+  this.tables=[ft];this.ft=true;ft.no2=1;ft.button=all[randomInt(all.length)].seat;ft.lastBB=-1;ft.until=now+6000*PACE
+  this.sync();return false
+ }
+ if(pl.brk!=null){
+  let r=this.tables[pl.brk]
+  if(r===room||(!r.hand||r.hand.end)){
+   // テーブルブレイク: 解体する卓の全員を、他の卓のランダムな空席へ
+   let rest=this.tables.filter(x=>x!==r)
+   for(let p of shuffle(r.players.filter(p=>!p.out))){let to=rest.filter(x=>x.count()<this.size).sort((a,b)=>a.count()-b.count())[0];this.seat(p,to,to.randomSeat())}
+   for(let p of r.players)this.toRail(p);r.players=[]
+   this.tables=rest;rooms.delete(r.id);this.tables.forEach((x,i)=>x.no2=i+1);this.sync()
+   if(r===room)return false
+  }
+ }
+ // テーブルバランシング: 人数が最多の卓(この卓)から、次に BB になる人を最少の卓の最も不利な席へ
+ for(let k=0;k<this.size;k++){
+  let counts=this.tables.map(r=>r.count()),b=plan(counts,this.size).balance
+  if(!b||this.tables[b.from]!==room)break
+  let to=this.tables[b.to],seats=room.ready().map(p=>p.seat).sort((x,y)=>x-y),{bb}=nextBlinds(seats,room.button,room.lastBB)
+  let p=room.players.find(q=>q.seat===bb&&!q.out);if(!p)break
+  let tseats=to.ready().map(q=>q.seat).sort((x,y)=>x-y)
+  this.seat(p,to,worstSeat(tseats,to.emptySeats(),to.button,to.lastBB,this.size));to.sync();room.sync()
+ }
+ // ハンドフォーハンド: 全卓のハンドが終わるのを待ってから、全卓で同時に配る。時計は止め、1回ごとに2分進める
+ let hh=handForHand(this.alive().length,this.tables.length,this.entries,this.size)
+ if(hh&&!this.h4h){this.h4h=true;this.clock.pause(now)}
+ if(!hh&&this.h4h){this.h4h=false;this.clock.resume(now);this.open=null}
+ if(this.h4h){
+  if(this.open?.has(room)){this.open.delete(room);return true}
+  if(!this.idle())return false
+  this.open=new Set(this.tables.filter(r=>r!==room&&r.ready().length>=2));this.clock.skip(120000)
+  for(let r of this.open)r.until=now
+  return true
+ }
+ return true
+ }
+ // ハンドが終わった卓から呼ぶ。敗退者に順位を付ける(ハンドフォーハンドの回は全卓の分をまとめて)
+ score(room,busted){
+ if(this.h4h){this.round.push(...busted.map(b=>({...b,table:room.id})));if(!this.idle())return room.sync();busted=this.round;this.round=[]}
+ else busted=busted.map(b=>({...b,table:room.id}))
+ if(busted.length){
+  let left=this.alive().length
+  for(let b of placeRound(busted,left)){b.p.out=b.place;this.places.push({name:b.name,place:b.place,p:b.p})}
+ }
+ let rest=this.alive()
+ if(rest.length===1&&!rest[0].out){rest[0].out=1;this.places.push({name:rest[0].name,place:1,p:rest[0]});this.over=true;this.clock.pause(Date.now())}
+ this.places.sort((a,b)=>a.place-b.place)
+ this.sync()
+ }
+ info(now,me,room){
+ let base={code:this.code,race:room.race||null,preset:this.preset,name:this.cfg.name,stack:this.cfg.stack,size:this.size,started:this.started,over:this.over,host:!!me.host,
+  places:this.places.map(({name,place})=>({name,place})),entries:this.started?this.entries:this.players().length,pub:this.pub,anteFrom:this.anteFrom,lateLevel:this.lateLevel,lateMode:this.lateMode}
+ if(!this.started)return base
+ let L=this.level(now),alive=this.alive().sort((a,b)=>b.cash-a.cash)
+ return {...base,level:L.level,sb:L.sb,bb:L.bb,ante:L.ante,next:L.next,msLeft:L.msLeft,msToBreak:L.msToBreak,onBreak:L.onBreak,paused:L.paused,chip:room.chip,colorUp:L.colorUp,
+  field:fieldInfo(alive.map(p=>p.cash),this.entries,L.bb,this.total),rank:me.out||alive.indexOf(me)+1,out:me.out||0,
+  tables:this.tables.length,table:room.no2||1,itm:itmLine(this.entries),h4h:this.h4h,ft:this.ft&&this.entries>this.size,moved:me.moved??null,
+  guide:this.guide(room,me),late:this.lateOpen(now)?this.lateLevel:0,canReenter:!!(me.out&&me.out!==1&&!me.reentered&&this.lateOpen(now))}
+ }
+ // 練習モードで、自分の番のときだけ AI の目安(どうするか、勝率、必要な勝率、バブルファクター)
+ guide(room,me){
+ let h=room.hand;if(!this.practice()||me.ai||!h||h.end||h.p[h.turn]!==me)return null
+ let k=room.id+':'+room.no+':'+h.seq;if(this.gk!==k){this.gk=k;try{this.gv=advice(viewOf(room,me))}catch{this.gv=null}}
+ return this.gv
+ }
+ // ロビーの一覧に出す要約。状態は 受付中 / レイト受付中 / 進行中 / 終了
+ summary(now=Date.now()){
+ let L=this.level(now),cfg=this.cfg
+ let status=!this.started?'open':this.over?'over':this.lateOpen(now)?'late':'running'
+ return {code:this.code,name:cfg.name,preset:this.preset,status,size:this.size,stack:cfg.stack,min:cfg.min,host:this.host,ai:this.ai,
+  entries:this.started?this.entries:this.players().length,left:this.started?this.alive().length:this.players().length,max:MAX_ENTRIES,
+  level:L?.level||0,sb:L?.sb||0,bb:L?.bb||0,ante:L?.ante||0,onBreak:!!L?.onBreak,msLeft:L?.msLeft||0,paused:!!L?.paused,
+  anteFrom:this.anteFrom,lateLevel:this.lateLevel,lateMode:this.lateMode,itm:itmLine(Math.max(2,this.started?this.entries:this.players().length)),ms:now-this.made}
+ }
+ // 詳細タブ: 概要・ブラインド表・参加者(持ち点の順、敗退者は順位)・入賞ライン
+ detail(now=Date.now()){
+ let cfg=this.cfg,sum=this.summary(now)
+ let rows=LEVELS.slice(0,24).map(L=>({level:L.level,sb:L.sb,bb:L.bb,ante:L.level>=this.anteFrom?L.ante:0,min:cfg.min,brk:cfg.breakEvery&&L.level%cfg.breakEvery===0?cfg.breakMin:0,late:L.level===this.lateLevel,color:L.chip}))
+ let players=[...this.players(),...this.rail].filter((p,i,a)=>a.indexOf(p)===i)
+ let alive=players.filter(p=>!p.out).sort((a,b)=>b.cash-a.cash).map((p,i)=>({rank:i+1,name:p.name,cash:this.started?p.cash:cfg.stack,ai:!!p.ai}))
+ return {...sum,rows,players:alive.slice(0,60),places:this.places.map(({name,place})=>({name,place})).slice(0,60)}
+ }
+ close(){for(let r of this.tables)rooms.delete(r.id);events.delete(this.code)}
+}
+// AI と練習の目安が使う、手番の人から見た卓の情報(ai.mjs の decide を参照)
+function viewOf(room,p){
+ let h=room.hand,ev=room.t,l=h.limits(p),L=ev.level(),live=h.p.filter(q=>q!==p&&!q.fold)
+ let alive=ev.alive(),ok=alive.length<=12,idx=q=>alive.indexOf(q)
+ return {cards:p.cards,board:h.board,pot:h.p.reduce((s,q)=>s+q.paid,0)+h.dead,call:l.call,min:l.min,max:l.max,can:l.can,bet:p.bet,stack:p.cash,bb:h.bb,unit:room.chip,
+  opps:live.map(q=>({index:ok?idx(q):-1,stack:q.cash,bet:q.bet,allin:!q.cash})),raised:h.high>h.bb||h.board.length>0&&h.high>0,
+  stacks:ok?alive.map(q=>q.cash+(h.p.includes(q)?q.paid:0)):null,pay:ok?ladder(ev.entries).slice(0,alive.length):null,hero:ok?idx(p):-1}
+}
 class Room{
- // tour: トーナメントのプリセット名(招待制の1卓トーナメント)。null なら従来のキャッシュ形式の卓。
- // mode: 'mixed'=空席をBOTで埋める公開卓 / 'human'=人だけ / 'bot'=BOT戦専用(1人+BOT)。トーナメントと友達の卓は人だけ。
- constructor(priv,tour=null,mode='human'){
- do{this.id=code()}while(rooms.has(this.id))
- this.mode=tour?'human':mode
- this.t=tour?{preset:tour,started:false,over:false,clock:null,entries:0,places:[]}:null
+ // ev: トーナメント(Event)。null なら従来のキャッシュ形式の卓。
+ // mode: 'mixed'=空席をBOTで埋める公開卓 / 'human'=人だけ / 'bot'=BOT戦専用(1人+BOT)。トーナメントと友達の卓は人だけ(トーナメントの練習AIは別、p.ai)。
+ constructor(priv,ev=null,mode='human'){
+ do{this.id=code()}while(rooms.has(this.id)||events.has(this.id))
+ this.mode=ev?'human':mode
+ this.t=ev;this.chip=ev?.started?ev.level().chip:T_UNIT;if(ev)ev.tables.push(this)
  this.priv=priv;this.players=[];this.no=0;this.button=-1;this.lastBB=-1;this.until=0;rooms.set(this.id,this)
  }
+ count(){return this.players.filter(p=>!p.out).length}
+ size(){return this.t?.size||9}
+ emptySeats(){let used=new Set(this.players.filter(p=>!p.out).map(p=>p.seat));return [...Array(this.size()).keys()].filter(x=>!used.has(x))}
+ randomSeat(){let e=this.emptySeats();return e[randomInt(e.length)]}
  // who: ログインしている人のアカウント(名前と見せる装備)。なければ従来どおり星の名前
- add(c,who=null){
- let used=new Set(this.players.map(p=>p.name)),opts=names.filter(n=>!used.has(n))
- let seat=[0,4,7,2,5,1,6,3,8].find(x=>!this.players.some(p=>p.seat===x))
+ add(c,who=null,{host=null,late=false}={}){
+ let used=new Set((this.t?this.t.players():this.players).map(p=>p.name)),opts=names.filter(n=>!used.has(n))
+ if(!opts.length)opts=names.map(n=>n+'Ⅱ').filter(n=>!used.has(n))
+ // 席が敗退者で埋まっているときは、その敗退者を結果画面へ移す
+ let seat=late?this.randomSeat():[0,4,7,2,5,1,6,3,8].filter(x=>x<this.size()).find(x=>!this.players.some(p=>p.seat===x))
+ let gone=this.players.find(p=>p.seat===seat);if(gone){this.players=this.players.filter(q=>q!==gone);this.t?.toRail(gone)}
  let name=who&&!used.has(who.name)?who.name:opts[randomInt(opts.length)]
- let p={seat,name,account:who?.id||null,look:who?.look||null,cash:this.t?PRESETS[this.t.preset].stack:2000,token:randomBytes(24).toString('hex'),room:this,host:!this.players.length}
+ let p={seat,name,account:who?.id||null,look:who?.look||null,cash:this.t?this.t.cfg.stack:2000,token:randomBytes(24).toString('hex'),room:this,host:host??!this.players.length,ev:this.t}
  this.players.push(p);sessions.set(p.token,p);this.attach(p,c)
  }
  attach(p,c){
  let old=p.c;p.c=c;c.p=p;if(old&&old!==c)old.close()
- send(c,{token:p.token});this.sync()
+ send(c,{token:p.token})
+ if(this.t?.detPause&&p===this.hand?.p[this.hand.turn]){this.t.detPause=false;this.t.clock.resume(Date.now())}
+ if(p.railed)return this.railView(p)
+ this.sync()
+ }
+ // 複数卓で敗退して席を離れた人の画面(順位と再エントリー)
+ railView(p){
+ let ev=this.t;if(!p.c||!ev)return
+ send(p.c,{rail:{name:ev.cfg.name,me:p.name,place:p.out,over:ev.over,places:ev.places.map(({name,place})=>({name,place})),entries:ev.entries,canReenter:!!(p.out&&!p.reentered&&ev.lateOpen())}})
  }
  drop(p){
  sessions.delete(p.token);p.left=true;p.c=null
+ let ev=this.t
+ if(p.railed){ev.rail.delete(p);if(!ev.humans().some(q=>!q.left))ev.close();return}
  // 開始後のトーナメントでは席を残す。退席した席にもブラインドとアンティを置き、手番が来たらすぐフォールドする(TDA)。
- if(this.t?.started){if(!this.players.some(q=>!q.left))rooms.delete(this.id);this.sync();return}
- if(p.host&&this.t){let next=this.players.find(q=>q!==p&&!q.left);if(next)next.host=true}
+ if(ev?.started){if(!ev.players().some(q=>!q.left&&!q.ai))ev.close();else this.sync();return}
+ if(p.host&&ev){let next=ev.players().find(q=>q!==p&&!q.left&&!q.ai);if(next)next.host=true}
  if(!this.hand?.p.includes(p)||this.hand.end)this.players=this.players.filter(q=>p!==q)
+ if(ev){if(!ev.players().some(q=>!q.left&&!q.ai))ev.close();else{if(!this.players.length&&ev.tables.length>1){ev.tables=ev.tables.filter(r=>r!==this);rooms.delete(this.id)}ev.sync()}return}
  this.sync()
  }
  ready(){
@@ -104,82 +312,73 @@ class Room{
  }
  }
  clearBots(){for(let p of this.players)if(p.bot)bots.release(p.bot.id);this.players=this.players.filter(p=>!p.bot)}
- start(now){
- let t=this.t;if(!t||t.started||this.players.length<2)return false
- t.started=true;t.entries=this.players.length;t.clock=new Clock(t.preset,now);t.chip=T_UNIT;t.total=t.entries*PRESETS[t.preset].stack
- for(let p of this.players)p.cash=PRESETS[t.preset].stack
- this.until=now+5000*PACE;this.sync();return true
- }
- // ハンドが終わったら敗退者に順位を付ける。同じハンドで複数人ならハンド開始時の持ち点で決める。
- score(){
- let t=this.t,h=this.hand;if(!t||!h?.end||h.scored)return;h.scored=true
- let alive=this.players.filter(p=>!p.out),busted=h.p.filter(p=>!p.cash&&!p.out).map(p=>({name:p.name,startStack:h.start.get(p),p}))
- for(let b of placeBusted(busted,alive.length)){b.p.out=b.place;t.places.push({name:b.name,place:b.place})}
- let rest=this.players.filter(p=>!p.out)
- if(rest.length===1){rest[0].out=1;t.places.push({name:rest[0].name,place:1});t.over=true;t.clock.pause(Date.now())}
- t.places.sort((a,b)=>a.place-b.place)
- }
- tinfo(now,me){
- let t=this.t;if(!t)return null
- let base={race:t.race||null,preset:t.preset,name:PRESETS[t.preset].name,stack:PRESETS[t.preset].stack,started:t.started,over:t.over,host:!!me.host,places:t.places}
- if(!t.started)return base
- let L=t.clock.at(now),alive=this.players.filter(p=>!p.out).sort((a,b)=>b.cash-a.cash)
- return {...base,level:L.level,sb:L.sb,bb:L.bb,ante:L.ante,next:L.next,msLeft:L.msLeft,msToBreak:L.msToBreak,onBreak:L.onBreak,paused:L.paused,chip:t.chip,colorUp:L.colorUp,
-  field:fieldInfo(this.players.map(p=>p.out?0:p.cash),t.entries,L.bb,t.total),rank:me.out||alive.indexOf(me)+1,out:me.out||0}
- }
  sync(){
- let h=this.hand
- if(!this.players.some(p=>!p.bot&&!p.left)){this.clearBots();rooms.delete(this.id);return}
+ let h=this.hand,ev=this.t
+ if(!ev&&!this.players.some(p=>!p.bot&&!p.left)){this.clearBots();rooms.delete(this.id);return}
  if(!h||h.end){
  this.seatBots(false)
- if(this.ready().length<2)this.until=0
- else if(!this.until)this.until=Date.now()+(h?(h.p.filter(p=>!p.fold).length>=2&&h.p.some(p=>!p.fold&&p.label==='ALL IN')?11500:8500):12000)*PACE   // オールインの決着は演出(約8.5秒)を見せてから次へ
+ if(this.ready().length<2)this.until=ev?.h4h?this.until:0
+ else if(!this.until)this.until=Date.now()+(h?(h.p.filter(p=>!p.fold).length>=2&&h.p.some(p=>!p.fold&&p.label==='ALL IN')?11500:8500):12000)*PACE*(ev?.ai&&!ev.alive().some(q=>!q.ai)?.1:1)   // オールインの決着は演出(約8.5秒)を見せてから次へ
  }
  let now=Date.now()
  let common={id:this.id,priv:this.priv,mode:this.mode,bots:this.players.filter(p=>p.bot).length,no:this.no,ms:Math.max(0,this.until-Date.now()),phase:!h?'wait':h.end?'end':'play',turn:h?.p[h.turn]?.seat??-1,button:this.button,board:h?.board||[],pot:h?h.p.reduce((sum,p)=>sum+p.paid,0)+h.dead:0,logs:h?.logs||[],pots:h?.pots||[],seq:h?.seq||0}
  for(let me of this.players)if(me.c){
  let seats=this.players.map(p=>{
  let inHand=h?.p.includes(p)
- return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),emote:p.emote&&Date.now()-p.emote.at<3000?{id:p.emote.id,name:p.emote.name,ago:Date.now()-p.emote.at}:null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
+ return {seat:p.seat,name:p.name,bot:!!p.bot,ai:!!p.ai,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),emote:p.emote&&Date.now()-p.emote.at<3000?{id:p.emote.id,name:p.emote.name,ago:Date.now()-p.emote.at}:null,cash:p.cash,online:(!!p.c||!!p.bot||!!p.ai)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
  })
- send(me.c,{...common,seats,me:me.seat,emotes:emoteList(me).map(id=>({id,name:catalog.byId.get(id).name})),limits:common.turn===me.seat?h.limits(me):null,t:this.tinfo(now,me)})
+ send(me.c,{...common,seats,me:me.seat,emotes:emoteList(me).map(id=>({id,name:catalog.byId.get(id).name})),limits:common.turn===me.seat?h.limits(me):null,t:ev?ev.info(now,me,this):null})
  }
  }
  deal(){
- if(!this.t?.started)this.players=this.players.filter(p=>!p.left)
+ let ev=this.t,now=Date.now()
+ if(!ev?.started)this.players=this.players.filter(p=>!p.left)
+ if(ev&&!ev.beforeDeal(this,now)){if(this.until<=now)this.until=0;this.sync();return}
  this.seatBots()
  let a=this.ready().sort((a,b)=>a.seat-b.seat)
  if(a.length<2){this.until=0;this.sync();return}
- // トーナメントのレベルは次のハンドの配札時に確定する。休憩中は配らない。
- let L=this.t?this.t.clock.at(Date.now()):null
- if(L?.onBreak){this.until=Date.now()+L.msLeft+500;this.sync();return}
+ // トーナメントのレベルは次のハンドの配札時に確定する(ハンドの途中で上がっても今のハンドは前のまま)。休憩中は配らない。
+ let L=ev?ev.level(now):null
+ if(L?.onBreak){this.until=now+L.msLeft+500;this.sync();return}
  // カラーアップ: 最小チップが上がるレベルの最初のハンドの前にチップレースを行い、結果を見せてから配る
- if(L&&L.chip>this.t.chip){
-  let t=this.t,from=t.chip,rows=chipRace(a.map(p=>p.cash),from,L.chip,()=>randomInt(1<<30)/(1<<30))
+ if(L&&L.chip>this.chip){
+  let from=this.chip,rows=chipRace(a.map(p=>p.cash),from,L.chip,()=>randomInt(1<<30)/(1<<30))
   rows.forEach((r,i)=>{a[i].cash=r.after})
-  t.chip=L.chip;t.total=this.players.reduce((n,p)=>n+(p.out?0:p.cash),0)
-  t.race={level:L.level,from,to:L.chip,rows:rows.map((r,i)=>({name:a[i].name,cards:r.cards,odd:r.odd,won:r.won,saved:!!r.saved}))}
-  this.until=Date.now()+7000*PACE;this.sync();return
+  this.chip=L.chip;ev.total=ev.alive().reduce((n,p)=>n+p.cash,0)
+  this.race={level:L.level,from,to:L.chip,rows:rows.map((r,i)=>({name:a[i].name,cards:r.cards,odd:r.odd,won:r.won,saved:!!r.saved}))}
+  if(ev.h4h&&ev.open)ev.open.add(this)
+  this.until=now+7000*PACE;ev.sync();return
  }
+ for(let p of a)p.moved=null
  this.button=nextButton(a.map(p=>p.seat),this.button,this.lastBB)
  let start=new Map(a.map(p=>[p,p.cash]))
  // 最小チップは10(chips.mjs の DENOMS[0])。割り切れない分は最小単位ずつボタンの左隣から配る。
- this.hand=L?new Hand(a,a.findIndex(p=>p.seat===this.button),L.bb,{sb:L.sb,ante:L.ante,unit:this.t.chip}):new Hand(a,a.findIndex(p=>p.seat===this.button),20,{unit:10})
+ this.hand=L?new Hand(a,a.findIndex(p=>p.seat===this.button),L.bb,{sb:L.sb,ante:L.ante,unit:this.chip}):new Hand(a,a.findIndex(p=>p.seat===this.button),20,{unit:10})
  this.hand.start=start;this.lastBB=a[this.hand.bbSeat].seat;this.no++;this.after()
  }
  after(){
  let h=this.hand;this.until=h.end?0:Date.now()+25000
+ if(this.t?.detPause){this.t.detPause=false;this.t.clock.resume(Date.now())}
  if(h.end&&!h.botDone){h.botDone=true;afterHand(h);for(let p of h.p)if(p.emoteNext){let it=catalog.byId.get(p.emoteNext);if(it)p.emote={id:it.id,name:it.name,at:Date.now()+1200};p.emoteNext=null}}
- this.score()
+ if(this.t&&h.end&&!h.scored){h.scored=true;this.t.score(this,h.p.filter(p=>!p.cash&&!p.out).map(p=>({name:p.name,startStack:h.start.get(p),p})));return}
  this.sync()
  }
  tick(now){
- if(!this.t?.started)for(let p of [...this.players])if(!p.bot&&!p.c&&!p.left&&now-p.off>60000)this.drop(p)
+ let ev=this.t
+ if(!ev?.started)for(let p of [...this.players])if(!p.bot&&!p.ai&&!p.c&&!p.left&&now-p.off>60000)this.drop(p)
  let h=this.hand
  if(h&&!h.end){
  let p=h.p[h.turn]
- if(p.bot){if(botTurn(h,p,now))this.after()}
- else if(p.left&&this.t)h.move(p,'fold'),this.after()
+ if(p.ai){
+  // トーナメントの練習AIの手番: 少し考えてから動く。人が全員敗退した練習では速める
+  let fast=!ev.alive().some(q=>!q.ai)
+  if(h.botKey!==h.seq){h.botKey=h.seq;h.botAt=now+(fast?150:700+randomInt(900))*PACE}
+  if(now>=h.botAt){let a;try{a=decide(viewOf(this,p))}catch{a={cmd:'call'}};if(!h.move(p,a.cmd,a.n))h.move(p,h.limits(p).call?'fold':'call');this.after()}
+ }
+ else if(p.bot){if(botTurn(h,p,now))this.after()}
+ else if(p.left&&ev)h.move(p,'fold'),this.after()
+ // 切断時の保護: トーナメントで自分の番に回線が切れていたら、1回だけ30秒延ばす(1人3回まで)。最終卓では時計も止める
+ else if(ev&&!p.c&&!p.left&&now>=this.until-1000&&h.det!==h.seq+':'+h.turn&&(p.det||0)<3){h.det=h.seq+':'+h.turn;p.det=(p.det||0)+1;this.until=now+30000;if(ev.tables.length===1&&!ev.detPause){ev.detPause=true;ev.clock.pause(now)}this.sync()}
  else if(p.left||now>=this.until){h.move(p,h.limits(p).call?'fold':'call');this.after()}
  }else if(this.until&&now>=this.until)this.deal()
  }
@@ -207,17 +406,26 @@ ws.on('connection',(c,req)=>{
  if(!['quick','create','join','tourney','botmatch'].includes(d.cmd))return
  // クイック参加は mode:'human' で人だけの卓、ほかは空席をBOTで埋める卓。botmatch はBOT戦専用の卓を作る
  let qmode=d.cmd==='quick'?(d.mode==='human'?'human':'mixed'):d.cmd==='botmatch'?'bot':'human'
- if(d.cmd==='tourney'&&!Object.hasOwn(PRESETS,d.preset))return
+ if(d.cmd==='tourney'&&(!Object.hasOwn(PRESETS,d.preset)||![6,9].includes(d.size??9)))return
+ if(d.cmd==='tourney'&&events.size>=50)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
  let humans=r=>r.players.filter(p=>!p.bot&&!p.left).length
- let room=d.cmd==='quick'?[...rooms.values()].filter(r=>!r.priv&&r.mode===qmode&&humans(r)<9&&r.players.length<9).sort((a,b)=>humans(b)-humans(a)||b.ready().length-a.ready().length)[0]:d.cmd==='join'?rooms.get(d.id):null
- if(d.cmd==='join'&&(!room?.priv||room.players.length>=9))return send(c,{error:'卓が見つからないか、満席です。'})
- if(d.cmd==='join'&&room.t?.started)return send(c,{error:'このトーナメントはすでに始まっています。'})
- if(!room&&rooms.size>=100)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
  // 座る卓を決める(ログインの確認を待つ間に卓が消えたり満席になったりしたら、決め直す)
  const seatIn=who=>{
-  let r=room&&rooms.has(room.id)&&room.players.length<9?room:null
-  if(!r&&d.cmd==='join')return send(c,{error:'卓が見つからないか、満席です。'})
-  ;(r||new Room(d.cmd!=='quick',d.cmd==='tourney'?d.preset:null,qmode)).add(c,who)
+  if(d.cmd==='tourney'){
+   let ai=Math.max(0,Math.min(MAX_ENTRIES-1,d.ai|0)),e=new Event(d.preset,d.size??9,ai,{pub:!!d.pub,anteFrom:d.anteFrom,late:d.late,host:who?.name||''})
+   e.add(c,who);for(let i=0;i<ai;i++)e.addBot();e.sync();return
+  }
+  // トーナメントのコード(卓のコードで来た場合もそのトーナメントへ)
+  let ev=d.cmd==='join'&&(events.get(d.id)||rooms.get(d.id)?.t)
+  if(ev){
+   if(!ev.started)return ev.add(c,who)
+   if(ev.lateOpen()&&ev.entries<MAX_ENTRIES)return ev.late(c,who)
+   return send(c,{error:'このトーナメントはすでに始まっています(途中参加の受付は終了しました)。'})
+  }
+  let room=d.cmd==='quick'?[...rooms.values()].filter(r=>!r.t&&!r.priv&&r.mode===qmode&&humans(r)<9&&r.players.length<9).sort((a,b)=>humans(b)-humans(a)||b.ready().length-a.ready().length)[0]:d.cmd==='join'?rooms.get(d.id):null
+  if(d.cmd==='join'&&(!room?.priv||room.t||room.players.length>=9))return send(c,{error:'卓が見つからないか、満席です。'})
+  if(!room&&rooms.size>=100)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
+  ;(room||new Room(d.cmd!=='quick',null,qmode)).add(c,who)
  }
  // ログインしていれば、名前と他の人に見せる装備を付けて座る
  if(store&&typeof d.auth==='string'&&d.auth.length<120){c.busy=true;store.auth(d.auth).then(async u=>{
@@ -229,14 +437,16 @@ ws.on('connection',(c,req)=>{
  if(p.c!==c)return
  let r=p.room,h=r.hand
  if(d.cmd==='leave'){c.p=null;r.drop(p);return c.close()}
+ if(d.cmd==='reenter'){if(r.t)r.t.reenter(p);return}
+ if(p.railed)return
  if(d.cmd==='buy'&&!r.t&&!p.cash&&(!h||h.end||!h.p.includes(p))){p.cash=2000;r.sync();return}
- if(d.cmd==='start'){if(p.host)r.start(Date.now());return}
+ if(d.cmd==='start'){if(p.host&&r.t)r.t.start(Date.now());return}
  // エモート: 自分の使えるもの(装備しているエモート、なければ初期配布)だけ。3秒に1回まで
  if(d.cmd==='emote'){let id=String(d.id||'');if(!emoteList(p).includes(id)||Date.now()-(p.emote?.at||0)<3000)return;p.emote={id,name:catalog.byId.get(id).name,at:Date.now()};r.sync();return}
  if(!h||h.end||r.no!==d.no||d.seq!==h.seq||Date.now()>=r.until)return
  if(h.move(p,d.cmd,d.n))r.after()
  })
- c.on('close',()=>{let p=c.p;if(p?.c===c){p.c=null;p.off=Date.now();p.room.sync()}})
+ c.on('close',()=>{let p=c.p;if(p?.c===c){p.c=null;p.off=Date.now();if(!p.railed)p.room.sync()}})
 })
 setInterval(()=>{for(let r of rooms.values())r.tick(Date.now())},300)
 setInterval(()=>{for(let c of ws.clients){if(!c.alive)c.terminate();else{c.alive=false;c.ping()}}},15000)
