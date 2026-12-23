@@ -8,13 +8,13 @@ import { mat } from './avatar.js'
 // 展示エリア: カメラの位置と見る点、ドラッグで回せる角度、近づける範囲
 export const STATIONS = {
   avatar:  { label: 'アバター',       eye: [0, 1.45, 3.1],  at: [0, 1.0, 0],    spin: true },
-  closet:  { label: 'クローゼット',   eye: [-1.6, 1.4, 2.3], at: [0, 1.05, 0],  spin: true },
-  face:    { label: '顔と髪',         eye: [0, 1.62, .75],  at: [0, 1.56, 0],   spin: true },
-  frames:  { label: 'フレーム',       eye: [2.2, 1.45, -.9], at: [3.3, 1.35, -2.4] },
-  vault:   { label: 'チップ金庫',     eye: [2.4, 1.35, 2.2], at: [3.5, 1.0, 1.2] },
-  cards:   { label: 'カード',         eye: [-2.4, 1.35, 2.2], at: [-3.5, 1.05, 1.2] },
+  closet:  { label: 'クローゼット',   eye: [-.9, 1.5, 2.7], at: [-.6, 1.1, -.2], spin: true },
+  face:    { label: '顔と髪',         eye: [0, 1.72, 1.25], at: [0, 1.62, 0],   spin: true },
+  frames:  { label: 'フレーム',       eye: [1.6, 1.55, -.3], at: [3.3, 1.35, -2.4] },
+  vault:   { label: 'チップ金庫',     eye: [2.75, 1.3, 1.75], at: [3.45, .98, 1.2] },
+  cards:   { label: 'カード',         eye: [-2.8, 1.3, 1.7], at: [-3.45, 1.12, 1.2] },
   table:   { label: 'テーブル',       eye: [0, 1.9, -1.2],  at: [0, .8, -3.3] },
-  trophies:{ label: 'トロフィー',     eye: [-2.2, 1.45, -.9], at: [-3.3, 1.3, -2.4] },
+  trophies:{ label: 'トロフィー',     eye: [-1.6, 1.55, -.3], at: [-3.3, 1.3, -2.4] },
   stage:   { label: '演出',           eye: [0, 1.8, 4.2],   at: [0, 1.1, 0],   spin: true },
 }
 
@@ -91,6 +91,16 @@ export class LoungeScene {
     // テーブル展示エリア
     { const g = new T.Group(); g.position.set(0, 0, -3.3); s.add(g); this.slots.table = g
       const l = new T.SpotLight('#ffe2b0', 10, 5, .55, .5, 2); l.position.set(0, 3.6, -2.6); l.target = g; l.castShadow = shadows; s.add(l) }
+    // 衣装クローゼット: 開いた戸棚に、掛かった服の影(仮)。中央のアバターを見る位置の後ろに置く
+    {
+      const g = new T.Group(); g.position.set(-2.6, 0, -1.9); g.rotation.y = .7; s.add(g)
+      const box = (w, h, d, m, p) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(...p); o.castShadow = o.receiveShadow = true; g.add(o) }
+      box(2, 2.4, .05, walnut, [0, 1.2, -.3]); box(.05, 2.4, .6, walnut, [-1, 1.2, 0]); box(.05, 2.4, .6, walnut, [1, 1.2, 0]); box(2.05, .05, .6, walnut, [0, 2.4, 0])
+      box(1.9, .02, .02, brass, [0, 2.05, 0])
+      const cols = ['#141214', '#2b2a2c', '#1c2740', '#123b2e', '#4a3426', '#6e1f2a', '#e9e0cc']
+      cols.forEach((c, i) => { const coat = new T.Mesh(new T.CapsuleGeometry(.11, .55, 4, 10), mat(c, { rough: .8 })); coat.scale.z = .45; coat.position.set(-.8 + i * .27, 1.55, 0); coat.castShadow = true; g.add(coat); const hook = new T.Mesh(new T.TorusGeometry(.03, .005, 6, 12, Math.PI), brass); hook.position.set(-.8 + i * .27, 2.0, 0); g.add(hook) })
+      const l = new T.PointLight('#ffd9a0', 1.4, 3, 2); l.position.set(-2.2, 2.3, -1.3); s.add(l)
+    }
     // 演出の舞台は中央の展示台を使う
 
     // 照明: 暖色の間接光、展示台のスポット
@@ -112,10 +122,11 @@ export class LoungeScene {
   reset() { this.go(this.station) }
   drag(dx, dy) { const o = this.orbit; o.yaw = clamp(o.yaw - dx * .005, -1, 1); o.pitch = clamp(o.pitch + dy * .003, -.25, .35) }
   zoom(f) { this.orbit.zoom = clamp(this.orbit.zoom * f, .45, 1.6) }
-  render(dt) {
+  // raw: 実際に経った時間。描画が遅い端末でもカメラの移動は0.9秒で終わる
+  render(dt, raw) {
     const m = this.move
     if (m) {
-      m.t = Math.min(1, m.t + dt / .9); const k = m.t < .5 ? 4 * m.t ** 3 : 1 - (-2 * m.t + 2) ** 3 / 2
+      m.t = Math.min(1, m.t + (raw ?? dt) / .9); const k = m.t < .5 ? 4 * m.t ** 3 : 1 - (-2 * m.t + 2) ** 3 / 2
       this.cam.pos.lerpVectors(m.from, m.to, k); this.cam.at.lerpVectors(m.fromAt, m.toAt, k); if (m.t >= 1) this.move = null
     }
     // 見る点のまわりを回る(ドラッグ)・近づく(ピンチ)

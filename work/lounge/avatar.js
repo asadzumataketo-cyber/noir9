@@ -119,13 +119,15 @@ export class Avatar {
   setHair(look = {}) {
     const c = mat(look.tint || HAIR[this.settings.hairColor] || HAIR[0], { rough: .75, emissive: look.glow ? look.tint : null })
     const H = [], at = (g, p, r, s) => H.push(this.attach('Head', mesh(g, c, p, r, s)))
-    const cap = (y = .13, sy = .62) => at(sphere(.112), [0, y, -.008], null, [1.03, sy, 1.04])
+    // 頭の上半分だけを覆う半球(顔にかぶらないよう、額より上と後頭部だけ)
+    const dome = G('dome', () => new T.SphereGeometry(.114, 24, 12, 0, Math.PI * 2, 0, Math.PI * .5))
+    const cap = (y = .13, sy = .62) => { at(dome, [0, .1 + (y - .13) * .5, -.006], [-.28, 0, 0], [1.03, 1 + (sy - .62) * .6, 1.05]); at(sphere(.1), [0, .08, -.045], null, [1.02, .9, .8]) }
     switch (look.shape) {
-      case 'buzz': at(sphere(.108), [0, .11, -.004], null, [1.01, .8, 1.02]); break
+      case 'buzz': at(dome, [0, .1, -.004], [-.28, 0, 0], [.99, .9, 1.01]); break
       case 'crop': cap(.12, .7); break
       case 'part': cap(.125, .7); at(box(.12, .03, .1), [-.02, .2, .02], [0, 0, .25]); break
       case 'slick': cap(.125, .72); at(sphere(.1), [0, .13, -.045], null, [1, .7, 1.1]); break
-      case 'undercut': at(sphere(.106), [0, .1, -.004], null, [1, .7, 1]); at(box(.15, .05, .16), [0, .2, 0], [.1, 0, 0]); break
+      case 'undercut': at(dome, [0, .1, -.004], [-.28, 0, 0], [.98, .85, 1]); at(box(.15, .05, .16), [0, .2, 0], [.1, 0, 0]); break
       case 'pomp': cap(.12, .7); at(sphere(.07), [0, .21, .05], null, [1.3, .8, 1]); break
       case 'bob': cap(.13, .72); at(cyl(.12, .125, .13), [0, .05, -.01]); break
       case 'long': cap(.13, .72); at(box(.24, .3, .1), [0, -.03, -.06]); break
@@ -190,9 +192,9 @@ export class Avatar {
     const band = mat('#0b0b0c', { rough: .5 })
     switch (look.shape) {
       case 'cap': at(cyl(.12, .115, .06), [0, .19, .0]); at(box(.12, .01, .08), [0, .165, .1], [.15, 0, 0]); break
-      case 'beanie': at(sphere(.12), [0, .15, -.005], null, [1, .75, 1]); break
+      case 'beanie': at(G('dome2', () => new T.SphereGeometry(.122, 24, 12, 0, Math.PI * 2, 0, Math.PI * .55)), [0, .11, -.005], [-.2, 0, 0], [1, 1.05, 1]); break
       case 'beret': at(cyl(.14, .1, .04), [0, .2, -.01], [0, 0, .2]); break
-      case 'bowler': at(sphere(.115), [0, .19, 0], null, [1, .8, 1]); at(cyl(.16, .16, .01), [0, .16, 0]); break
+      case 'bowler': at(G('dome2', () => new T.SphereGeometry(.122, 24, 12, 0, Math.PI * 2, 0, Math.PI * .55)), [0, .15, 0]); at(cyl(.16, .16, .01), [0, .16, 0]); break
       case 'top': at(cyl(.11, .11, .2), [0, .27, 0]); at(cyl(.17, .17, .012), [0, .17, 0]); H.push(this.attach('Head', mesh(cyl(.112, .112, .03), band, [0, .19, 0]))); break
       case 'crown': for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; at(box(.03, .07, .01), [Math.cos(a) * .1, .23, Math.sin(a) * .1], [0, -a + Math.PI / 2, 0]) } at(cyl(.11, .11, .03), [0, .2, 0]); break
       default: // fedora / trilby

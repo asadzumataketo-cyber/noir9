@@ -83,6 +83,9 @@ export function afterHand(h) {
     const start = h.start?.get(p) ?? p.cash
     const lost = start - p.cash
     p.mood = lost > h.bb * 25 ? 1 : Math.max(0, p.mood - .34)
+    // 大きく勝ったら、ときどき自分のエモートを出す(表示はサーバーの catalog で名前に変える)
+    const won = p.cash - start
+    if (won > h.bb * 10 && p.bot.equipment?.emotes?.length && randomInt(100) < 25) p.emoteNext = p.bot.equipment.emotes[randomInt(p.bot.equipment.emotes.length)]
     // 決めた最低ハンド数を過ぎたら、ときどき自然に席を立つ
     if (p.hands >= p.bot.style.session.minHands && randomInt(100) < 5) p.leaveNext = true
   }

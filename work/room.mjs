@@ -51,6 +51,11 @@ if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
  for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment}
  console.log('NOIR DB ready')
 }).catch(e=>console.warn('NOIR DB init failed',e.message))
+// 卓で見せる飾り(フレームの色・ネームプレートの色・称号)と、使えるエモート。色と名前は台帳から引く
+const lookOf=id=>catalog.byId.get(id)?.look||{}
+const deco=l=>l?{frame:lookOf(l.frame).metal||null,plate:l.nameplate?[lookOf(l.nameplate).base||null,lookOf(l.nameplate).text||null]:null,title:catalog.byId.get(l.title)?.name||null}:null
+const STARTER_EMOTES=catalog.starters.emote||[]
+const emoteList=p=>(p.look?.emotes?.length?p.look.emotes:STARTER_EMOTES).filter(id=>catalog.byId.get(id)?.slot==='emote').slice(0,4)
 const names=['オリオン','シリウス','ルナ','アトラス','ノヴァ','レオ','ベガ','リゲル','ソル','ミラ','アルタイル','スピカ','ポラリス','ゼノ','アレス','ネロ','クロノ','イオ']
 class Room{
  // tour: トーナメントのプリセット名(招待制の1卓トーナメント)。null なら従来のキャッシュ形式の卓。
@@ -134,9 +139,9 @@ class Room{
  for(let me of this.players)if(me.c){
  let seats=this.players.map(p=>{
  let inHand=h?.p.includes(p)
- return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
+ return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),emote:p.emote&&Date.now()-p.emote.at<3000?p.emote:null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
  })
- send(me.c,{...common,seats,me:me.seat,limits:common.turn===me.seat?h.limits(me):null,t:this.tinfo(now,me)})
+ send(me.c,{...common,seats,me:me.seat,emotes:emoteList(me).map(id=>({id,name:catalog.byId.get(id).name})),limits:common.turn===me.seat?h.limits(me):null,t:this.tinfo(now,me)})
  }
  }
  deal(){
@@ -163,7 +168,7 @@ class Room{
  }
  after(){
  let h=this.hand;this.until=h.end?0:Date.now()+25000
- if(h.end&&!h.botDone){h.botDone=true;afterHand(h)}
+ if(h.end&&!h.botDone){h.botDone=true;afterHand(h);for(let p of h.p)if(p.emoteNext){let it=catalog.byId.get(p.emoteNext);if(it)p.emote={id:it.id,name:it.name,at:Date.now()+1200};p.emoteNext=null}}
  this.score()
  this.sync()
  }
@@ -225,6 +230,8 @@ ws.on('connection',(c,req)=>{
  if(d.cmd==='leave'){c.p=null;r.drop(p);return c.close()}
  if(d.cmd==='buy'&&!r.t&&!p.cash&&(!h||h.end||!h.p.includes(p))){p.cash=2000;r.sync();return}
  if(d.cmd==='start'){if(p.host)r.start(Date.now());return}
+ // エモート: 自分の使えるもの(装備しているエモート、なければ初期配布)だけ。3秒に1回まで
+ if(d.cmd==='emote'){let id=String(d.id||'');if(!emoteList(p).includes(id)||Date.now()-(p.emote?.at||0)<3000)return;p.emote={id,name:catalog.byId.get(id).name,at:Date.now()};r.sync();return}
  if(!h||h.end||r.no!==d.no||d.seq!==h.seq||Date.now()>=r.until)return
  if(h.move(p,d.cmd,d.n))r.after()
  })

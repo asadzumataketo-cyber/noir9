@@ -119,7 +119,10 @@ export function plate(text, look = {}, w = .3, h = .08, sub = '') {
   if (look.pattern === 'lines') { g.strokeStyle = 'rgba(216,192,138,.35)'; for (let x = -c.height; x < 512; x += 26) { g.beginPath(); g.moveTo(x, c.height); g.lineTo(x + c.height, 0); g.stroke() } }
   g.strokeStyle = look.text || '#d8c08a'; g.lineWidth = 4; g.strokeRect(6, 6, 500, c.height - 12)
   g.fillStyle = look.text || '#f1eee8'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.font = '600 ' + Math.round(c.height * (sub ? .32 : .42)) + 'px Georgia, serif'; g.fillText(text, 256, c.height * (sub ? .4 : .52))
+  // 文字は板の幅に収まる大きさまで小さくする
+  let size = Math.round(c.height * (sub ? .32 : .42)); g.font = '600 ' + size + 'px Georgia, serif'
+  while (size > 10 && g.measureText(text).width > 450) { size -= 2; g.font = '600 ' + size + 'px Georgia, serif' }
+  g.fillText(text, 256, c.height * (sub ? .4 : .52))
   if (sub) { g.font = Math.round(c.height * .2) + 'px system-ui'; g.globalAlpha = .75; g.fillText(sub, 256, c.height * .74) }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
   const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: look.foil ? .25 : .55, metalness: look.foil ? .4 : 0, emissive: look.glow ? new T.Color('#2a2210') : new T.Color(0) }))

@@ -66,6 +66,8 @@ $('quick').onclick=()=>connect({cmd:'quick'})
 // BOT: BOT戦専用の卓と、BOTの入らない人だけの公開卓
 $('botmatch').onclick=()=>connect({cmd:'botmatch'})
 $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
+// エモート: 使えるものはサーバーが送る(s.emotes)。押すとサーバーが確かめて同じ卓の全員に見せる
+$('emote').onclick=()=>{if(!s?.emotes?.length)return;dialog('<h2>エモート</h2><div class="row">'+s.emotes.map(e=>'<button data-e="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')+'</div>');$('modal').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));modal.close()})}
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(招待制の1卓)。賞金はなく、順位だけを競う。
@@ -159,7 +161,10 @@ function draw(v){
  if(!p)o.textContent='—'
  else{
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''
- o.innerHTML=h+(v.button===p.seat?'Ⓓ ':'')+(p.bot?'<i class="botmark">BOT</i>':'')+esc(p.name)+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ // 装備の飾り: アイコンフレームの色(枠)、ネームプレートの色、称号、エモートの吹き出し
+ if(p.deco?.frame)o.style.borderColor=p.deco.frame;if(p.deco?.plate?.[0])o.style.background=p.deco.plate[0]+'f2';if(p.deco?.plate?.[1])o.style.color=p.deco.plate[1]
+ if(p.deco?.title)o.title=p.deco.title
+ o.innerHTML=(p.emote&&Date.now()-p.emote.at<2800&&p.emote.at<=Date.now()+1500?'<span class="bubble">'+esc(p.emote.name)+'</span>':'')+h+(v.button===p.seat?'Ⓓ ':'')+(p.bot?'<i class="botmark">BOT</i>':'')+esc(p.name)+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }
@@ -173,7 +178,7 @@ function draw(v){
  v.chipKey=chipKey
  $('pot').innerHTML='<small>POT</small>'+fmt(v.pot)
  txt('street',v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][v.board.length]:'NO LIMIT  •  HOLD’EM')
- $('hero').innerHTML='<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
+ $('hero').innerHTML=(me.emote&&Date.now()-me.emote.at<2800?'<span class="bubble">'+esc(me.emote.name)+'</span>':'')+'<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
  txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?'TOURNEY':(v.mode==='bot'?'BOT戦':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9'+(v.bots?'　BOT '+v.bots+'人':''))
  let t=v.t;$('tbar').hidden=!t?.started
  txt('blinds',t?.started?(t.onBreak?'休憩中':'Lv'+t.level+'　'+fmt(t.sb)+'/'+fmt(t.bb)+'/'+fmt(t.ante)):t?'開始前':'BLINDS　10 / 20')

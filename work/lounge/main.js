@@ -39,7 +39,7 @@ const fit = () => scene.resize(innerWidth, innerHeight); addEventListener('resiz
 
 // 描画: 画面が裏に回ったら止める
 let last = performance.now(), running = true
-function frame(now) { if (!running) return; scene.render(Math.min(.05, (now - last) / 1000)); last = now; requestAnimationFrame(frame) }
+function frame(now) { if (!running) return; const d = (now - last) / 1000; scene.render(Math.min(.05, d), Math.min(.3, d)); last = now; requestAnimationFrame(frame) }
 document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); requestAnimationFrame(frame) } })
 requestAnimationFrame(frame)
 
@@ -87,8 +87,8 @@ function showcase(eq) {
     if (built[slot]) built[slot].obj.removeFromParent()
     const obj = make(); holder.add(obj); built[slot] = { key, obj }
   }
-  if (visited.has('vault')) put('vault', eq.chips, () => chipStack(byId.get(eq.chips), base))
-  if (visited.has('cards')) put('cards', eq.cards, () => { const g = cardPair(byId.get(eq.cards), base); g.rotation.x = -.25; return g })
+  if (visited.has('vault')) put('vault', eq.chips, () => { const g = chipStack(byId.get(eq.chips), base); g.scale.setScalar(2.2); return g })
+  if (visited.has('cards')) put('cards', eq.cards, () => { const g = cardPair(byId.get(eq.cards), base); g.rotation.x = -.2; g.scale.setScalar(2.6); return g })
   if (visited.has('table')) put('table', eq.table, () => pokerTable(byId.get(eq.table)))
   if (visited.has('frames')) put('frames', eq.frame + eq.nameplate + eq.background, () => shelfOf(['frames', 'nameplates', 'backgrounds'], eq))
   if (visited.has('trophies')) put('trophies', eq.title + (me?.inventory.length || 0), () => trophyShelf(eq))
@@ -179,7 +179,7 @@ function updateBar() {
   const owned = new Set(me?.inventory || []), changes = Object.entries(trial).filter(([k]) => k !== '_avatar')
   const notOwned = changes.filter(([k, v]) => v && k !== 'emotes' && !owned.has(v))
   $('save').disabled = !changes.length && !trial._avatar
-  $('save').textContent = notOwned.length ? '持っているものだけ装備' : '装備する'
+  $('save').textContent = notOwned.length ? '持ち物を装備' : '装備する'
   $('cancel').disabled = !changes.length && !trial._avatar
   $('status').textContent = notOwned.length ? '試着中: ' + notOwned.map(([, v]) => byId.get(v)?.name).join('・') + '(持っていないので装備できません)' : changes.length || trial._avatar ? '試着中' : ''
 }
