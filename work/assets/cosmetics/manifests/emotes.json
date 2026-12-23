@@ -1,0 +1,547 @@
+{
+ "category": "emotes",
+ "version": 1,
+ "items": [
+  {
+   "id": "emotes.nod",
+   "name": "うなずく",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/nod.webp",
+   "animation": {
+    "clip": "nod"
+   },
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "nod"
+   }
+  },
+  {
+   "id": "emotes.wave",
+   "name": "手を振る",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/wave.webp",
+   "animation": {
+    "clip": "wave"
+   },
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "wave"
+   }
+  },
+  {
+   "id": "emotes.thumbs-up",
+   "name": "グッド",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/thumbs-up.webp",
+   "animation": {
+    "clip": "thumb"
+   },
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "thumb"
+   }
+  },
+  {
+   "id": "emotes.clap",
+   "name": "拍手",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/clap.webp",
+   "animation": {
+    "clip": "clap"
+   },
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "clap"
+   }
+  },
+  {
+   "id": "emotes.think",
+   "name": "考える",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/think.webp",
+   "animation": {
+    "clip": "think"
+   },
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "think"
+   }
+  },
+  {
+   "id": "emotes.shrug",
+   "name": "肩をすくめる",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/shrug.webp",
+   "animation": {
+    "clip": "shrug"
+   },
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "shrug"
+   }
+  },
+  {
+   "id": "emotes.tip-hat",
+   "name": "帽子に手をやる",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/tip-hat.webp",
+   "animation": {
+    "clip": "tip"
+   },
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "tip"
+   }
+  },
+  {
+   "id": "emotes.chip-spin",
+   "name": "チップを回す",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/chip-spin.webp",
+   "animation": {
+    "clip": "chipspin"
+   },
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "chipspin"
+   }
+  },
+  {
+   "id": "emotes.card-flick",
+   "name": "カードをはじく",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/card-flick.webp",
+   "animation": {
+    "clip": "flick"
+   },
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "flick"
+   }
+  },
+  {
+   "id": "emotes.sip",
+   "name": "グラスを傾ける",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/sip.webp",
+   "animation": {
+    "clip": "sip"
+   },
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "sip"
+   }
+  },
+  {
+   "id": "emotes.salute",
+   "name": "敬礼",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/salute.webp",
+   "animation": {
+    "clip": "salute"
+   },
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 10,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "salute"
+   }
+  },
+  {
+   "id": "emotes.gg",
+   "name": "GG",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/gg.webp",
+   "animation": {
+    "clip": "gg"
+   },
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 11,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "gg"
+   }
+  },
+  {
+   "id": "emotes.nice-hand",
+   "name": "ナイスハンド",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/nice-hand.webp",
+   "animation": {
+    "clip": "nice"
+   },
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 12,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "nice"
+   }
+  },
+  {
+   "id": "emotes.bow",
+   "name": "お辞儀",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/bow.webp",
+   "animation": {
+    "clip": "bow"
+   },
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 13,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "bow"
+   }
+  },
+  {
+   "id": "emotes.adjust-tie",
+   "name": "ネクタイを直す",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/adjust-tie.webp",
+   "animation": {
+    "clip": "tie"
+   },
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 14,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "tie"
+   }
+  },
+  {
+   "id": "emotes.chip-tower",
+   "name": "チップタワー",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/chip-tower.webp",
+   "animation": {
+    "clip": "tower"
+   },
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 15,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "tower"
+   }
+  },
+  {
+   "id": "emotes.slow-clap",
+   "name": "ゆっくり拍手",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/slow-clap.webp",
+   "animation": {
+    "clip": "slowclap"
+   },
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 16,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "slowclap"
+   }
+  },
+  {
+   "id": "emotes.shades-on",
+   "name": "サングラスをかける",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/shades-on.webp",
+   "animation": {
+    "clip": "shades"
+   },
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 17,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "shades"
+   }
+  },
+  {
+   "id": "emotes.card-fan",
+   "name": "カードを扇に",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/card-fan.webp",
+   "animation": {
+    "clip": "fan"
+   },
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 18,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "fan"
+   }
+  },
+  {
+   "id": "emotes.crown-tip",
+   "name": "王冠に手を",
+   "category": "emotes",
+   "slot": "emote",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/emotes/crown-tip.webp",
+   "animation": {
+    "clip": "crown"
+   },
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 19,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "anim": "crown",
+    "glow": true
+   }
+  }
+ ]
+}

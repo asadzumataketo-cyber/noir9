@@ -1,0 +1,167 @@
+{
+ "category": "tables",
+ "version": 1,
+ "items": [
+  {
+   "id": "tables.noir-club",
+   "name": "NOIR クラブ",
+   "category": "tables",
+   "slot": "table",
+   "description": "今の卓",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/tables/noir-club.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "felt": "current"
+   }
+  },
+  {
+   "id": "tables.emerald-felt",
+   "name": "エメラルド・フェルト",
+   "category": "tables",
+   "slot": "table",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/tables/emerald-felt.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "felt": "#1f5a45",
+    "rail": "#2a1d17",
+    "rim": "#4a3426"
+   }
+  },
+  {
+   "id": "tables.walnut-leather",
+   "name": "ウォルナット&レザー",
+   "category": "tables",
+   "slot": "table",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/tables/walnut-leather.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "felt": "#14321f",
+    "rail": "#141214",
+    "rim": "#5b3a22"
+   }
+  },
+  {
+   "id": "tables.marble-rail",
+   "name": "黒大理石レール",
+   "category": "tables",
+   "slot": "table",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/tables/marble-rail.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "felt": "#101d2a",
+    "rail": "#1c1b1d",
+    "rim": "#b08a4a"
+   }
+  },
+  {
+   "id": "tables.midnight-blue",
+   "name": "ミッドナイト・ブルー",
+   "category": "tables",
+   "slot": "table",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/tables/midnight-blue.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "felt": "#1c2740",
+    "rail": "#141214",
+    "rim": "#bfc3c8"
+   }
+  },
+  {
+   "id": "tables.royal-table",
+   "name": "ロイヤル・ノワール",
+   "category": "tables",
+   "slot": "table",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/tables/royal-table.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "felt": "#0b0b0d",
+    "rail": "#2a1d17",
+    "rim": "#d8c08a",
+    "glow": true
+   }
+  }
+ ]
+}

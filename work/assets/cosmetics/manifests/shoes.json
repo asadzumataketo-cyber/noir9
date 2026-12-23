@@ -1,0 +1,269 @@
+{
+ "category": "shoes",
+ "version": 1,
+ "items": [
+  {
+   "id": "shoes.black-oxford",
+   "name": "ブラック・オックスフォード",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/black-oxford.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "oxford"
+   }
+  },
+  {
+   "id": "shoes.brown-derby",
+   "name": "ブラウン・ダービー",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/brown-derby.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#4a3426",
+    "shape": "derby"
+   }
+  },
+  {
+   "id": "shoes.suede-loafer",
+   "name": "スエード・ローファー",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/suede-loafer.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#5a4636",
+    "shape": "loafer"
+   }
+  },
+  {
+   "id": "shoes.chelsea",
+   "name": "チェルシーブーツ",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/chelsea.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "boot"
+   }
+  },
+  {
+   "id": "shoes.white-court",
+   "name": "ホワイト・コート",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/white-court.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#f1eee8",
+    "shape": "sneaker"
+   }
+  },
+  {
+   "id": "shoes.patent",
+   "name": "パテント・レザー",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/patent.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#050505",
+    "shape": "oxford",
+    "gloss": true
+   }
+  },
+  {
+   "id": "shoes.velvet-slipper",
+   "name": "ベルベット・スリッパ",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/velvet-slipper.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#1f5a45",
+    "shape": "loafer"
+   }
+  },
+  {
+   "id": "shoes.heel-noir",
+   "name": "ノワール・ヒール",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/heel-noir.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "heel"
+   }
+  },
+  {
+   "id": "shoes.brass-tip",
+   "name": "ブラス・チップ",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/brass-tip.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#141214",
+    "shape": "boot",
+    "accent": "#b08a4a"
+   }
+  },
+  {
+   "id": "shoes.garnet-step",
+   "name": "ガーネット・ステップ",
+   "category": "shoes",
+   "slot": "shoes",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/shoes/garnet-step.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "color": "#6e1f2a",
+    "shape": "heel",
+    "glow": true
+   }
+  }
+ ]
+}

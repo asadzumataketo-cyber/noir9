@@ -1,0 +1,320 @@
+{
+ "category": "nameplates",
+ "version": 1,
+ "items": [
+  {
+   "id": "nameplates.plain-black",
+   "name": "プレーン・ブラック",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/plain-black.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#141214",
+    "text": "#f1eee8"
+   }
+  },
+  {
+   "id": "nameplates.plain-charcoal",
+   "name": "プレーン・チャコール",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/plain-charcoal.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#2b2a2c",
+    "text": "#e9e0cc"
+   }
+  },
+  {
+   "id": "nameplates.brass-plate",
+   "name": "ブラス・プレート",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/brass-plate.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#b08a4a",
+    "text": "#141214"
+   }
+  },
+  {
+   "id": "nameplates.leather-tag",
+   "name": "レザー・タグ",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/leather-tag.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#2a1d17",
+    "text": "#d8c08a"
+   }
+  },
+  {
+   "id": "nameplates.emerald-plate",
+   "name": "エメラルド・プレート",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/emerald-plate.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1f5a45",
+    "text": "#d8c08a"
+   }
+  },
+  {
+   "id": "nameplates.marble-plate",
+   "name": "大理石プレート",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/marble-plate.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1c1b1d",
+    "text": "#f1eee8"
+   }
+  },
+  {
+   "id": "nameplates.ivory-card",
+   "name": "アイボリー・カード",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/ivory-card.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#e9e0cc",
+    "text": "#141214"
+   }
+  },
+  {
+   "id": "nameplates.garnet-velvet",
+   "name": "ガーネット・ベルベット",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/garnet-velvet.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#6e1f2a",
+    "text": "#d8c08a"
+   }
+  },
+  {
+   "id": "nameplates.engraved",
+   "name": "エングレーブ",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/engraved.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#bfc3c8",
+    "text": "#141214"
+   }
+  },
+  {
+   "id": "nameplates.navy-silk",
+   "name": "ネイビー・シルク",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/navy-silk.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#1c2740",
+    "text": "#bfc3c8"
+   }
+  },
+  {
+   "id": "nameplates.champagne-foil",
+   "name": "シャンパン・フォイル",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/champagne-foil.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 10,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#d8c08a",
+    "text": "#141214",
+    "foil": true
+   }
+  },
+  {
+   "id": "nameplates.royal-plate",
+   "name": "ロイヤル・プレート",
+   "category": "nameplates",
+   "slot": "nameplate",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/nameplates/royal-plate.webp",
+   "animation": null,
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 11,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "base": "#08080a",
+    "text": "#d8c08a",
+    "glow": true
+   }
+  }
+ ]
+}

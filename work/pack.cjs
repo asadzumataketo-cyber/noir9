@@ -18,6 +18,8 @@ const manifest={name:'NOIR 9',short_name:'NOIR 9',lang:'ja',start_url:'/',scope:
 fs.writeFileSync(dir+'manifest.webmanifest',JSON.stringify(manifest))
 fs.copyFileSync('work/sw.js',dir+'sw.js')
 for(const n of [180,192,512,1024])fs.copyFileSync('work/icons/icon-'+n+'.png',dir+'icon-'+n+'.png')
+// 着せ替えの台帳(マニフェスト)。サーバーが起動時に読み、ラウンジの画面にも配る
+fs.rmSync(dir+'assets',{recursive:true,force:true});fs.cpSync('work/assets/cosmetics/manifests',dir+'assets/cosmetics/manifests',{recursive:true})
 // 効果音とBGM
 const copyAudio=to=>{fs.mkdirSync(to+'audio',{recursive:true});for(const f of fs.readdirSync('work/audio'))if(f.endsWith('.mp3'))fs.copyFileSync('work/audio/'+f,to+'audio/'+f)}
 copyAudio(dir)

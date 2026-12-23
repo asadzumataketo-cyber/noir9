@@ -8,6 +8,8 @@ import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite}
 import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh} from './audio.mjs'
 initMobile();initAudio('lobby')
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$('modal'),txt=(id,x)=>$(id).textContent=x
+// 名前を HTML に入れるときの文字の置き換え(BOT の名前にも記号があるため)
+const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let socket,s,table,angle=0,deadline=0,leaving=false,historyLog=[],fxTimer,tAt=0,stage=null,raceSeen=0
 function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a;setScene(id==='game'?'table':'lobby')}
 function dialog(body){modal.innerHTML=body+'<button id="close">閉じる</button>';if(!modal.open)modal.showModal();$('close').onclick=()=>modal.close()}
@@ -60,6 +62,9 @@ function connect(message){
  }
 }
 $('quick').onclick=()=>connect({cmd:'quick'})
+// BOT: BOT戦専用の卓と、BOTの入らない人だけの公開卓
+$('botmatch').onclick=()=>connect({cmd:'botmatch'})
+$('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(招待制の1卓)。賞金はなく、順位だけを競う。
 const PRESETS=[['turbo','ターボ','20,000点・5分ごとにブラインドが上がる'],['hyper','ハイパーターボ','10,000点・3分ごと・短時間で決着'],['standard','スタンダード','30,000点・10分ごと・1時間ごとに5分休憩'],['deep','ディープスタック','50,000点・12分ごと・5レベルごとに5分休憩']]
@@ -152,7 +157,7 @@ function draw(v){
  if(!p)o.textContent='—'
  else{
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''
- o.innerHTML=h+(v.button===p.seat?'Ⓓ ':'')+p.name+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ o.innerHTML=h+(v.button===p.seat?'Ⓓ ':'')+(p.bot?'<i class="botmark">BOT</i>':'')+esc(p.name)+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }
@@ -167,7 +172,7 @@ function draw(v){
  $('pot').innerHTML='<small>POT</small>'+fmt(v.pot)
  txt('street',v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][v.board.length]:'NO LIMIT  •  HOLD’EM')
  $('hero').innerHTML='<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
- txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?'TOURNEY':(s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
+ txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?'TOURNEY':(v.mode==='bot'?'BOT戦':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9'+(v.bots?'　BOT '+v.bots+'人':''))
  let t=v.t;$('tbar').hidden=!t?.started
  txt('blinds',t?.started?(t.onBreak?'休憩中':'Lv'+t.level+'　'+fmt(t.sb)+'/'+fmt(t.bb)+'/'+fmt(t.ante)):t?'開始前':'BLINDS　10 / 20')
  if(t?.started&&old?.t?.level&&t.level>old.t.level&&!simple){[523,659,784].forEach((n,i)=>note(n,i*.1,.35))}

@@ -14,13 +14,15 @@
 #gallery{background:linear-gradient(#0b090b66,#0e0b10 35%);text-align:center;padding:5cqh 5cqw 0}#gallery .titlefx{font:600 5cqw Georgia;color:#fce0a9;margin:18cqh 0 3cqh}#gallery .surface{display:flex;gap:1.3cqw;justify-content:center;--w:15cqw;text-align:left}
 #options{display:grid;grid-template-columns:1fr 1fr;gap:.5cqh 2cqw;margin:3cqh auto 1cqh}#options button{padding:0;font-size:3.1cqw;height:5.2cqh;min-height:30px}#dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
 #log{text-align:left;line-height:1.85;white-space:pre-wrap;max-height:55dvh;overflow:auto;font-size:13px}#share{user-select:text;word-break:break-all}#msg{color:#ffb999}#game footer{padding-top:2.4cqh}#actions button{font-size:3.3cqw}#next{height:7cqh;min-height:36px}#game #info{margin-top:.9cqh}
+.botmark{font:700 2.1cqw system-ui;font-style:normal;color:#0b0b0c;background:#bfc3c8;border-radius:4px;padding:0 3px;margin-right:3px;letter-spacing:.05em}
 </style>
 <main><div id="club"></div>
 <section id="home"><div class="kicker">♠　POKER CLUB　♠</div><h1>NOIR</h1><div class="kicker">TEXAS HOLD’EM</div><hr>
 <button id="quick" class="gold">クイック参加 <span>2 – 9 PLAYERS　→</span></button>
-<p>空席のある公開卓で自動マッチング</p>
+<p>空席のある公開卓で自動マッチング（空席は BOT が埋めます）</p>
 <div class="row"><button id="create">友達の卓を作る</button><button id="join">コードで参加</button></div>
 <div class="row"><button id="solo">AI と練習する</button><button id="tour">トーナメント</button></div>
+<div class="row"><button id="botmatch">BOT と対戦</button><button id="humanq">人だけの卓</button></div>
 <div class="row"><button id="demo" class="sub">♣　役の演出を見る</button><button class="sub" id="settings">設定・遊び方</button></div>
 <p id="msg">ゲスト参加　・　無料チップ 2,000</p></section>
 <section id="game" hidden><div id="table"></div><div id="top"><strong>♠ NOIR</strong><button id="tbar" hidden></button><button id="invite">卓情報</button><button id="history">履歴</button><button id="cam">視点</button><button id="menu">☰</button></div>

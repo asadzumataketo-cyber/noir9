@@ -6,6 +6,9 @@ import {randomBytes,randomInt} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {join} from 'node:path'
+import {BotPool,botPlayer,plan as botPlan,botTurn,afterHand,BOT_CONFIG} from './bots/seats.mjs'
+import {loadCatalog} from './cosmetics/load.mjs'
+import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))])])
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
@@ -31,11 +34,16 @@ const server=createServer((req,res)=>{
 const ws=new WebSocketServer({server,maxPayload:1024,perMessageDeflate:false})
 const code=()=>Array.from({length:8},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
 const send=(c,data)=>{if(c?.readyState===1&&c.bufferedAmount<65536)c.send(JSON.stringify(data))}
+// 着せ替えの台帳と BOT 100体(BOT の装備は台帳の BOT 用の候補から選ぶ)
+const catalog=loadCatalog(join(__dirname,'assets','cosmetics','manifests'))
+const bots=new BotPool(botPool(catalog))
 const names=['オリオン','シリウス','ルナ','アトラス','ノヴァ','レオ','ベガ','リゲル','ソル','ミラ','アルタイル','スピカ','ポラリス','ゼノ','アレス','ネロ','クロノ','イオ']
 class Room{
  // tour: トーナメントのプリセット名(招待制の1卓トーナメント)。null なら従来のキャッシュ形式の卓。
- constructor(priv,tour=null){
+ // mode: 'mixed'=空席をBOTで埋める公開卓 / 'human'=人だけ / 'bot'=BOT戦専用(1人+BOT)。トーナメントと友達の卓は人だけ。
+ constructor(priv,tour=null,mode='human'){
  do{this.id=code()}while(rooms.has(this.id))
+ this.mode=tour?'human':mode
  this.t=tour?{preset:tour,started:false,over:false,clock:null,entries:0,places:[]}:null
  this.priv=priv;this.players=[];this.no=0;this.button=-1;this.lastBB=-1;this.until=0;rooms.set(this.id,this)
  }
@@ -59,8 +67,21 @@ class Room{
  }
  ready(){
  if(this.t)return this.t.started&&!this.t.over?this.players.filter(p=>p.cash>0&&!p.out):[]
- return this.players.filter(p=>p.c&&!p.left&&p.cash>0)
+ return this.players.filter(p=>(p.c||p.bot)&&!p.left&&p.cash>0)
  }
+ // ハンドの間だけ呼ぶ: BOTの退席と補充(人を優先、卓とサーバー全体の上限を守る)
+ seatBots(allowLeave=true){
+ if(this.t)return
+ let {leave,add}=botPlan(this.players,this.mode,BOT_CONFIG,bots.active(),20,allowLeave)
+ for(let p of leave){bots.release(p.bot.id);this.players=this.players.filter(q=>q!==p)}
+ let here=new Set(this.players.filter(p=>p.bot).map(p=>p.bot.id))
+ for(let i=0;i<add;i++){
+ let seat=[0,4,7,2,5,1,6,3,8].find(x=>!this.players.some(p=>p.seat===x));if(seat===undefined)break
+ let b=bots.take(here);if(!b)break
+ here.add(b.id);this.players.push(botPlayer(b,seat,2000))
+ }
+ }
+ clearBots(){for(let p of this.players)if(p.bot)bots.release(p.bot.id);this.players=this.players.filter(p=>!p.bot)}
  start(now){
  let t=this.t;if(!t||t.started||this.players.length<2)return false
  t.started=true;t.entries=this.players.length;t.clock=new Clock(t.preset,now);t.chip=T_UNIT;t.total=t.entries*PRESETS[t.preset].stack
@@ -86,23 +107,25 @@ class Room{
  }
  sync(){
  let h=this.hand
- if(!this.players.some(p=>!p.left)){rooms.delete(this.id);return}
+ if(!this.players.some(p=>!p.bot&&!p.left)){this.clearBots();rooms.delete(this.id);return}
  if(!h||h.end){
+ this.seatBots(false)
  if(this.ready().length<2)this.until=0
  else if(!this.until)this.until=Date.now()+(h?8500:12000)*PACE
  }
  let now=Date.now()
- let common={id:this.id,priv:this.priv,no:this.no,ms:Math.max(0,this.until-Date.now()),phase:!h?'wait':h.end?'end':'play',turn:h?.p[h.turn]?.seat??-1,button:this.button,board:h?.board||[],pot:h?h.p.reduce((sum,p)=>sum+p.paid,0)+h.dead:0,logs:h?.logs||[],pots:h?.pots||[],seq:h?.seq||0}
+ let common={id:this.id,priv:this.priv,mode:this.mode,bots:this.players.filter(p=>p.bot).length,no:this.no,ms:Math.max(0,this.until-Date.now()),phase:!h?'wait':h.end?'end':'play',turn:h?.p[h.turn]?.seat??-1,button:this.button,board:h?.board||[],pot:h?h.p.reduce((sum,p)=>sum+p.paid,0)+h.dead:0,logs:h?.logs||[],pots:h?.pots||[],seq:h?.seq||0}
  for(let me of this.players)if(me.c){
  let seats=this.players.map(p=>{
  let inHand=h?.p.includes(p)
- return {seat:p.seat,name:p.name,cash:p.cash,online:!!p.c&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
+ return {seat:p.seat,name:p.name,bot:!!p.bot,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):null,cash:p.cash,online:(!!p.c||!!p.bot)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
  })
  send(me.c,{...common,seats,me:me.seat,limits:common.turn===me.seat?h.limits(me):null,t:this.tinfo(now,me)})
  }
  }
  deal(){
  if(!this.t?.started)this.players=this.players.filter(p=>!p.left)
+ this.seatBots()
  let a=this.ready().sort((a,b)=>a.seat-b.seat)
  if(a.length<2){this.until=0;this.sync();return}
  // トーナメントのレベルは次のハンドの配札時に確定する。休憩中は配らない。
@@ -124,15 +147,17 @@ class Room{
  }
  after(){
  let h=this.hand;this.until=h.end?0:Date.now()+25000
+ if(h.end&&!h.botDone){h.botDone=true;afterHand(h)}
  this.score()
  this.sync()
  }
  tick(now){
- if(!this.t?.started)for(let p of [...this.players])if(!p.c&&!p.left&&now-p.off>60000)this.drop(p)
+ if(!this.t?.started)for(let p of [...this.players])if(!p.bot&&!p.c&&!p.left&&now-p.off>60000)this.drop(p)
  let h=this.hand
  if(h&&!h.end){
  let p=h.p[h.turn]
- if(p.left&&this.t)h.move(p,'fold'),this.after()
+ if(p.bot){if(botTurn(h,p,now))this.after()}
+ else if(p.left&&this.t)h.move(p,'fold'),this.after()
  else if(p.left||now>=this.until){h.move(p,h.limits(p).call?'fold':'call');this.after()}
  }else if(this.until&&now>=this.until)this.deal()
  }
@@ -156,13 +181,16 @@ ws.on('connection',(c,req)=>{
  if(q)return q.room.attach(q,c)
  return send(c,{error:'席の保留時間が終了しました。もう一度参加してください。'})
  }
- if(!['quick','create','join','tourney'].includes(d.cmd))return
+ if(!['quick','create','join','tourney','botmatch'].includes(d.cmd))return
+ // クイック参加は mode:'human' で人だけの卓、ほかは空席をBOTで埋める卓。botmatch はBOT戦専用の卓を作る
+ let qmode=d.cmd==='quick'?(d.mode==='human'?'human':'mixed'):d.cmd==='botmatch'?'bot':'human'
  if(d.cmd==='tourney'&&!Object.hasOwn(PRESETS,d.preset))return
- let room=d.cmd==='quick'?[...rooms.values()].filter(r=>!r.priv&&r.players.length<9).sort((a,b)=>b.ready().length-a.ready().length)[0]:d.cmd==='join'?rooms.get(d.id):null
+ let humans=r=>r.players.filter(p=>!p.bot&&!p.left).length
+ let room=d.cmd==='quick'?[...rooms.values()].filter(r=>!r.priv&&r.mode===qmode&&humans(r)<9&&r.players.length<9).sort((a,b)=>humans(b)-humans(a)||b.ready().length-a.ready().length)[0]:d.cmd==='join'?rooms.get(d.id):null
  if(d.cmd==='join'&&(!room?.priv||room.players.length>=9))return send(c,{error:'卓が見つからないか、満席です。'})
  if(d.cmd==='join'&&room.t?.started)return send(c,{error:'このトーナメントはすでに始まっています。'})
  if(!room&&rooms.size>=100)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
- ;(room||new Room(d.cmd!=='quick',d.cmd==='tourney'?d.preset:null)).add(c);return
+ ;(room||new Room(d.cmd!=='quick',d.cmd==='tourney'?d.preset:null,qmode)).add(c);return
  }
  if(p.c!==c)return
  let r=p.room,h=r.hand

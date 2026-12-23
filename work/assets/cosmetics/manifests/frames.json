@@ -1,0 +1,328 @@
+{
+ "category": "frames",
+ "version": 1,
+ "items": [
+  {
+   "id": "frames.matte-black",
+   "name": "マットブラック",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/matte-black.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 0,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#141214",
+    "shape": "circle"
+   }
+  },
+  {
+   "id": "frames.brushed-brass",
+   "name": "ブラッシュド真鍮",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/brushed-brass.webp",
+   "animation": null,
+   "obtain": {
+    "type": "starter"
+   },
+   "season": null,
+   "starter": true,
+   "published": true,
+   "rig": null,
+   "order": 1,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#b08a4a",
+    "shape": "circle"
+   }
+  },
+  {
+   "id": "frames.silver-ring",
+   "name": "シルバーリング",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/silver-ring.webp",
+   "animation": null,
+   "obtain": {
+    "type": "free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 2,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#bfc3c8",
+    "shape": "circle"
+   }
+  },
+  {
+   "id": "frames.champagne-ring",
+   "name": "シャンパンリング",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/champagne-ring.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 3,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "shape": "circle"
+   }
+  },
+  {
+   "id": "frames.emerald-bezel",
+   "name": "エメラルド・ベゼル",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/emerald-bezel.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 4,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#1f5a45",
+    "shape": "bezel"
+   }
+  },
+  {
+   "id": "frames.marble-frame",
+   "name": "黒大理石",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/marble-frame.webp",
+   "animation": null,
+   "obtain": {
+    "type": "achievement"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 5,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#1c1b1d",
+    "shape": "octagon"
+   }
+  },
+  {
+   "id": "frames.guilloche",
+   "name": "ギロシェ",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/guilloche.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 6,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "shape": "guilloche"
+   }
+  },
+  {
+   "id": "frames.rose-gold",
+   "name": "ローズゴールド",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/rose-gold.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 7,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#c9907a",
+    "shape": "circle"
+   }
+  },
+  {
+   "id": "frames.aurora",
+   "name": "オーロラ(発光)",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/aurora.webp",
+   "animation": null,
+   "obtain": {
+    "type": "event"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 8,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#bfc3c8",
+    "shape": "circle",
+    "glow": true
+   }
+  },
+  {
+   "id": "frames.royal-s1",
+   "name": "ROYAL NOIR S1",
+   "category": "frames",
+   "slot": "frame",
+   "description": "シーズン1限定",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/royal-s1.webp",
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium",
+    "season": "2027-01"
+   },
+   "season": "2027-01",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 9,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "shape": "crest"
+   }
+  },
+  {
+   "id": "frames.luminous",
+   "name": "ルミナス(動く光)",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/luminous.webp",
+   "animation": {
+    "clip": "orbit"
+   },
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 10,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "shape": "circle",
+    "glow": true,
+    "anim": "orbit"
+   }
+  },
+  {
+   "id": "frames.crown-frame",
+   "name": "クラウン・ノワール",
+   "category": "frames",
+   "slot": "frame",
+   "description": "",
+   "rarity": "MYTHIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": "assets/thumbnails/frames/crown-frame.webp",
+   "animation": {
+    "clip": "pulse"
+   },
+   "obtain": {
+    "type": "ranking"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 11,
+   "version": 1,
+   "art": "placeholder",
+   "look": {
+    "metal": "#d8c08a",
+    "shape": "crown",
+    "glow": true,
+    "anim": "pulse"
+   }
+  }
+ ]
+}
