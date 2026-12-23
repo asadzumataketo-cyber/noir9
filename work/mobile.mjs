@@ -9,6 +9,7 @@ const listeners = new Set()
 export function setQuality(q) {
   if (!QUALITIES[q]) return
   quality = q; LS.noirQuality = q
+  if (q === 'auto') { cap = 'high'; delete LS.noirAutoCap; sum = count = bad = 0 }   // 自動を選び直したら測り直す
   listeners.forEach(f => f())
 }
 export const onQuality = f => listeners.add(f)
@@ -23,7 +24,30 @@ function guess() {
   if (cores >= 8 && mem >= 6 && !/iPhone|Android/.test(navigator.userAgent)) return 'high'
   return 'mid'
 }
-export const level = () => quality === 'auto' ? guess() : quality
+// 30fps を守る: 動いている間のコマの間隔を測り、画質「自動」のときは30を下回り続けたら1段下げる(高→中→低)。
+// 下げた段はこの端末に覚えておく(LS.noirAutoCap)。「高」「中」「低」を自分で選んだときは測るだけで変えない
+const ORDER = ['low', 'mid', 'high']
+let cap = ORDER.includes(LS.noirAutoCap) ? LS.noirAutoCap : 'high', sum = 0, count = 0, bad = 0
+export let fps = 0
+if (typeof window !== 'undefined') window.__noirFrames = () => ({fps, sum, count, bad, cap})
+// table.js が、続けて描いた2コマの間隔(ms)を渡す。動きが止まっている間は呼ばれない。
+// 動いている時間を合わせて1秒ぶん測るごとに fps を出し、2回続けて30未満なら1段下げる
+export function frameSample(ms) {
+  sum += Math.min(ms, 1000); count++
+  if (sum < 1000) return
+  fps = Math.round(count * 1000 / sum); sum = count = 0
+  bad = fps < 30 ? bad + 1 : 0
+  const cur = level()
+  if (quality === 'auto' && bad >= 2 && cur !== 'low') {
+    cap = ORDER[ORDER.indexOf(cur) - 1]; LS.noirAutoCap = cap; bad = 0
+    listeners.forEach(f => f())
+  }
+}
+export const level = () => {
+  if (quality !== 'auto') return quality
+  const g = guess()
+  return ORDER.indexOf(g) > ORDER.indexOf(cap) ? cap : g
+}
 
 // 描画の解像度(CSSピクセルに対する倍率)。従来は通常2倍、シンプルモード1.4倍。
 export function renderScale(simple) {
@@ -103,7 +127,7 @@ export function go(p) {
 // 3Dの会場データの置き場所(アプリ版は同梱)
 export const asset = name => (typeof window !== 'undefined' && window.NOIR_SERVER ? '' : '/') + name
 // 設定画面に足す画質のボタン(HTML文字列)と、押したときの処理
-export const qualityRow = () => '<div class="row" id="quality">' + Object.entries(QUALITIES).map(([k, n]) => '<button data-q="' + k + '"' + (k === quality ? ' class="gold"' : '') + '>画質 ' + n + '</button>').join('') + '</div>'
+export const qualityRow = () => '<div class="row" id="quality">' + Object.entries(QUALITIES).map(([k, n]) => '<button data-q="' + k + '"' + (k === quality ? ' class="gold"' : '') + '>画質 ' + n + '</button>').join('') + '</div><p><small>今の画質: ' + QUALITIES[level()] + (fps ? '　・　描画 約' + fps + ' fps' : '') + (quality === 'auto' ? '(30fpsを下回ると自動で下げます)' : '') + '</small></p>'
 export function bindQuality(after) {
   document.querySelectorAll('#quality [data-q]').forEach(b => b.onclick = () => { setQuality(b.dataset.q); after?.() })
 }
