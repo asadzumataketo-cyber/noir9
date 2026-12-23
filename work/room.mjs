@@ -12,6 +12,7 @@ import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 import {Store} from './store/store.mjs'
 import {createApi} from './api.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
+ ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))]]}catch{return []}})(),
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))])])
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}

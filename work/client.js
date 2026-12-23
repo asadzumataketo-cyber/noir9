@@ -66,6 +66,7 @@ $('quick').onclick=()=>connect({cmd:'quick'})
 // BOT: BOT戦専用の卓と、BOTの入らない人だけの公開卓
 $('botmatch').onclick=()=>connect({cmd:'botmatch'})
 $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
+$('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(招待制の1卓)。賞金はなく、順位だけを競う。
 const PRESETS=[['turbo','ターボ','20,000点・5分ごとにブラインドが上がる'],['hyper','ハイパーターボ','10,000点・3分ごと・短時間で決着'],['standard','スタンダード','30,000点・10分ごと・1時間ごとに5分休憩'],['deep','ディープスタック','50,000点・12分ごと・5レベルごとに5分休憩']]

@@ -1,7 +1,9 @@
 export const ranks='23456789TJQKA', suits='♠♥♦♣', names=['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ']
 export const deck=()=>Array.from({length:52},(_,i)=>ranks[i%13]+suits[i/13|0])
 export function shuffle(d){
- for(let i=d.length-1;i>0;i--){let j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[d[i],d[j]]=[d[j],d[i]]}return d
+ // 暗号の乱数で Fisher–Yates。割り算の余りの偏りが出ないよう、端数の範囲に入った乱数は引き直す
+ const r=new Uint32Array(1),uniform=n=>{const lim=4294967296-4294967296%n;let x;do{crypto.getRandomValues(r);x=r[0]}while(x>=lim);return x%n}
+ for(let i=d.length-1;i>0;i--){let j=uniform(i+1);[d[i],d[j]]=[d[j],d[i]]}return d
 }
 export function score(cards){
  let count=Array(15).fill(0),colors={},vals=[]
