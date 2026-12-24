@@ -1,0 +1,129 @@
+// 卓に座る対戦相手を本人の NOIR9-Rig(骨格つきキャラ)にする。読み込みと着せ替えはラウンジの共通部品 noir-rig.mjs をそのまま使う。
+// 置き場所: NOIR-Nine の対戦相手(noir-guests.glb の Guest 01〜08)と同じ位置・向き。椅子は会場のもの。
+// 卓用の軽い版(_lod、1人約8,300三角形)。画質「低」とシンプルモードでは作らず、今の人物のまま。
+// 動き: 配られたら Peek、チェック Check、コール・ベット・レイズ・オールイン Bet、フォールド Fold、決着で勝ち Win・負け Lose。ほかは Idle。
+// 描き直しは動きの間だけ続ける(待機中は止めて電池を減らさない)。影は落とさない(動くたびに影を描き直すと重いため)
+import * as T from 'three'
+import { loadRig, createRig, DYES, CLUB_SCALE } from './noir-rig.mjs'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+// 1人は約22個の部品(同じ絵の素材)でできていて、そのままだと1人22回の描画になる。
+// 同じ素材の部品を1つにまとめ、1人2〜3回にする(骨と動きはそのまま)。骨の基準がずれている部品はまとめずに残す
+function mergeRig(root) {
+  const meshes = []; root.traverse(o => { if (o.isSkinnedMesh && o.visible && o.parent?.visible !== false) meshes.push(o) })
+  if (meshes.length < 2) return 0
+  root.updateMatrixWorld(true)
+  const bones = [], inv = [], at = new Map()
+  const boneIx = (b, bi) => { let i = at.get(b.name); if (i == null) { i = bones.length; at.set(b.name, i); bones.push(b); inv.push(bi.clone()) } else if (!inv[i].equals(bi) && Math.max(...inv[i].elements.map((e, j) => Math.abs(e - bi.elements[j]))) > 1e-3) return -1; return i }
+  const groups = new Map()
+  for (const m of meshes) {
+    const map = m.skeleton.bones.map((b, j) => boneIx(b, m.skeleton.boneInverses[j]))
+    if (map.includes(-1)) continue
+    const g = m.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k)
+    for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k]
+    if (!g.attributes.normal || !g.attributes.uv || !g.attributes.skinIndex) continue
+    if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()])
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4)
+    for (let v = 0; v < n; v++) for (let c = 0; c < 4; c++) { idx[v * 4 + c] = Math.max(0, map[si.getComponent(v, c)]); w[v * 4 + c] = sw.getComponent(v, c) }
+    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(w, 4))
+    g.applyMatrix4(m.bindMatrix)
+    const key = m.material.uuid; if (!groups.has(key)) groups.set(key, { mat: m.material, list: [], geos: [] })
+    const G = groups.get(key); G.list.push(m); G.geos.push(g)
+  }
+  const skel = new T.Skeleton(bones, inv); let cut = 0
+  for (const { mat, list, geos } of groups.values()) {
+    if (list.length < 2) continue
+    const geo = mergeGeometries(geos, false); if (!geo) continue
+    const one = new T.SkinnedMesh(geo, mat); one.frustumCulled = false; one.castShadow = false; one.name = 'merged_' + mat.name
+    root.add(one); one.bind(skel, new T.Matrix4())
+    for (const m of list) { m.removeFromParent(); m.geometry !== geo && m.geometry.dispose?.() }
+    cut += list.length - 1
+  }
+  return cut
+}
+
+
+// サーバーが姿を送らない古い版や練習モード用: 名前から毎回同じ姿にする
+const fallback = name => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { mask: ['horse', 'jackal', 'owl', 'fox'][h % 4], cloth: ['suit', 'jacket', 'tank'][(h >>> 4) % 3], dye: 1 + ((h >>> 8) % 8), base: null } }
+const MERGE = typeof localStorage === 'undefined' || localStorage.noirRigMerge !== '0'   // 比較用に 0 でまとめない
+const FWD = .24   // 会場の座標(m)で前へ出す量
+export function tableRigs({ scene, base, K }) {
+  let data = null, loading = null, rigs = [], on = false, busyUntil = 0, prev = { no: null, labels: {}, phase: null }
+  const tmpP = new T.Vector3(), tmpQ = new T.Quaternion()
+  function load() { return loading ??= loadRig(base, true).then(d => { data = d; return d }) }
+  // k: 名前の枠の番号(1〜8)。guest: その席の Guest 0n の節(位置と向きを借りる)
+  function ensure(k, guest, look) {
+    if (!data || !guest) return null
+    let r = rigs[k], key = look ? look.mask + '/' + look.cloth : 'horse/suit'
+    if (!r) {
+      const p = createRig(data, look?.mask || 'horse', look?.cloth || 'suit')
+      p.root.traverse(o => { if (o.isMesh) o.castShadow = false })
+      guest.updateWorldMatrix(true, false); guest.matrixWorld.decompose(tmpP, tmpQ, new T.Vector3())
+      p.root.position.copy(tmpP); p.root.quaternion.copy(tmpQ); p.root.scale.setScalar(CLUB_SCALE * K)
+      p.root.translateZ(FWD * K)   // Guest より腕が短いので、手が卓のふちに届くよう少し前へ
+      scene.add(p.root); r = rigs[k] = { p, key: null, dye: undefined }
+    }
+    if (look && r.key !== key) {
+      if (r.key) { const old = r.p, p = createRig(data, look.mask, look.cloth); p.root.position.copy(old.root.position); p.root.quaternion.copy(old.root.quaternion); p.root.scale.copy(old.root.scale); p.root.visible = old.root.visible; old.root.removeFromParent(); old.dispose?.(); scene.add(p.root); r.p = p; r.dye = undefined }
+      else r.p.wear(look.mask, look.cloth)
+      r.p.root.traverse(o => { if (o.isMesh) o.castShadow = false })
+      if (MERGE) mergeRig(r.p.root)
+      r.key = key
+    }
+    const c = look ? (DYES[look.dye] || look.base || null) : null
+    if (r.dye !== c) { r.p.color(c); r.dye = c }
+    return r
+  }
+  function cue(k, clip, delay = 0) {
+    const r = rigs[k]; if (!r?.p.root.visible) return
+    const len = { Peek: 2, Check: 1.2, Bet: 1.6, Fold: 1.3, Win: 2.3, Lose: 2.5 }[clip] || 1
+    const go = () => { if (!r.p.root.visible) return; r.p.play(clip); busyUntil = Math.max(busyUntil, performance.now() + len * 1000 + 400); kick() }
+    delay ? setTimeout(go, delay) : go()
+  }
+  let kick = () => {}
+  return {
+    get active() { return on && !!data },
+    get loaded() { return !!data },
+    load,
+    onKick(fn) { kick = fn },
+    // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
+    enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v },
+    // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
+    update(s, guests) {
+      if (!on || !data || !s?.seats || s.me == null) return
+      const seen = new Set()
+      for (const p of s.seats) {
+        const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
+        seen.add(k); const r = ensure(k, guests?.[k], p.rig || fallback(p.name || String(k))); if (r) r.p.root.visible = true
+      }
+      for (let k = 1; k < 9; k++) if (rigs[k] && !seen.has(k)) rigs[k].p.root.visible = false
+      const fresh = s.no !== prev.no
+      for (const p of s.seats) {
+        const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
+        const old = prev.labels[p.seat]; prev.labels[p.seat] = p.label
+        if (fresh) { if (prev.no != null && !p.fold) cue(k, 'Peek', 1200 + k * 90); continue }
+        if (old === p.label || !p.label) continue
+        if (p.label === 'CHECK') cue(k, 'Check')
+        else if (p.label === 'FOLD') cue(k, 'Fold')
+        else if (/^(CALL|BET|RAISE|ALL IN)/.test(p.label)) cue(k, 'Bet')
+      }
+      if (s.phase === 'end' && prev.phase !== 'end' && !fresh) {
+        const won = new Set((s.pots || []).filter(x => !x.refund).flatMap(x => x.winners || []))
+        for (const p of s.seats) { const k = ((p.seat - s.me) % 9 + 9) % 9; if (k && !p.fold) cue(k, won.has(p.name) ? 'Win' : 'Lose', 300) }
+      }
+      prev.no = s.no; prev.phase = s.phase
+    },
+    // 毎コマ: 動きの間だけ true を返して描き直しを続ける
+    step(dt) {
+      if (!on || !data) return false
+      for (const r of rigs) if (r?.p.root.visible) r.p.mixer.update(dt)
+      return performance.now() < busyUntil
+    },
+    // 試験用: 各席の腰と右手の位置(卓面 y=0、卓の中心が原点)
+    probe() { const v = new T.Vector3(); return rigs.map((r, k) => r && { k, root: r.p.root.position.toArray().map(x => +x.toFixed(2)), hand: (r.p.bones.mixamorigRightHand?.getWorldPosition(v).toArray() || []).map(x => +x.toFixed(2)) }).filter(Boolean) },
+    meshes() { const r = rigs.find(Boolean); const out = []; r?.p.root.traverse(o => { if (o.isMesh) out.push([o.name, o.visible, o.material.name, (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3]) }); return out },
+    // 試験用: 全員に同じ動きをさせる
+    test(clip) { for (let k = 1; k < 9; k++) cue(k, clip) },
+    stats() { let n = 0, tris = 0; for (const r of rigs) if (r?.p.root.visible) { n++; r.p.root.traverse(o => { if (o.isMesh && o.visible) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 }) } return { seats: n, tris } }
+  }
+}
