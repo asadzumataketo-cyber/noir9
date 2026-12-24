@@ -2,7 +2,7 @@ import {react,roomAngle} from './hall'
 import {setup} from './table'
 import {score} from './game.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
-import {riverMatters,equity,best5} from './runout.mjs'
+import {riverMatters,equity,best5,potResults,winnersText,winnersTelop} from './runout.mjs'
 import {ShowdownDirector} from './showdown.mjs'
 import QR from 'qrcode'
 import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
@@ -285,10 +285,12 @@ function showdown(me,old,v,base,live,peel){
    if(peel)at(1400,()=>step(v.board.slice(0,4),{squeeze:true}))}
   if(phase==='RIVER_FACE'){M.classList.add('sd-hit');setTimeout(()=>M.classList.remove('sd-hit'),160)}
   if(phase==='DECISION'){M.classList.remove('sd-dim');muffle(false);sfx('win')
-   let wn=v.pots.filter(p=>!p.refund).flatMap(p=>p.winners)[0],w=v.seats.find(p=>p.name===wn),wi=w?seats.indexOf(w.seat):-1
-   if(wi>=0){let five=new Set(best5([...hands[wi],...v.board]))
-    for(let e of document.querySelectorAll('#board .card,#hand .card,.mini span'))if(five.has(e.dataset.card)&&(e.closest('#board')||e.closest(w.seat===s.me?'#hand':'.mini')&&(w.seat===s.me||node(w.seat)?.contains(e))))e.classList.add('win5')
-    let tl=document.createElement('div');tl.id='telop';tl.textContent=(w.rank||'');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
+   // 引き分けとサイドポットの勝者も全員分。手札の金縁は勝者それぞれ、場札の金縁はメインポットの勝者の5枚
+   let gs=potResults(v),shownWin=false
+   gs.forEach((g,gi)=>{for(let w of g.seats){let wi=seats.indexOf(w.seat);if(wi<0)continue
+    let five=new Set(best5([...hands[wi],...v.board]));shownWin=true
+    for(let e of document.querySelectorAll('#board .card,#hand .card,.mini span'))if(five.has(e.dataset.card)&&(e.closest('#board')?gi===0:e.closest(w.seat===s.me?'#hand':'.mini')&&(w.seat===s.me||node(w.seat)?.contains(e))))e.classList.add('win5')}})
+   if(shownWin){let tl=document.createElement('div'),lines=winnersTelop(gs);tl.id='telop';tl.className=lines.length>1?'multi':'';tl.textContent=lines.join('\n');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
   if(phase==='POT_COLLECT'){table?.cine?.(null);let p=me.pending;stage=null;draw(p)}
   if(phase==='END'){M.classList.remove('sd-dim','sd-hit');document.querySelectorAll('.win5').forEach(e=>e.classList.remove('win5'))}
  })
@@ -303,8 +305,7 @@ function draw(v){
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
- let potWinners=v.pots.filter(p=>!p.refund).flatMap(p=>p.winners)
- let winner=v.seats.find(p=>p.name===potWinners[0])
+ let wins=potResults(v),winner=wins[0]?.seats[0]
  $('seats').replaceChildren()
  for(let i=1;i<9;i++){
  let [x,y]=coords[i],p=v.seats.find(p=>p.seat===(i+v.me)%9),o=document.createElement('div')
@@ -365,10 +366,10 @@ function draw(v){
  if(t?.over&&!old?.t?.over)results()
  else if(t?.race&&t.race.level===t.level&&raceSeen!==t.race.level&&!fresh){raceSeen=t.race.level;if(old)race(t.race)}
  let role=winner?.rank
- $('banner').innerHTML='<b>'+(v.runout?(v.squeeze?'RIVER…':'ALL IN'):end?((role==='ロイヤルフラッシュ'?'♛ ':'')+(role||'フォールド決着')):t?.over?'TOURNAMENT OVER':t?.onBreak?'BREAK':v.phase==='wait'?(t&&!t.started?'TOURNAMENT':'WAITING FOR PLAYERS'):turn?turn.name+' の番':'')+'</b><span id="time"></span>'
+ $('banner').innerHTML='<b>'+(v.runout?(v.squeeze?'RIVER…':'ALL IN'):end?((role==='ロイヤルフラッシュ'?'♛ ':'')+(role?(wins[0].tie?'引き分け　':'')+role:'フォールド決着')):t?.over?'TOURNAMENT OVER':t?.onBreak?'BREAK':v.phase==='wait'?(t&&!t.started?'TOURNAMENT':'WAITING FOR PLAYERS'):turn?turn.name+' の番':'')+'</b><span id="time"></span>'
  // 練習モードの目安(AIが同じ場面でどうするか)。対人戦ではサーバーが送らない
  if(mine&&t?.guide&&opts.guide!==false){let g=t.guide,pc=x=>Math.round(x*100)+'%';txt('street','目安: '+g.action+'　勝率 約'+pc(g.eq)+(g.need?'　必要 '+pc(g.need)+(g.bf>1.05?'(チップだけなら '+pc(g.chip)+'、BF '+g.bf.toFixed(2)+')':''):''))}
- if(end)txt('street',[...new Set(potWinners)].join('・').slice(0,24)+'　獲得')
+ if(end&&wins.length)txt('street',winnersText(wins))
  tick()
  if(fresh&&me.cards&&!end&&on('cutin')){
  let [a,b]=me.cards,title=a[0]===b[0]?({A:'POCKET ACES',K:'POCKET KINGS',Q:'POCKET QUEENS'})[a[0]]:a[1]===b[1]&&[a[0],b[0]].sort().join('')==='AK'?'BIG SLICK':null
