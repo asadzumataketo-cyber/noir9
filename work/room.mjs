@@ -16,7 +16,7 @@ import {Store,WALLET} from './store/store.mjs'
 import {createApi} from './api.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))]]}catch{return []}})(),
- ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.(webp|glb)$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
+ ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.(webp|glb|woff2)$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
  ...(()=>{try{return readdirSync(join(__dirname,'art','cards')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/cards/'+f,readFileSync(join(__dirname,'art','cards',f))])}catch{return []}})()])   // 1枚ずつの高画質の札
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
@@ -24,7 +24,7 @@ for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','ic
 // 本人の Regalia(王冠3種とトロフィー Open)。ラウンジが使う
 try{for(const f of readdirSync(join(__dirname,'regalia')))if(/^[\w-]+\.glb$/.test(f))files.set('/regalia/'+f,readFileSync(join(__dirname,'regalia',f)))}catch{}
 try{for(const f of readdirSync(join(__dirname,'audio')))if(f.endsWith('.mp3'))files.set('/audio/'+f,readFileSync(join(__dirname,'audio',f)))}catch{}
-const TYPES={'.mp3':'audio/mpeg','.webp':'image/webp','.glb':'model/gltf-binary','.png':'image/png','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json'}
+const TYPES={'.woff2':'font/woff2','.mp3':'audio/mpeg','.webp':'image/webp','.glb':'model/gltf-binary','.png':'image/png','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json'}
 // アプリ版(Capacitor)からの接続を許す送り元。NOIR_ORIGINS にカンマ区切りで足せる
 // 接続を断った理由の直近20件(/diag で見る。送り元とアドレスだけで個人情報は持たない)
 const rejected=[]

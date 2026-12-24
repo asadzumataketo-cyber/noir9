@@ -1,4 +1,5 @@
 import {react,roomAngle} from './hall'
+import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {score} from './game.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
@@ -354,5 +355,13 @@ function tick(){
 setInterval(tick,250)
 if(/^#[A-Z2-9]{8}$/.test(location.hash))join(location.hash.slice(1))
 else if(sessionStorage.seat)connect({cmd:'resume',token:sessionStorage.seat})
+else bootHome($('home'),{chip:()=>sfx('chip')})
+// 新しいホームの「対戦形式」「交流」パネル: 右から開き、閉じる・外側・Esc で戻る。開いている間は後ろの操作を止める
+{const panel=$('hpanel'),shade=$('hshade')
+ if(panel){const open=k=>{txt('ptitle',k==='mode'?'対戦形式':'交流');for(const b of panel.querySelectorAll('[data-p]'))b.hidden=b.dataset.p!==k;panel.hidden=shade.hidden=false;panel.querySelector('.p-body:not([hidden]) button')?.focus()},close=()=>{panel.hidden=shade.hidden=true}
+ for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>open(b.dataset.panel)
+ $('pclose').onclick=close;shade.onclick=close
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)close()})
+ panel.addEventListener('click',e=>{if(e.target.closest('.p-body button'))setTimeout(close,0)})}}
 // 画面に戻ったら、切れていれば同じ席へ戻る(iPhone は裏に回ると通信が切れる)
 onResume(()=>{if(sessionStorage.seat&&!leaving&&(!socket||socket.readyState>1))connect({cmd:'resume',token:sessionStorage.seat})})

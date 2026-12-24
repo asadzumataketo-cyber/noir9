@@ -65,6 +65,7 @@ export function hall(){
  if(!room||document.hidden)return
  let playing=!lobby||lobby.hidden&&gallery.hidden,wide=camera.aspect>1,mode=playing?1:0
  if(playing&&main.classList.contains('venue'))return   // 対戦中は卓の側で会場とディーラーを描く
+ if(!playing&&lobby?.classList.contains('studio')&&!lobby.hidden)return   // 新しいホームは会場の絵を背景にするので、ロビーの3Dは描かない
  if(oldMode===mode&&(simple&&now-last<500||now-last<(playing?50:34)))return
  last=now
  let t=simple?0:now*.001,dt=Math.max(0,(now-wake)/1000)
