@@ -33,8 +33,8 @@ labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.
 $('demo').onclick=()=>demo(9);$('back').onclick=()=>{stop();show('home')}
 $('solo').onclick=()=>go('solo')
 function settings(){
- dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
- $('lite').onclick=()=>{lite();settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
+ dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="cback">カードの裏　'+(localStorage.noirBack==='green'?'深緑':'黒')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
+ $('lite').onclick=()=>{lite();settings()};$('cback').onclick=()=>{localStorage.noirBack=localStorage.noirBack==='green'?'black':'green';settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
  for(let k in optNames)$('o-'+k).onclick=()=>{toggle(k);settings()}
  $('o-guide').onclick=()=>{toggle('guide');settings()}
  if(s)$('exit').onclick=leave
@@ -253,7 +253,11 @@ function showdown(me,old,v,base,live,peel){
  })
  // リバーは4.2秒で出す(逆転の目があれば試作どおり少し前から絞る)
  at(4200,()=>step(v.board,{peeled:peel}))
- let t0=performance.now(),tick=()=>{d.update((performance.now()-t0)/1000-d.elapsed);if(d.running)requestAnimationFrame(tick)}
+ // 卓をタップすると演出を飛ばして結果へ(本人の計画01の「スキップ」)。予約した音や場札は stage が外れた時点で止まるので二重に鳴らない
+ let skipped=false,skip=e=>{if(skipped||stage!==me||e.target.closest('button,#actions,#top,dialog,#hand'))return;skipped=true;M.removeEventListener('pointerdown',skip)
+  M.classList.remove('sd-dim','sd-hit');muffle(false);table?.cine?.(null);document.querySelectorAll('.win5,.eq,#telop').forEach(x=>x.classList.contains('win5')?x.classList.remove('win5'):x.remove());stage=null;draw(me.pending)}
+ setTimeout(()=>M.addEventListener('pointerdown',skip),400);setTimeout(()=>M.removeEventListener('pointerdown',skip),9000)
+ let t0=performance.now(),tick=()=>{if(skipped)return;d.update((performance.now()-t0)/1000-d.elapsed);if(d.running)requestAnimationFrame(tick)}
  d.start();requestAnimationFrame(tick)
 }
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]

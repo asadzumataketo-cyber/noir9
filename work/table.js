@@ -450,7 +450,12 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(u>=1){c.from=null;c.cur=null}
  else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}
  if(n[c.d]>=CAP)continue
- if(rifOn&&!c.from){let sk=c.key||(c.key=c.id.split(':')[0]),t0=sk[0]==='S'&&riffles[sk.slice(1)];if(t0){let u=(now-t0)/640;if(u>1)delete riffles[sk.slice(1)];else if(u>0){motion=true;let h=hash(c.id+'r');if(h<.55){let w=Math.max(0,Math.sin((u*3-h*1.6)*Math.PI));p=tmp.copy(p);p.y+=w*H*1.8;p.x+=(h-.27)*w*.06;tilt=w*.12}}else motion=true}}
+ if(rifOn&&!c.from){let sk=c.key||(c.key=c.id.split(':')[0]),t0=sk[0]==='S'&&riffles[sk.slice(1)];if(t0){let u=(now-t0)/640;if(u>1)delete riffles[sk.slice(1)];else if(u>0){motion=true
+  // 本人の疑似物理のチップリフル(計0.64秒): 分ける 0.16 → はさむ 0.30 → まとめる 0.18。1枚おきに左右2山へ(広がり 0.095)、山ごとにずらして弧を描いて重ね、元へ戻す
+  let h=hash(c.id+'r'),side=(+c.id.split(':').pop()||0)%2?1:-1,ms=u*640,off=0,lift=0
+  if(ms<160){off=side*.095*Math.sin(ms/160*Math.PI/2)}
+  else if(ms<460){let v=(ms-160)/300,w=Math.min(1,Math.max(0,v*1.6-(side>0?.15:0)-h*.3));off=side*.095*(1-w);lift=Math.sin(w*Math.PI)*H*1.6}
+  p=tmp.copy(p);p.x+=off;p.y+=lift;tilt=Math.abs(off)*1.4}else motion=true}}
  q.setFromEuler(e.set(tilt,c.ry,0));m4.compose(p,q,one);inst[c.d].setMatrixAt(n[c.d]++,m4)
  }
  inst.forEach((o,d)=>{o.count=n[d];o.instanceMatrix.needsUpdate=true});r.shadowMap.needsUpdate=true

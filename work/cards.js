@@ -3,6 +3,8 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
 import {asset,level} from './mobile.mjs'
 import {sfxAt,dealMode} from './audio.mjs'
+// 装備スキンの受け取り口(カード動作)。spin: フォールドの回転 rad/s(通常 6、ブーメラン 22)、curve: カーブ強度(通常 0、ブーメラン 3.5)
+export const cardSkin={spin:6,curve:0}
 // spot(k): 名前の枠 k 番目の人の伏せた手札を置く卓の上の位置(NOIR-Club で対戦相手が座っている時だけ。なければ名前の枠の所に浮かべる)
 export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 実物のカード(63×88mm、角の丸み3mm)の比: 幅1に対して高さ1.397、角の丸み0.048。表・裏・側面を別のマテリアルにする
@@ -46,7 +48,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let art=atlas.clone(),ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
  // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
- if(!simple&&level()!=='low'){let f=c==='?'?'back':c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
+ if(!simple&&level()!=='low'){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
  let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
@@ -87,9 +89,18 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
  const MUCK=new T.Vector3(-.5,.012,-3.3)
- function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
- p.o.position.lerpVectors(g.from,MUCK,a);p.o.position.y=g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.04
- p.o.rotation.set(Math.PI/2,0,g.ry+a*2.4,'XYZ');let s=g.sx*(1-a*.15);p.o.scale.set(s,s,s);p.shadow.visible=false;p.halo.visible=false
+ // フォールド: 本人の疑似物理(摩擦 4.2 の指数減衰、回転 6 rad/s を 2.8 で減衰、カーブは進行方向に垂直な加速度 = 速さ×0.6×強度、
+ // 投げる角度を -強度×0.08 ずらす、初速 = 距離×4.2×0.92)。物理の 1.1 秒ぶんを 0.50 秒に詰めて、どのスキンでも 0.50 秒で中央に止める
+ function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}
+ if(u<0)return true
+ if(!g.v){let k=cardSkin,dx=MUCK.x-g.from.x,dz=MUCK.z-g.from.z,dist=Math.hypot(dx,dz),ang=Math.atan2(dz,dx)-k.curve*.08,sp=dist*4.2*.92
+  g.pos=g.from.clone();g.v=new T.Vector2(Math.cos(ang)*sp,Math.sin(ang)*sp);g.w=k.spin*(Math.random()<.5?-1:1);g.rz=g.ry;g.last=u}
+ let dt=Math.min(.033,(u-g.last)*1.1);g.last=u;if(dt>0){let k=cardSkin,sp=g.v.length()
+  if(k.curve)g.v.add(new T.Vector2(-g.v.y,g.v.x).normalize().multiplyScalar(sp*.6*k.curve*dt))
+  g.v.multiplyScalar(Math.exp(-4.2*dt));g.pos.x+=g.v.x*dt;g.pos.z+=g.v.y*dt;g.w*=Math.exp(-2.8*dt);if(Math.abs(g.w)<.04)g.w=0;g.rz+=g.w*dt}
+ let a=1-(1-u)**3,end=u>.82?(u-.82)/.18:0   // 最後の少しで山の位置へ寄せる(摩擦で止まる位置とのずれを吸収)
+ p.o.position.set(g.pos.x+(MUCK.x-g.pos.x)*end,g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.03,g.pos.z+(MUCK.z-g.pos.z)*end)
+ p.o.rotation.set(Math.PI/2,0,g.rz,'XYZ');let s=g.sx*(1-a*.15);p.o.scale.set(s,s,s);p.shadow.visible=false;p.halo.visible=false
  if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return gone.length>0}
  // ピーク(NOIR-Club): 自分の手札は伏せたまま届き、上へドラッグした分だけめくれる。タップで一気に開く/閉じる。ショーダウンでは自動で開く
  const peek={amt:0,goal:0,key:'',drag:false}
