@@ -38,7 +38,7 @@ def enlarge(a,court,S):
 for f in sorted(os.listdir(out)):
     if not f.endswith('.webp') or f.startswith('back'):continue
     p=os.path.join(out,f);a=np.asarray(Image.open(p).convert('RGBA')).astype(np.float32).copy();court=f[0] in 'JQK'
-    s={'T':1.15,'A':1.25,'J':1.15,'Q':1.15,'K':1.15}.get(f[0],S)
+    s={'T':1.15,'A':1.25,'J':1.1,'Q':1.0,'K':1.0}.get(f[0],S)
     a=enlarge(a,court,s);a=np.rot90(a,2).copy();a=enlarge(a,court,s);a=np.rot90(a,2)
     Image.fromarray(a.clip(0,255).astype(np.uint8)).save(p,quality=93,method=6)
 print('enlarged')
