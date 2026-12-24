@@ -21,6 +21,8 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/v
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
 // 効果音とBGM(audio/*.mp3)
+// 本人の NOIR9-Rig(骨格つきキャラ。体・仮面4・衣装3・動き、それぞれ卓用の _lod)。ラウンジと、これから卓の人物が使う
+try{for(const f of readdirSync(join(__dirname,'avatars')))if(/^[\w-]+\.glb$/.test(f))files.set('/avatars/'+f,readFileSync(join(__dirname,'avatars',f)))}catch{}
 // 本人の Regalia(王冠3種とトロフィー Open)。ラウンジが使う
 try{for(const f of readdirSync(join(__dirname,'regalia')))if(/^[\w-]+\.glb$/.test(f))files.set('/regalia/'+f,readFileSync(join(__dirname,'regalia',f)))}catch{}
 try{for(const f of readdirSync(join(__dirname,'audio')))if(f.endsWith('.mp3'))files.set('/audio/'+f,readFileSync(join(__dirname,'audio',f)))}catch{}

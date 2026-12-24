@@ -4,6 +4,8 @@ import * as T from 'three'
 import { LoungeScene, STATIONS } from './scene.js'
 import { Avatar, EMOTE_OWN, SKIN, HAIR } from './avatar.js'
 import { GuestAvatar, MASK } from './guest.js'
+import { RigAvatar } from './rig-avatar.js'
+import { loadRig, maskOf, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { chipStack, cardPair, pokerTable, frameModel, plate, trophy, FxPreview } from './props.js'
 import { initMobile, server, renderScale, useShadows, level } from '../mobile.mjs'
@@ -27,6 +29,10 @@ const PANELS = {
   trophies: [['titles', '称号']],
   stage: [['emotes', 'エモート'], ['winfx', '勝利演出'], ['allinfx', 'オールイン演出']],
 }
+// Rig の仮面の見本の色(一覧の色の帯)と、Rig の席の位置(会場の席の基準から前後に)
+const MASK_SW = { horse: 'linear-gradient(135deg,#5a3a22,#d8c08a)', jackal: 'linear-gradient(135deg,#151518,#d8c08a)', owl: 'linear-gradient(135deg,#efe9dc,#d8c08a)', fox: 'linear-gradient(135deg,#b3202a,#efe9dc)' }
+const RIG_SEAT_DZ = .2
+const DYE_NAMES = ['そのまま', '黒', '炭', '紺', '深緑', '焦茶', 'ワイン', '生成り', '金茶']
 const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring'])
 
 let catalog = null, byId = new Map(), me = null, offline = false, token = LS.noirToken || null
@@ -35,14 +41,17 @@ let saved = {}, trial = {}, tab = null, avatarSettings = null
 const q = level()
 const scene = new LoungeScene($('view'), { quality: q, scale: renderScale(false), shadows: useShadows(false) })
 let avatar = new Avatar(); scene.podium.add(avatar.root)
-// 画質「中」「高」: 本人の NOIR-Club を部屋に、NOIR-Nine のキャラ(Guest 01)を中央のアバターにする。
+// 画質「中」「高」: 本人の NOIR-Club を部屋に、本人の NOIR9-Rig(骨格つき・着席)を中央のアバターにする。
+// Rig を読めないときは NOIR-Nine のキャラ(Guest 01)。画質「高」は更衣室用、「中」は卓用(_lod)の形を使う。
 // 読めないとき(古い端末・通信の失敗)はコードで作った仮の部屋と人物のまま
 if (q !== 'low') {
   const load = url => new Promise((ok, ng) => new GLTFLoader().load(url, g => ok(g.scene), undefined, ng))
-  Promise.all([load('noir-club.glb'), load('noir-guests.glb')]).then(([club, guests]) => {
+  const rigData = loadRig('avatars/', q !== 'high').catch(e => { console.warn('Rig を読めませんでした', e); return null })
+  Promise.all([load('noir-club.glb'), load('noir-guests.glb'), rigData]).then(([club, guests, rig]) => {
     scene.useClub(club)
     const glbCache = new Map(), loadGlb = url => { if (!glbCache.has(url)) glbCache.set(url, load(url)); return glbCache.get(url) }
-    const ga = new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI }, loadGlb)
+    const ga = rig ? new RigAvatar(rig, { pos: [0, 0, scene.seatZ + RIG_SEAT_DZ], rotY: Math.PI }, loadGlb) : new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI }, loadGlb)
+    scene.rigMode = !!rig
     // トロフィーの棚の真ん中に本人の Regalia のトロフィー(Open)を飾る
     loadGlb('regalia/Open.glb').then(o => {
       const g = new T.Group(), ped = new T.Mesh(new T.CylinderGeometry(.2, .24, .95, 40), new T.MeshStandardMaterial({ color: '#0d0c0e', roughness: .25, metalness: .3 }))
@@ -51,7 +60,8 @@ if (q !== 'low') {
     }).catch(() => {})
     avatar.root.removeFromParent(); scene.scene.add(ga.root); avatar = ga
     // 仮面の下の髪と顔は見えないので、「仮面と小物」の展示では帽子・サングラス・仮面の色を選ぶ
-    PANELS.face = [['hats', '帽子'], ['eyewear', 'サングラス'], ['_custom', '仮面の色']]
+    PANELS.face = [['hats', '帽子'], ['eyewear', 'サングラス'], ['_custom', rig ? '衣装の色' : '仮面の色']]
+    if (rig) { STATIONS.face.label = '帽子と色'; PANELS.avatar = [['avatars', '仮面']] }
     $('stations').querySelector('[data-k="face"]').textContent = STATIONS.face.label
     if (scene.station === 'face') openStation('face')
     if (me) wear(current())
@@ -152,7 +162,7 @@ function list() {
   box.innerHTML = items.map(it => {
     const on = it.slot === 'emote' ? (eq.emotes || []).includes(it.id) : eq[it.slot] === it.id
     return '<button class="item' + (on ? ' on' : '') + (owned.has(it.id) ? '' : ' locked') + '" data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '">' +
-      '<span class="sw" style="background:' + swatch(it) + '"></span><b>' + esc(it.name) + '</b><small>' + it.rarity + (owned.has(it.id) ? '' : '　🔒 ' + OBTAIN[it.obtain.type]) + '</small>' +
+      '<span class="sw" style="background:' + swatch(it) + '"></span><b>' + esc(it.name) + (scene.rigMode && it.category === 'avatars' ? '<i class="mk">' + MASK_NAMES[maskOf(it.look)] + '</i>' : '') + '</b><small>' + it.rarity + (owned.has(it.id) ? '' : '　🔒 ' + OBTAIN[it.obtain.type]) + '</small>' +
       (it.art === 'placeholder' ? '<i class="tmp">仮</i>' : '') + '</button>'
   }).join('')
   if (OPTIONAL.has(items[0]?.slot)) box.insertAdjacentHTML('afterbegin', '<button class="item" data-none="' + items[0].slot + '"><span class="sw"></span><b>付けない</b><small>　</small></button>')
@@ -160,7 +170,7 @@ function list() {
 }
 function swatch(it) {
   const l = it.look || {}, c = l.base || l.color || l.metal || l.body || l.back || l.felt || l.a || l.lens || l.case || l.tint
-  if (it.category === 'avatars') return SKIN[l.skin] || '#888'
+  if (it.category === 'avatars') return scene.rigMode ? MASK_SW[maskOf(l)] : SKIN[l.skin] || '#888'
   if (c && c !== 'current') return 'linear-gradient(135deg,' + c + ',' + (l.accent || l.edge || l.rim || l.b || l.text || c) + ')'
   return 'linear-gradient(135deg,#1f5a45,#d8c08a)'
 }
@@ -188,6 +198,12 @@ const CUSTOM = [['face', '顔', 6], ['skin', '肌の色', 6], ['hairColor', '髪
 const NAMES = { build: ['細身', '標準', 'がっしり'], mood: ['ふつう', '笑顔', '自信', '真剣', '驚き'], beard: ['なし', '口ひげ', '短いひげ', '口ひげ+ひげ', '長いひげ'] }
 function custom(box) {
   const s = avatarSettings
+  if (scene.rigMode) {
+    const d = s.dye || 0
+    box.innerHTML = '<div class="dyes">' + DYES.map((c, i) => '<button data-dye="' + i + '" aria-label="' + DYE_NAMES[i] + '"' + (i === d ? ' class="on"' : '') + '><i class="dot" style="background:' + (c || 'linear-gradient(135deg,#333,#d8c08a)') + '"></i>' + DYE_NAMES[i] + '</button>').join('') + '</div><p class="note">衣装の布の色を変えます。金具や襟の色は変わりません。</p>'
+    box.onclick = e => { const b = e.target.closest('button[data-dye]'); if (!b) return; s.dye = Number(b.dataset.dye); trial._avatar = true; wear(current()); custom(box); updateBar() }
+    return updateBar()
+  }
   if (scene.clubMode) {
     box.innerHTML = '<div class="step"><span>仮面の色</span><button data-k="skin" data-d="-1">‹</button><b><i class="dot" style="background:' + MASK[s.skin % MASK.length] + '"></i></b><button data-k="skin" data-d="1">›</button></div><p class="note">仮面の縁の金属は、選んだアバターで変わります。</p>'
     box.onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; s.skin = (s.skin + Number(b.dataset.d) + MASK.length) % MASK.length; trial._avatar = true; wear(current()); custom(box); updateBar() }

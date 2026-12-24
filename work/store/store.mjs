@@ -7,7 +7,8 @@ import { starterKit, starterEquipment, applyEquip, publicEquipment } from '../co
 
 const sha = s => createHash('sha256').update(s).digest('hex')
 const STARTER_KEY = 'starter:v1'
-const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4 }
+// dye: ラウンジの「衣装の色」(0 は衣装そのまま、1〜8 は avatar/noir-rig.mjs の DYES)
+const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4, dye: 8 }
 export const WALLET = { start: 10000, refill: 2000 }
 // 日本時間の日付(補充を1日1回にするため)
 const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)
@@ -250,8 +251,12 @@ export class Store {
 
   // 卓で他の人に見せる装備(共有する部位だけ)
   async publicLook(user) {
-    const r = await this.q('select equipment from user_equipment where player_id=$1', [user.id])
-    return publicEquipment(r.rows[0]?.equipment || starterEquipment(this.catalog, user.publicId))
+    const r = await this.q('select e.equipment, a.settings from players p left join user_equipment e on e.player_id=p.id left join user_avatar_settings a on a.player_id=p.id where p.id=$1', [user.id])
+    const out = publicEquipment(r.rows[0]?.equipment || starterEquipment(this.catalog, user.publicId))
+    // 卓の人物(NOIR9-Rig)の衣装の色。0 は衣装そのまま
+    const dye = r.rows[0]?.settings?.dye
+    if (Number.isInteger(dye) && dye > 0 && dye <= AVATAR_LIMITS.dye) out.dye = dye
+    return out
   }
 }
 

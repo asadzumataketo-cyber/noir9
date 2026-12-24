@@ -23,6 +23,7 @@ fs.writeFileSync(dir+'manifest.webmanifest',JSON.stringify(manifest))
 fs.copyFileSync('work/sw.js',dir+'sw.js')
 for(const n of [180,192,512,1024])fs.copyFileSync('work/icons/icon-'+n+'.png',dir+'icon-'+n+'.png')
 // 着せ替えの台帳(マニフェスト)。サーバーが起動時に読み、ラウンジの画面にも配る
+fs.rmSync(dir+'avatars',{recursive:true,force:true});fs.cpSync('work/avatars',dir+'avatars',{recursive:true,filter:f=>!/README/.test(f)})
 fs.rmSync(dir+'regalia',{recursive:true,force:true});fs.cpSync('work/regalia',dir+'regalia',{recursive:true,filter:f=>!/README/.test(f)})
 fs.rmSync(dir+'assets',{recursive:true,force:true});fs.cpSync('work/assets/cosmetics/manifests',dir+'assets/cosmetics/manifests',{recursive:true})
 // 効果音とBGM
@@ -36,6 +37,7 @@ if(process.env.NOIR_SERVER){
  fs.writeFileSync(app+'lounge.html',built['Lounge.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.writeFileSync(app+'solo.html',built['NOIR.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.copyFileSync('work/club.glb',app+'club.glb')
+ fs.rmSync(app+'avatars',{recursive:true,force:true});fs.cpSync('work/avatars',app+'avatars',{recursive:true,filter:f=>!/README/.test(f)})
  fs.rmSync(app+'regalia',{recursive:true,force:true});fs.cpSync('work/regalia',app+'regalia',{recursive:true,filter:f=>!/README/.test(f)})
  for(const n of [180,192,512])fs.copyFileSync('work/icons/icon-'+n+'.png',app+'icon-'+n+'.png')
  copyAudio(app)
