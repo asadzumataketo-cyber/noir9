@@ -41,7 +41,7 @@ function settings(){
 $('settings').onclick=$('menu').onclick=settings
 function send(cmd,n){if(socket?.readyState===1)socket.send(JSON.stringify({cmd,n,seq:s?.seq,no:s?.no}))}
 function leave(){
- leaving=true;stage=null;send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
+ leaving=true;stage=null;closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
 }
 function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
@@ -77,7 +77,14 @@ $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
 const sticker=id=>'assets/thumbnails/emotes/'+String(id).replace(/^emotes\./,'').replace(/[^\w-]/g,'')+'.webp'
 function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble stk" style="animation-delay:'+(-Math.round(g))+'ms"><img src="'+sticker(e.id)+'" alt="'+esc(e.name)+'" decoding="async"></span>'}
 // エモート: 使えるものはサーバーが送る(s.emotes)。押すとサーバーが確かめて同じ卓の全員に見せる
-$('emote').onclick=()=>{if(!s?.emotes?.length)return dialog('<h2>エモート</h2><p>卓に座ってから使えます。</p>');dialog('<h2>エモート</h2><div class="stkpick">'+s.emotes.map(e=>'<button data-e="'+esc(e.id)+'"><img src="'+sticker(e.id)+'" alt="" decoding="async"><span>'+esc(e.name)+'</span></button>').join('')+'</div>');$('modal').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));modal.close()})}
+// 選ぶ画面は ☺ のすぐ下に開く小さなパネル。卓は暗くせず、1回押したら送って閉じる。外側を押しても閉じる。多いときは横に送る
+function closeStk(){$('stkbar')?.remove();removeEventListener('pointerdown',outStk,true)}
+function outStk(e){if(!e.target.closest('#stkbar,#emote'))closeStk()}
+$('emote').onclick=()=>{if($('stkbar'))return closeStk();if(!s?.emotes?.length)return dialog('<h2>エモート</h2><p>卓に座ってから使えます。</p>')
+ const r=$('emote').getBoundingClientRect(),d=document.createElement('div');d.id='stkbar';d.setAttribute('role','menu');d.style.top=Math.round(r.bottom+6)+'px';d.style.right=Math.round(innerWidth-r.right)+'px'
+ d.innerHTML=s.emotes.map(e=>'<button role="menuitem" data-e="'+esc(e.id)+'" aria-label="'+esc(e.name)+'" title="'+esc(e.name)+'"><img src="'+sticker(e.id)+'" alt="" decoding="async"></button>').join('')
+ d.onclick=ev=>{const b=ev.target.closest('[data-e]');if(!b)return;if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));closeStk()}
+ document.body.append(d);addEventListener('pointerdown',outStk,true)}
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(無料・賞金なし。順位だけを競う)。一覧に出す公開トーナメントと、招待コードだけで入る招待トーナメント。
