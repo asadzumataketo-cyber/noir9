@@ -32,33 +32,33 @@
 #game .key.danger{--top:#9e3438;--base:#6b1929;--edge:#ffc99b;--dim:#b04b3d;color:#fff4ea}
 #game .key.danger:before{background:linear-gradient(125deg,#ffffff13,transparent 35%),linear-gradient(175deg,var(--top),var(--base))}
 #game #next{display:flex;font-size:clamp(12px,1.8vw,22px)}
-/* 金額パネル: 帯の右上に出す */
-#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 9px);right:max(2.7vw,env(safe-area-inset-right));width:clamp(240px,32vw,380px);border:1px solid #ae9060;border-radius:16px;padding:6px 10px 8px;background:linear-gradient(155deg,#28251f,#101315 45%,#101514);box-shadow:0 10px 30px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 14px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-#game #sheet .amount{display:flex;align-items:center;justify-content:space-between;gap:4px}
-#game #sheet .adjust{font:24px/1 Arial;width:44px;height:44px;min-height:0;padding:0;color:#efd39a;background:#ffffff09;border:1px solid #ac925977;border-radius:10px}
+/* 金額パネル: 手札の右、帯のすぐ上の空き(場札の下・右端の席の手前)に収まる2段。金額はボタンに、追加と残りは帯の中に出す */
+#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 5px);right:16.5vw;width:min(25vw,300px);min-width:200px;border:1px solid #ae9060;border-radius:12px;padding:3px 6px 5px;background:linear-gradient(155deg,#28251fee,#101315ee 45%,#101514ee);box-shadow:0 8px 22px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 13px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none;display:grid;gap:3px}
+#game #sheet .amount{display:none}
+#game #sheet .slider{display:flex;align-items:center;gap:6px}
+#game #sheet .adjust{font:20px/1 Arial;width:34px;height:34px;flex-shrink:0;min-height:0;padding:0;color:#efd39a;background:#ffffff09;border:1px solid #ac925977;border-radius:9px}
 #game #sheet .adjust:disabled{opacity:.4}
-#game #sheet label{display:grid;gap:2px;text-align:center;color:#d5c6a6;font-size:11px}
-#game #amt{font:bold 26px/1 Arial;color:#ffe0a1}
-#game #presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
-#game #presets button{font:700 13px/1 Arial;height:36px;min-height:0;padding:0;border-radius:8px;border:1px solid #ffffff24;background:#ffffff08;color:#fff9e9}
-#game #presets button:last-child{font-size:11px;color:#ffaf9c;border-color:#cc695979}
+#game #presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+#game #presets button{font:700 12px/1 Arial;height:30px;min-height:0;padding:0;border-radius:7px;border:1px solid #ffffff24;background:#ffffff08;color:#fff9e9}
+#game #presets button:last-child{font-size:10px;color:#ffaf9c;border-color:#cc695979}
 #game #presets button[aria-pressed=true]{background:#eed095;color:#201708}
 #game #presets button:disabled{opacity:.35}
-#game #slide{display:block;width:100%;appearance:none;-webkit-appearance:none;height:40px;margin:0;background:transparent;cursor:pointer;touch-action:none}
+#game #slide{display:block;flex:1;min-width:0;appearance:none;-webkit-appearance:none;height:34px;margin:0;background:transparent;cursor:pointer;touch-action:none}
 #game #slide::-webkit-slider-runnable-track{height:5px;border-radius:6px;background:linear-gradient(to right,#e6bc73 var(--pos,0%),#4b4840 var(--pos,0%))}
-#game #slide::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:radial-gradient(circle,#ffedc5 23%,#946128 26%,#dea451 35%,#fff3cc 43%,#c6873b 68%);box-shadow:0 2px 5px black}
+#game #slide::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:radial-gradient(circle,#ffedc5 23%,#946128 26%,#dea451 35%,#fff3cc 43%,#c6873b 68%);box-shadow:0 2px 5px black}
 #game #slide::-moz-range-track{height:5px;border-radius:6px;background:#4b4840}
 #game #slide::-moz-range-progress{height:5px;border-radius:6px;background:#e6bc73}
-#game #sum{text-align:center;color:#dbd4c6;font-size:12px;padding:6px 0 1px}
+#game #sum{display:none}
+#game #now .sum{color:#e8dcc4;font-weight:600}
 /* 帯の分だけ上へ: 手札・下の情報・残り時間。名前と手番は帯に入るので、元の表示は隠す */
 #game #hand{top:calc(100% - var(--bar) - var(--w) * 1.42 - .6cqh)}
 #game #hero{opacity:0;pointer-events:none}
 #game #status{display:none}
 #game #info,#game #game #info{bottom:calc(var(--bar) + 1.4cqh)}
 #game #clock{top:auto;bottom:calc(var(--bar) + 5.5cqh)}
-@media(max-width:740px){#game #now{display:none}#game #actions,#game #edit,#game #next{width:66%}#game .key svg{width:20px}#game #sheet{right:1.5vw}}
+@media(max-width:740px){#game #now:not(.sum){display:none}#game #actions,#game #edit,#game #next{width:66%}#game .key svg{width:20px}#game #sheet{right:1.5vw}}
 @media(max-width:610px){#game #bar .avatar,#game .key svg{display:none}#game #actions,#game #edit,#game #next{width:73%}#game .key{font-size:13px}}
-@media(max-height:360px){#game #sheet{bottom:calc(var(--bar) + 3px)}#game #sum{font-size:11px}#game #slide{height:34px}#game #sheet .adjust{height:38px}}
+@media(max-height:360px){#game #sheet{bottom:calc(var(--bar) + 3px)}}
 @media(prefers-reduced-motion:reduce){#game .key{transition:none}}
 /* 自分のスタンプ・吹き出しは自分の絵の上に、オールインの勝率は名前の下に */
 #game #mybub{position:absolute;left:50%;bottom:calc(100% + 6px);translate:-50% 0;pointer-events:none;white-space:nowrap}

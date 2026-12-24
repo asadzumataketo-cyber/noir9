@@ -377,7 +377,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  for(let p of order){
  let st
  if(p.seat===s.me){let h=$('hand').getBoundingClientRect(),hero=$('hero').getBoundingClientRect();let bar=$('bar')?.getBoundingClientRect(),hy=bar?.height?Math.min(h.bottom-.04*innerHeight,bar.top-.09*innerHeight):h.bottom-.04*innerHeight   // 操作バーがあるときは、その上に積む
- st=h.width?search(h.left-.02*el.clientWidth,hy,[0,14,28,44,62],obstacles(null),su,su*.8,taken):null;st=st||(bar?.height&&h.width?ground(h.left-.05*el.clientWidth,hy):ground(hero.left-20,hero.top))}
+ st=h.width?search(h.left-(bar?.height?.07:.02)*el.clientWidth,hy,[0,14,28,44,62],obstacles(null),su,su*.8,taken):null;st=st||(bar?.height&&h.width?ground(h.left-.05*el.clientWidth,hy):ground(hero.left-20,hero.top))}
  else{let e=seatEl(p);st=e&&fromBox(e,taken,su)}
  if(!st)continue
  clampIn(st,1.08);let f=frame3(st,center);a['S'+p.seat]=f

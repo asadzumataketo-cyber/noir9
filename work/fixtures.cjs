@@ -20,4 +20,5 @@ const oppTurn={...preflop,turn:6,limits:null,seq:6}
 // E: フロップで自分の番(ディーラーは自分)。操作バーのポット割合の選択を撮る場面
 const flopTurn={...preflop,no:4,seq:12,button:0,board:['K♦','7♣','2♥'],pot:420,limits:{call:40,min:80,max:2140,can:true},
  seats:preflop.seats.map(p=>p.seat===0?{...p,cash:2140,bet:0,label:''}:p.seat===5?{...p,cash:2300,bet:40,label:'BET'}:p.seat===6||p.seat===7?{...p,bet:0,label:''}:{...p,fold:true,label:'FOLD',bet:0,cards:null})}
-module.exports={flopAllIn,preflop,showdown,oppTurn,flopTurn}
+const river={...flopTurn,no:5,seq:20,board:['K♦','7♣','2♥','9♠','Q♥'],pot:500,seats:flopTurn.seats.map(p=>p.seat===5?{...p,bet:80,cash:2220}:p)}
+module.exports={flopAllIn,preflop,showdown,oppTurn,flopTurn,river}

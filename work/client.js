@@ -214,6 +214,7 @@ const once=f=>()=>{if(!s?.limits||acted===s.seq)return;acted=s.seq;haptic();f()}
 $('fold').onclick=once(()=>{sheet(false);send('fold')});$('call').onclick=once(()=>{sheet(false);send('call')})
 function sheet(on){
  sheetOn=on;$('sheet').hidden=$('edit').hidden=!on;$('actions').hidden=on||!s?.limits
+ if(!on&&$('now').className==='sum'){$('now').className=s?.limits?'mine':'';txt('now',s?.limits?'あなたの番':'')}
  if(!on||!s?.limits)return
  let {min,max,call}=s.limits,me=s.seats.find(p=>p.seat===s.me),posted=me?.bet||0,bb=s.t?.bb||20,step=Math.max(1,Math.round(bb/2)),pre=!s.board.length,high=posted+call
  let act=call?'レイズ':'ベット',amount=min,armed=false,until=performance.now()+300
@@ -227,7 +228,7 @@ function sheet(on){
  let r=$('slide');r.disabled=max===min
  function update(n,drag){
   amount=clamp(n);armed=false
-  txt('amt',fmt(amount));txt('sum','追加 '+fmt(amount-posted)+'　／　残り '+fmt(max-amount))
+  txt('amt',fmt(amount));txt('sum','追加 '+fmt(amount-posted)+'　／　残り '+fmt(max-amount));$('now').innerHTML='<span class="sum">追加 '+fmt(amount-posted)+'<br>残り '+fmt(max-amount)+'</span>';$('now').className='sum'
   if(!drag)r.value=max===min?1000:1000*Math.sqrt((amount-min)/(max-min))
   r.style.setProperty('--pos',r.value/10+'%')
   $('minus').disabled=amount===min;$('plus').disabled=amount===max
