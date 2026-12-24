@@ -24,7 +24,7 @@
    "rig": null,
    "order": 0,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "nod"
    }
@@ -51,7 +51,7 @@
    "rig": null,
    "order": 1,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "wave"
    }
@@ -78,7 +78,7 @@
    "rig": null,
    "order": 2,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "thumb"
    }
@@ -105,7 +105,7 @@
    "rig": null,
    "order": 3,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "clap"
    }
@@ -132,7 +132,7 @@
    "rig": null,
    "order": 4,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "think"
    }
@@ -159,7 +159,7 @@
    "rig": null,
    "order": 5,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "shrug"
    }
@@ -186,7 +186,7 @@
    "rig": null,
    "order": 6,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "tip"
    }
@@ -213,7 +213,7 @@
    "rig": null,
    "order": 7,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "chipspin"
    }
@@ -240,7 +240,7 @@
    "rig": null,
    "order": 8,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "flick"
    }
@@ -267,7 +267,7 @@
    "rig": null,
    "order": 9,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "sip"
    }
@@ -294,7 +294,7 @@
    "rig": null,
    "order": 10,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "salute"
    }
@@ -321,7 +321,7 @@
    "rig": null,
    "order": 11,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "gg"
    }
@@ -348,7 +348,7 @@
    "rig": null,
    "order": 12,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "nice"
    }
@@ -375,7 +375,7 @@
    "rig": null,
    "order": 13,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "bow"
    }
@@ -402,7 +402,7 @@
    "rig": null,
    "order": 14,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "tie"
    }
@@ -429,7 +429,7 @@
    "rig": null,
    "order": 15,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "tower"
    }
@@ -456,7 +456,7 @@
    "rig": null,
    "order": 16,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "slowclap"
    }
@@ -483,7 +483,7 @@
    "rig": null,
    "order": 17,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "shades"
    }
@@ -510,7 +510,7 @@
    "rig": null,
    "order": 18,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "fan"
    }
@@ -537,7 +537,7 @@
    "rig": null,
    "order": 19,
    "version": 1,
-   "art": "placeholder",
+   "art": "game",
    "look": {
     "anim": "crown",
     "glow": true

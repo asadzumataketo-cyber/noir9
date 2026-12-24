@@ -32,7 +32,7 @@ labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.
 $('demo').onclick=()=>demo(9);$('back').onclick=()=>{stop();show('home')}
 $('solo').onclick=()=>go('solo')
 function settings(){
- dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
+ dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p>'+(s?'<button id="exit">退席してロビーへ</button>':'')+'<p class="credit"><small>AI制作協力：ChatGPT（OpenAI）</small></p>')
  $('lite').onclick=()=>{lite();settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
  for(let k in optNames)$('o-'+k).onclick=()=>{toggle(k);settings()}
  $('o-guide').onclick=()=>{toggle('guide');settings()}
@@ -41,7 +41,7 @@ function settings(){
 $('settings').onclick=$('menu').onclick=settings
 function send(cmd,n){if(socket?.readyState===1)socket.send(JSON.stringify({cmd,n,seq:s?.seq,no:s?.no}))}
 function leave(){
- leaving=true;stage=null;send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
+ leaving=true;stage=null;closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
 }
 function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
@@ -73,9 +73,18 @@ $('botmatch').onclick=()=>connect({cmd:'botmatch'})
 $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
 // エモートの吹き出し。サーバーが「出してから何ミリ秒か(ago)」を送るので、端末の時計がずれていても出る。
 // 卓は何度も描き直されるので、受け取った時刻を覚えておき、描き直しても途中から続くようにする(2.8秒で消える)
-function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble" style="animation-delay:'+(-Math.round(g))+'ms">'+esc(e.name)+'</span>'}
+// 絵は本人のスタンプ(assets/thumbnails/emotes/*.webp、1枚約10KB)。使うときに初めて読み込む
+const sticker=id=>'assets/thumbnails/emotes/'+String(id).replace(/^emotes\./,'').replace(/[^\w-]/g,'')+'.webp'
+function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble stk" style="animation-delay:'+(-Math.round(g))+'ms"><img src="'+sticker(e.id)+'" alt="'+esc(e.name)+'" decoding="async"></span>'}
 // エモート: 使えるものはサーバーが送る(s.emotes)。押すとサーバーが確かめて同じ卓の全員に見せる
-$('emote').onclick=()=>{if(!s?.emotes?.length)return dialog('<h2>エモート</h2><p>卓に座ってから使えます。</p>');dialog('<h2>エモート</h2><div class="row">'+s.emotes.map(e=>'<button data-e="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')+'</div>');$('modal').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));modal.close()})}
+// 選ぶ画面は ☺ のすぐ下に開く小さなパネル。卓は暗くせず、1回押したら送って閉じる。外側を押しても閉じる。多いときは横に送る
+function closeStk(){$('stkbar')?.remove();removeEventListener('pointerdown',outStk,true)}
+function outStk(e){if(!e.target.closest('#stkbar,#emote'))closeStk()}
+$('emote').onclick=()=>{if($('stkbar'))return closeStk();if(!s?.emotes?.length)return dialog('<h2>エモート</h2><p>卓に座ってから使えます。</p>')
+ const r=$('emote').getBoundingClientRect(),d=document.createElement('div');d.id='stkbar';d.setAttribute('role','menu');d.style.top=Math.round(r.bottom+6)+'px';d.style.right=Math.round(innerWidth-r.right)+'px'
+ d.innerHTML=s.emotes.map(e=>'<button role="menuitem" data-e="'+esc(e.id)+'" aria-label="'+esc(e.name)+'" title="'+esc(e.name)+'"><img src="'+sticker(e.id)+'" alt="" decoding="async"></button>').join('')
+ d.onclick=ev=>{const b=ev.target.closest('[data-e]');if(!b)return;if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));closeStk()}
+ document.body.append(d);addEventListener('pointerdown',outStk,true)}
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(無料・賞金なし。順位だけを競う)。一覧に出す公開トーナメントと、招待コードだけで入る招待トーナメント。
@@ -268,7 +277,7 @@ function draw(v){
  for(let i=1;i<9;i++){
  let [x,y]=coords[i],p=v.seats.find(p=>p.seat===(i+v.me)%9),o=document.createElement('div')
  o.className='seat '+(!p?'blank':p.seat===v.turn?'on':p.fold||!p.online?'off':'')
- o.style.left=x+'%';o.style.top=y+'%'
+ o.style.left=x+'%';o.style.top=y+'%';o.dataset.p=i
  if(!p){o.textContent='—';if(v.t&&(i+v.me)%9>=v.t.size)o.style.visibility='hidden'}
  else{
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''

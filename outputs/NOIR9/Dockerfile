@@ -4,6 +4,7 @@ COPY Lobby.html NOIR.html Lounge.html club.glb venue.glb noir-club.glb noir-deal
 COPY audio ./audio
 COPY art ./art
 COPY regalia ./regalia
+COPY avatars ./avatars
 COPY assets ./assets
 USER node
 ENV PORT=8790

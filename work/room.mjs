@@ -21,6 +21,10 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/v
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
 // 効果音とBGM(audio/*.mp3)
+// 本人の NOIR9-Rig(骨格つきキャラ。体・仮面4・衣装3・動き、それぞれ卓用の _lod)。ラウンジと、これから卓の人物が使う
+try{for(const f of readdirSync(join(__dirname,'avatars')))if(/^[\w-]+\.glb$/.test(f))files.set('/avatars/'+f,readFileSync(join(__dirname,'avatars',f)))}catch{}
+// 本人のスタンプ(エモート20種、192px の webp、台帳の thumbnail)。卓とラウンジが使う
+try{for(const f of readdirSync(join(__dirname,'assets','thumbnails','emotes')))if(/^[\w-]+\.webp$/.test(f))files.set('/assets/thumbnails/emotes/'+f,readFileSync(join(__dirname,'assets','thumbnails','emotes',f)))}catch{}
 // 本人の Regalia(王冠3種とトロフィー Open)。ラウンジが使う
 try{for(const f of readdirSync(join(__dirname,'regalia')))if(/^[\w-]+\.glb$/.test(f))files.set('/regalia/'+f,readFileSync(join(__dirname,'regalia',f)))}catch{}
 try{for(const f of readdirSync(join(__dirname,'audio')))if(f.endsWith('.mp3'))files.set('/audio/'+f,readFileSync(join(__dirname,'audio',f)))}catch{}
@@ -78,6 +82,15 @@ if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
 const lookOf=id=>catalog.byId.get(id)?.look||{}
 const deco=l=>l?{frame:lookOf(l.frame).metal||null,plate:l.nameplate?[lookOf(l.nameplate).base||null,lookOf(l.nameplate).text||null]:null,title:catalog.byId.get(l.title)?.name||null}:null
 const STARTER_EMOTES=catalog.starters.emote||[]
+// 卓の人物(本人の NOIR9-Rig)の見た目: 仮面(アバターの look.mask)・衣装の型(衣装の cut)・色(dye 1〜8、無ければ衣装の地色)。
+// 装備がない人(ゲスト・BOT)は名前から決まった姿にする(毎回同じ)
+const RIG_MASKS=['horse','jackal','owl','fox'],RIG_CLOTHES=['suit','jacket','tank']
+const rigOf=(l,seed,bot)=>{let h=0;for(const c of String(seed||''))h=(h*31+c.charCodeAt(0))>>>0
+ let a=l?lookOf(l.avatar):{},o=l?lookOf(l.outfit):{}
+ let mask=RIG_MASKS.includes(a.mask)?a.mask:RIG_MASKS[(Number.isInteger(a.face)?a.face:h)%4]
+ let cloth=RIG_CLOTHES.includes(o.rig)?o.rig:o.cut?(o.cut==='knit'?'tank':o.cut==='jacket'||o.cut==='vest'?'jacket':'suit'):RIG_CLOTHES[(h>>>4)%3]
+ let dye=Number.isInteger(l?.dye)&&l.dye>0?l.dye:o.base?0:1+((h>>>8)%8)
+ return {mask,cloth,dye,base:o.base||null,auto:!!bot||!RIG_MASKS.includes(a.mask)}}   // auto: 本人が仮面を選んでいない(卓で偏らないよう並べ替えてよい)
 const emoteList=p=>(p.look?.emotes?.length?p.look.emotes:STARTER_EMOTES).filter(id=>catalog.byId.get(id)?.slot==='emote').slice(0,4)
 const names=['オリオン','シリウス','ルナ','アトラス','ノヴァ','レオ','ベガ','リゲル','ソル','ミラ','アルタイル','スピカ','ポラリス','ゼノ','アレス','ネロ','クロノ','イオ']
 // トーナメント1つ(1卓でも複数卓でも)。卓(Room)をまたぐ時計・順位・エントリー数・卓の組み替えを受け持つ。
@@ -377,7 +390,7 @@ class Room{
  for(let me of this.players)if(me.c){
  let seats=this.players.map(p=>{
  let inHand=h?.p.includes(p)
- return {seat:p.seat,name:p.name,bot:!!p.bot,ai:!!p.ai,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),emote:p.emote&&Date.now()-p.emote.at<3000?{id:p.emote.id,name:p.emote.name,ago:Date.now()-p.emote.at}:null,cash:p.cash,online:(!!p.c||!!p.bot||!!p.ai)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
+ return {seat:p.seat,name:p.name,bot:!!p.bot,ai:!!p.ai,cc:p.cc||null,look:p.bot?publicEquipment(p.bot.equipment):p.look||null,deco:deco(p.bot?p.bot.equipment:p.look),rig:rigOf(p.bot?p.bot.equipment:p.look,p.name,p.bot),emote:p.emote&&Date.now()-p.emote.at<3000?{id:p.emote.id,name:p.emote.name,ago:Date.now()-p.emote.at}:null,cash:p.cash,online:(!!p.c||!!p.bot||!!p.ai)&&!p.left,out:p.out||0,active:!!inHand,bet:inHand?p.bet:0,fold:inHand&&p.fold,label:inHand?p.label:'',won:inHand?p.won:0,rank:inHand?p.rank?.name:null,cards:inHand&&(p===me||h.show&&!p.fold)?p.cards:null}
  })
  send(me.c,{...common,seats,me:me.seat,emotes:emoteList(me).map(id=>({id,name:catalog.byId.get(id).name})),limits:common.turn===me.seat?h.limits(me):null,t:ev?ev.info(now,me,this):null})
  }
