@@ -9,6 +9,8 @@ const sha = s => createHash('sha256').update(s).digest('hex')
 const STARTER_KEY = 'starter:v1'
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4 }
 export const WALLET = { start: 10000, refill: 2000 }
+// 保有チップが増える理由(すべて無料)。購入やショップの通貨からの交換はここに足さない
+export const FREE_KINDS = ['start', 'refill', 'refund', 'prize']
 // 日本時間の日付(補充を1日1回にするため)
 const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)
 const NAMES = ['Orion', 'Sirius', 'Luna', 'Atlas', 'Nova', 'Leo', 'Vega', 'Rigel', 'Sol', 'Mira', 'Altair', 'Spica', 'Polaris', 'Zeno', 'Ares', 'Nero', 'Kronos', 'Io']
@@ -210,7 +212,9 @@ export class Store {
     })
   }
   // 入金(払い戻し・賞金)。同じ ref は1回だけ
+  // 本人の方針(2026-12-24「その形で作る」): 保有チップは無料で手に入るものだけ。買える通貨とは分け、購入で保有チップを増やさない
   async credit(playerId, amount, ref, kind, event = null) {
+    if (!FREE_KINDS.includes(kind)) throw new Error('保有チップに入れられない種類 ' + kind)
     return this.tx(async c => {
       await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
       const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0].chips)

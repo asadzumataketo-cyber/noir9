@@ -62,5 +62,7 @@ assert(!(await st.setAvatar(u, { face: 99 })).ok)
 // 公開する装備にカード・チップ・テーブルは入らない
 const look = await st.publicLook(u)
 assert(look.avatar && !look.cards && !look.chips && !look.table)
+// 保有チップは無料の理由でしか増えない(買える通貨と分ける)
+{ let bad = false; try { await st.credit(u.id, 100, 'test:buy', 'purchase') } catch { bad = true }; assert(bad, '購入では保有チップを増やせない') }
 await st.close(); await st2.close()
 console.log('保存の試験 PASS(初期アイテム', starters, '件、重複なし、引き継ぎ・同時変更・再ログイン)')
