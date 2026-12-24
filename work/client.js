@@ -32,7 +32,7 @@ labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.
 $('demo').onclick=()=>demo(9);$('back').onclick=()=>{stop();show('home')}
 $('solo').onclick=()=>go('solo')
 function settings(){
- dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
+ dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p>'+(s?'<button id="exit">退席してロビーへ</button>':''))
  $('lite').onclick=()=>{lite();settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
  for(let k in optNames)$('o-'+k).onclick=()=>{toggle(k);settings()}
  $('o-guide').onclick=()=>{toggle('guide');settings()}
@@ -275,7 +275,7 @@ function draw(v){
  // 装備の飾り: アイコンフレームの色(枠)、ネームプレートの色、称号、エモートの吹き出し
  if(p.deco?.frame)o.style.borderColor=p.deco.frame;if(p.deco?.plate?.[0])o.style.background=p.deco.plate[0]+'f2';if(p.deco?.plate?.[1])o.style.color=p.deco.plate[1]
  if(p.deco?.title)o.title=p.deco.title
- o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.bot?'<i class="botmark">BOT</i>':'')+esc(p.name)+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?(p.ai?'AI':'待機'):end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+esc(p.name)+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?(p.ai?'AI':'待機'):end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }
@@ -290,7 +290,7 @@ function draw(v){
  $('pot').innerHTML='<small>POT</small>'+fmt(v.pot)
  txt('street',v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][v.board.length]:'NO LIMIT  •  HOLD’EM')
  $('hero').innerHTML=bubble(me.emote)+'<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
- txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='bot'?'BOT戦':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9'+(v.bots?'　BOT '+v.bots+'人':''))
+ txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='bot'?'BOT戦':v.mode==='human'?'人だけの卓':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
  let t=v.t;$('tbar').hidden=!t?.started
  txt('blinds',t?.started?(t.onBreak?'休憩中':'Lv'+t.level+'　'+fmt(t.sb)+'/'+fmt(t.bb)+(t.ante?'/'+fmt(t.ante):'')):t?'開始前':'BLINDS　10 / 20')
  // レベルアップの帯(上から2秒)とチャイム。休憩明けも同じ。シンプルモードでは帯だけ

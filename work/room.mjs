@@ -21,6 +21,8 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/v
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
 // 効果音とBGM(audio/*.mp3)
+// 本人の Regalia(王冠3種とトロフィー Open)。ラウンジが使う
+try{for(const f of readdirSync(join(__dirname,'regalia')))if(/^[\w-]+\.glb$/.test(f))files.set('/regalia/'+f,readFileSync(join(__dirname,'regalia',f)))}catch{}
 try{for(const f of readdirSync(join(__dirname,'audio')))if(f.endsWith('.mp3'))files.set('/audio/'+f,readFileSync(join(__dirname,'audio',f)))}catch{}
 // 3Dデータ(.glb)は端末に残してもらい、開くたびに「変わったか」だけを確かめる(同じなら 304 で中身は送らない)
 const etags=new Map([...files].filter(([p])=>p.endsWith('.glb')).map(([p,b])=>[p,'"'+createHash('sha256').update(b).digest('base64url').slice(0,22)+'"']))
@@ -65,10 +67,12 @@ const bots=new BotPool(botPool(catalog))
 const store=process.env.DATABASE_URL?new Store(process.env.DATABASE_URL,catalog):null
 if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
  // 運営が DB で変えた BOT の装備と稼働停止を反映する
- for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment}
+ for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment;if(r.growth?.hands)b.growth=r.growth}
  console.log('NOIR DB ready')
  // 再起動で消えた大会(賞金を配る前に止まった大会)の参加費を払い戻す
  store.refundOrphans(BOOT).then(n=>{if(n)console.log('NOIR refunded',n)}).catch(e=>console.warn('NOIR refund',e.message))
+ // BOT の戦績は1分ごとにまとめて保存する
+ setInterval(()=>{let list=bots.roster.filter(b=>b.dirty);if(!list.length)return;for(let b of list)b.dirty=false;store.saveBotGrowth(list).catch(e=>{for(let b of list)b.dirty=true;console.warn('BOT戦績の保存に失敗',e.message)})},60000).unref()
 }).catch(e=>console.warn('NOIR DB init failed',e.message))
 // 卓で見せる飾り(フレームの色・ネームプレートの色・称号)と、使えるエモート。色と名前は台帳から引く
 const lookOf=id=>catalog.byId.get(id)?.look||{}

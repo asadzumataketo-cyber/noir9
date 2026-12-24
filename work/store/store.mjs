@@ -72,8 +72,13 @@ export class Store {
     })
   }
   // 運営が変えた BOT の装備と稼働停止を読む
+  // BOT の戦績をまとめて保存する(卓の進行は止めない)
+  async saveBotGrowth(list) {
+    if (!list.length) return
+    await this.tx(async c => { for (const b of list) await c.query('update bot_profiles set growth=$2, updated_at=now() where bot_id=$1', [b.id, JSON.stringify(b.growth)]) })
+  }
   async botOverrides() {
-    const r = await this.q('select p.bot_id,p.enabled,e.equipment from bot_profiles p left join bot_equipment e using(bot_id)')
+    const r = await this.q('select p.bot_id,p.enabled,p.growth,e.equipment from bot_profiles p left join bot_equipment e using(bot_id)')
     return r.rows
   }
 

@@ -56,7 +56,7 @@ export const CATEGORIES = {
   watches:     { slot: 'watch',      target: 10, dir: 'accessories', label: '時計' },
   rings:       { slot: 'ring',       target: 10, dir: 'accessories', label: '指輪' },
   shoes:       { slot: 'shoes',      target: 10, dir: 'shoes',       label: '靴' },
-  hats:        { slot: 'hat',        target: 10, dir: 'accessories', label: '帽子' },
+  hats:        { slot: 'hat',        target: 12, dir: 'accessories', label: '帽子' },
 }
 
 // 入手方法。bot=true の方法で手に入るものだけ BOT が装備できる

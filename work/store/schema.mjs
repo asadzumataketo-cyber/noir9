@@ -138,4 +138,6 @@ create table if not exists tourney_settlements (
   settled_at timestamptz not null default now()
 );
 `],
+  // BOT の戦績と成長(bots/growth.mjs)。列を足すだけで、今のデータは消さない
+  ['002_bot_growth', `alter table bot_profiles add column if not exists growth jsonb not null default '{}'::jsonb;`],
 ]
