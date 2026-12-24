@@ -21,4 +21,12 @@ const oppTurn={...preflop,turn:6,limits:null,seq:6}
 const flopTurn={...preflop,no:4,seq:12,button:0,board:['K♦','7♣','2♥'],pot:420,limits:{call:40,min:80,max:2140,can:true},
  seats:preflop.seats.map(p=>p.seat===0?{...p,cash:2140,bet:0,label:''}:p.seat===5?{...p,cash:2300,bet:40,label:'BET'}:p.seat===6||p.seat===7?{...p,bet:0,label:''}:{...p,fold:true,label:'FOLD',bet:0,cards:null})}
 const river={...flopTurn,no:5,seq:20,board:['K♦','7♣','2♥','9♠','Q♥'],pot:500,seats:flopTurn.seats.map(p=>p.seat===5?{...p,bet:80,cash:2220}:p)}
-module.exports={flopAllIn,preflop,showdown,oppTurn,flopTurn,river}
+// F: 全員が賭けた場面(場の札5枚)。2人・6人・9人で同じ形
+const allBet=n=>({id:'NOIRTEST',priv:false,no:7,ms:24400,phase:'play',turn:0,button:Math.min(3,n-1),board:['K♦','7♣','2♥','9♠','Q♥'],pot:0,logs:[],pots:[],seq:50,me:0,
+ limits:{call:120,min:240,max:3000,can:true},
+ seats:[...Array(n)].map((_,k)=>{let i=n===2?[0,4][k]:n===6?[0,1,3,4,5,7][k]:k;return seat(i,{cash:[3120,1460,2890,1720,980,2480,1140,3010,1950][i],bet:i?[0,60,120,240,120,360,120,240,120][i]:0,label:i?'BET':'',cards:i?null:['A♠','J♥']})})})
+const pot=s=>({...s,pot:1500+s.seats.reduce((t,p)=>t+p.bet,0)})
+// G: オールインが複数(場の札5枚、9人)
+const multiAllIn={...pot(allBet(9)),seq:51,seats:allBet(9).seats.map(p=>p.seat%3===1?{...p,cash:0,bet:p.bet+1400,label:'ALL IN'}:p)}
+const two=pot(allBet(2)),six=pot(allBet(6)),nine=pot(allBet(9))
+module.exports={flopAllIn,preflop,showdown,oppTurn,flopTurn,river,two,six,nine,multiAllIn}

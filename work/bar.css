@@ -68,3 +68,6 @@
 #game #mywho .eq.lead{color:#fff6d8}
 /* 手札を上げた分、場札の下の「PRE-FLOP」などはポットと場札のあいだへ */
 #game #hand{--w:min(9.2cqw,11.4cqh)}
+
+/* 場の札を卓の上に置くとき(NOIR-Club)は、画面の空き枠は3Dの札の場所と合わないので出さない */
+.boardfelt #board .slot{visibility:hidden}

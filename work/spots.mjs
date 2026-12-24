@@ -1,0 +1,82 @@
+// 卓の上の置き場所(本物の卓と同じ並び)。画面の文字の位置には左右されず、席ごとに決まった場所を返す。
+// 番が変わっても、文字が出たり消えたりしても、札とチップは動かない。
+// 単位は卓の3D空間(y=0 が卓面)。x は右、z は手前(自分の側)が正。three.js に依存しない計算だけを置く(spottest.mjs で重なりを調べる)。
+//
+// tableSpots(s) が返すもの(s はサーバーの卓の状態。seats と me があればよい):
+//   seats[席番号] = {hand, stack, bet, button, allin, muck, k}
+//     hand:   手札2枚の中心 {x,z,yaw}(yaw は持ち主の方を向く角度。札の幅 w と奥行き d も付ける)
+//     stack:  持っているチップの基準点と向き {x,z,tan,rad}(rad は卓の中央へ向く単位ベクトル、tan は持ち主から見て左)
+//     bet:    賭けたチップ {x,z,tan,rad}(手札より中央寄り)
+//     button: ディーラーボタンの中心 {x,z}(持ちチップの前、手札とチップの間の空いた所)
+//     allin:  ALL IN の印の中心 {x,z}(持ちチップの場所。オールインの人は持ちが0)
+//     muck:   その席の捨て札が向かう先 {x,z}(ディーラーの前の捨て札置き場。全席共通)
+//     k:      自分から見た席の並び(0=自分、1〜8 は自分の左隣から時計回り)
+//   pot:   ポット {x,z,tan,rad}(場の札の奥、ディーラー側)
+//   board: 場の5枚の中心 [{x,z,yaw:0,w,d}…](卓の中央に一列)
+//   muck:  捨て札置き場 {x,z}
+// columnsAt(kind, frame, cols) は、チップの山の並びを {x,z} の配列で返す(kind は 'S' 持ち、'B' 賭け、'P' ポット)。
+
+// 3Dの人物が座る位置(NOIR-Club の単位)。自分から見て k 番目の席は GUEST_AT[9-k]
+export const GUEST_AT=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]],K_CLUB=6.1/1.92
+const SX=1.52
+export const A=6.1*SX*.86,B=6.1*.86            // 卓のふちの楕円(半径)
+export const R=.255,GAP=.54                      // チップの半径と、山どうしの間隔
+export const CARD={w:.78,d:.78*88/63,gap:.5}    // 相手の手札1枚の幅・奥行き、2枚の中心の間隔
+export const BOARD={w:.95,d:.95*88/63,gap:1.0,z:1.0}   // 少し手前に置き、奥のポットが札の上に見えるようにする
+export const PUCK=.4,MARK=.5
+export const MUCK={x:0,z:-2.95}   // ディーラーの前、ポットの奥
+// 置き場所の比率(楕円のふちを1とした、中央からの距離)
+const F={hand:.82,stack:.83,bet:.59,button:.66}
+
+const ell=(x,z)=>Math.hypot(x/A,z/B)
+// 自分から見て k 番目の席の、卓のふちの点(楕円上)
+export function edge(k){
+ let x,z
+ if(!k){x=0;z=1}else{let g=GUEST_AT[9-k];x=g[0];z=g[1]}
+ let e=ell(x,z);return {x:x/e,z:z/e}
+}
+const at=(E,f)=>({x:E.x*f,z:E.z*f})
+const add=(p,v,s)=>({x:p.x+v.x*s,z:p.z+v.z*s})
+function frame(p){let l=Math.hypot(p.x,p.z)||1,rad={x:-p.x/l,z:-p.z/l};return {rad,tan:{x:rad.z,z:-rad.x}}}   // tan: 中央を向いて座る人の左
+
+export function seatSpots(k){
+ let E=edge(k),f0=frame(E),{rad,tan}=f0
+ let hand=at(E,F.hand),yaw=Math.atan2(hand.x,hand.z)
+ // 持っているチップ: 手札の左に並べる。手札と山の間を少し空ける
+ let stack=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+R+.08)
+ let bet=at(E,F.bet)
+ let button=add(at(E,F.button),tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)、賭けの山の左
+ let allin=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+MARK+.08)   // オールインした人は持ちチップが0なので、その場所に置く   // 賭けの山(横は最大3本)の右
+ return {k,hand:{...hand,yaw,w:CARD.w+CARD.gap,d:CARD.d},stack:{...stack,tan,rad},bet:{...bet,tan,rad},button,allin,muck:{...MUCK}}
+}
+export const POT={x:0,z:-1.75,tan:{x:1,z:0},rad:{x:0,z:1}}
+export function boardSpots(){return [0,1,2,3,4].map(i=>({x:(i-2)*BOARD.gap,z:BOARD.z,yaw:0,w:BOARD.w,d:BOARD.d}))}
+
+export function tableSpots(s){
+ let seats={},me=s?.me??0
+ for(let p of s?.seats||[]){let k=((p.seat-me)%9+9)%9;seats[p.seat]=seatSpots(k)}
+ return {seats,pot:{...POT},board:boardSpots(),muck:{...MUCK}}
+}
+
+// 山の並び。持ち: 手札の左に横一列(3本ずつ)、増えたらふち側へもう1列。
+// 賭け: 3本ずつ、2列目は中央側へ半分ずらす。ポット: 6本ずつ、2列目は手前(場の札の側)。収まらないときは山を高くする
+const ROW={S:3,B:3,P:6},TALL={S:8,B:8,P:10},ROWS={S:3,B:2,P:2}
+export const tallest=(kind,count)=>{let t=TALL[kind];return t}
+export function maxHeight(kind,n,cols){
+ // 列が置き場所に収まりきらないときだけ、山を高くする
+ let t=TALL[kind];while(cols(t).length>ROW[kind]*ROWS[kind]&&cols(t+2).length<cols(t).length&&t<40)t+=2
+ return t
+}
+export function columnsAt(kind,f,count){
+ let per=Math.max(ROW[kind],Math.ceil(count/ROWS[kind])),out=[]   // 額面が多くて収まらないときは1列を長くする
+ // 持ち: 列は持ち主の左へ伸ばし(手札から離れる向き)、2列目からはふち側
+ // 賭け: 中心を賭けの位置にそろえ、2列目は中央側。ポット: 中心をそろえ、2列目は奥
+ let dir=kind==='S'?-1:1
+ for(let i=0;i<count;i++){
+  let row=Math.floor(i/per),col=i%per,inRow=Math.min(per,count-row*per)
+  let t=kind==='S'?col*GAP:(col-(inRow-1)/2)*GAP
+  let r=row*GAP*.88*dir,shift=row%2&&kind!=='S'?GAP*.5*(inRow<per?0:1)-GAP*.25:0
+  out.push({x:f.x+f.tan.x*(t+shift)+f.rad.x*r,z:f.z+f.tan.z*(t+shift)+f.rad.z*r})
+ }
+ return out
+}
