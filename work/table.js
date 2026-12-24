@@ -41,8 +41,8 @@ export function setup(el){
  // 本人が選んだ「案B」: 卓面から0.5(NOIR-Club の単位)の座った目線。卓の手前の縁から0.4ほど後ろ、下向き16°。
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
  const PITCHES=[.28,.391,.33],EYE={d:5.75,z:1.94,w:6.16}
- // 画角の広さ(比較用。1 が今の画角、大きいほど広角。目線の高さは変えない)
- const WIDE=Math.min(1.4,Math.max(.8,+localStorage.noirWide||1))
+ // 画角の広さ(1 が前の画角。目線の高さは変えない)
+ const WIDE=Math.min(1.4,Math.max(.8,+localStorage.noirWide||1.22))   // 本人の選択(Dec 25):「3 もっと広い」
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
  let dealArm=null,flicks=[]
  const qa=new T.Quaternion(),ea=new T.Euler()

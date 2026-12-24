@@ -33,12 +33,12 @@
 #game .key.danger:before{background:linear-gradient(125deg,#ffffff13,transparent 35%),linear-gradient(175deg,var(--top),var(--base))}
 #game #next{display:flex;font-size:clamp(12px,1.8vw,22px)}
 /* 金額パネル: 手札の右、帯のすぐ上の空き(場札の下・右端の席の手前)に収まる2段。金額はボタンに、追加と残りは帯の中に出す */
-#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 5px);right:16.5vw;width:min(25vw,300px);min-width:200px;border:1px solid #ae9060;border-radius:12px;padding:3px 6px 5px;background:linear-gradient(155deg,#28251fee,#101315ee 45%,#101514ee);box-shadow:0 8px 22px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 13px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none;display:grid;gap:3px}
+#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 5px);right:17.5vw;width:min(25vw,300px);min-width:200px;box-sizing:border-box;grid-template-columns:minmax(0,1fr);border:1px solid #ae9060;border-radius:12px;padding:3px 6px 5px;background:linear-gradient(155deg,#28251fee,#101315ee 45%,#101514ee);box-shadow:0 8px 22px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 13px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none;display:grid;gap:3px}
 #game #sheet .amount{display:none}
-#game #sheet .slider{display:flex;align-items:center;gap:6px}
+#game #sheet .slider{min-width:0;display:flex;align-items:center;gap:6px}
 #game #sheet .adjust{font:20px/1 Arial;width:34px;height:34px;flex-shrink:0;min-height:0;padding:0;color:#efd39a;background:#ffffff09;border:1px solid #ac925977;border-radius:9px}
 #game #sheet .adjust:disabled{opacity:.4}
-#game #presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+#game #presets{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);min-width:0;gap:3px}
 #game #presets button{font:700 12px/1 Arial;height:30px;min-height:0;padding:0;border-radius:7px;border:1px solid #ffffff24;background:#ffffff08;color:#fff9e9}
 #game #presets button:last-child{font-size:10px;color:#ffaf9c;border-color:#cc695979}
 #game #presets button[aria-pressed=true]{background:#eed095;color:#201708}
