@@ -26,7 +26,8 @@
    "look": {
     "build": "regular",
     "skin": 1,
-    "face": 0
+    "face": 0,
+    "mask": "horse"
    }
   },
   {
@@ -53,7 +54,8 @@
    "look": {
     "build": "slim",
     "skin": 0,
-    "face": 1
+    "face": 1,
+    "mask": "jackal"
    }
   },
   {
@@ -80,7 +82,8 @@
    "look": {
     "build": "regular",
     "skin": 2,
-    "face": 2
+    "face": 2,
+    "mask": "owl"
    }
   },
   {
@@ -107,7 +110,8 @@
    "look": {
     "build": "slim",
     "skin": 5,
-    "face": 3
+    "face": 3,
+    "mask": "fox"
    }
   },
   {
@@ -134,7 +138,8 @@
    "look": {
     "build": "broad",
     "skin": 3,
-    "face": 4
+    "face": 4,
+    "mask": "horse"
    }
   },
   {
@@ -161,7 +166,8 @@
    "look": {
     "build": "slim",
     "skin": 1,
-    "face": 5
+    "face": 5,
+    "mask": "jackal"
    }
   },
   {
@@ -188,7 +194,8 @@
    "look": {
     "build": "regular",
     "skin": 3,
-    "face": 0
+    "face": 0,
+    "mask": "horse"
    }
   },
   {
@@ -215,7 +222,8 @@
    "look": {
     "build": "slim",
     "skin": 4,
-    "face": 1
+    "face": 1,
+    "mask": "jackal"
    }
   },
   {
@@ -242,7 +250,8 @@
    "look": {
     "build": "regular",
     "skin": 0,
-    "face": 2
+    "face": 2,
+    "mask": "owl"
    }
   },
   {
@@ -269,7 +278,8 @@
    "look": {
     "build": "broad",
     "skin": 4,
-    "face": 3
+    "face": 3,
+    "mask": "fox"
    }
   },
   {
@@ -296,7 +306,8 @@
    "look": {
     "build": "slim",
     "skin": 1,
-    "face": 4
+    "face": 4,
+    "mask": "horse"
    }
   },
   {
@@ -323,7 +334,8 @@
    "look": {
     "build": "regular",
     "skin": 0,
-    "face": 5
+    "face": 5,
+    "mask": "jackal"
    }
   },
   {
@@ -350,7 +362,8 @@
    "look": {
     "build": "regular",
     "skin": 2,
-    "face": 0
+    "face": 0,
+    "mask": "horse"
    }
   },
   {
@@ -377,7 +390,8 @@
    "look": {
     "build": "slim",
     "skin": 1,
-    "face": 1
+    "face": 1,
+    "mask": "jackal"
    }
   },
   {
@@ -404,7 +418,8 @@
    "look": {
     "build": "broad",
     "skin": 0,
-    "face": 2
+    "face": 2,
+    "mask": "owl"
    }
   },
   {
@@ -431,7 +446,8 @@
    "look": {
     "build": "slim",
     "skin": 5,
-    "face": 3
+    "face": 3,
+    "mask": "fox"
    }
   },
   {
@@ -458,7 +474,8 @@
    "look": {
     "build": "broad",
     "skin": 5,
-    "face": 4
+    "face": 4,
+    "mask": "horse"
    }
   },
   {
@@ -485,7 +502,8 @@
    "look": {
     "build": "regular",
     "skin": 2,
-    "face": 5
+    "face": 5,
+    "mask": "jackal"
    }
   },
   {
@@ -512,7 +530,8 @@
    "look": {
     "build": "regular",
     "skin": 1,
-    "face": 0
+    "face": 0,
+    "mask": "horse"
    }
   },
   {
@@ -539,7 +558,8 @@
    "look": {
     "build": "slim",
     "skin": 0,
-    "face": 1
+    "face": 1,
+    "mask": "jackal"
    }
   },
   {
@@ -566,7 +586,8 @@
    "look": {
     "build": "broad",
     "skin": 3,
-    "face": 2
+    "face": 2,
+    "mask": "owl"
    }
   },
   {
@@ -593,7 +614,8 @@
    "look": {
     "build": "slim",
     "skin": 0,
-    "face": 3
+    "face": 3,
+    "mask": "fox"
    }
   },
   {
@@ -620,7 +642,8 @@
    "look": {
     "build": "regular",
     "skin": 1,
-    "face": 4
+    "face": 4,
+    "mask": "horse"
    }
   },
   {
@@ -647,7 +670,8 @@
    "look": {
     "build": "slim",
     "skin": 3,
-    "face": 5
+    "face": 5,
+    "mask": "jackal"
    }
   },
   {
@@ -674,7 +698,8 @@
    "look": {
     "build": "broad",
     "skin": 0,
-    "face": 0
+    "face": 0,
+    "mask": "horse"
    }
   },
   {
@@ -701,7 +726,8 @@
    "look": {
     "build": "regular",
     "skin": 5,
-    "face": 1
+    "face": 1,
+    "mask": "jackal"
    }
   },
   {
@@ -728,7 +754,8 @@
    "look": {
     "build": "slim",
     "skin": 1,
-    "face": 2
+    "face": 2,
+    "mask": "owl"
    }
   },
   {
@@ -755,7 +782,8 @@
    "look": {
     "build": "regular",
     "skin": 3,
-    "face": 3
+    "face": 3,
+    "mask": "fox"
    }
   },
   {
@@ -782,7 +810,8 @@
    "look": {
     "build": "slim",
     "skin": 2,
-    "face": 4
+    "face": 4,
+    "mask": "horse"
    }
   },
   {
@@ -809,7 +838,8 @@
    "look": {
     "build": "broad",
     "skin": 4,
-    "face": 5
+    "face": 5,
+    "mask": "jackal"
    }
   }
  ]
