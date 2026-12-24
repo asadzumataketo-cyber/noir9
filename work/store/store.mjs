@@ -8,6 +8,9 @@ import { starterKit, starterEquipment, applyEquip, publicEquipment } from '../co
 const sha = s => createHash('sha256').update(s).digest('hex')
 const STARTER_KEY = 'starter:v1'
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4 }
+export const WALLET = { start: 10000, refill: 2000 }
+// 日本時間の日付(補充を1日1回にするため)
+const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)
 const NAMES = ['Orion', 'Sirius', 'Luna', 'Atlas', 'Nova', 'Leo', 'Vega', 'Rigel', 'Sol', 'Mira', 'Altair', 'Spica', 'Polaris', 'Zeno', 'Ares', 'Nero', 'Kronos', 'Io']
 
 export class Store {
@@ -181,6 +184,68 @@ export class Store {
       await c.query('insert into player_devices(player_id,secret_hash) values($1,$2)', [p.id, sha(secret)])
       return { token: p.public_id + '.' + secret }
     })
+  }
+
+  // 保有チップ(ゲーム内通貨)。はじめて読むときに初期の 10,000 を入れ、1日1回(日本時間)、2,000 未満なら 2,000 まで補充する
+  async wallet(playerId) {
+    return this.tx(async c => {
+      await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
+      let w = (await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0]
+      let chips = Number(w.chips)
+      const add = async (amount, kind, ref) => {
+        const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref) values($1,$2,$3,$4,$5) on conflict do nothing returning id', [playerId, amount, chips + amount, kind, ref])
+        if (t.rowCount) { chips += amount; await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [playerId, chips]) }
+      }
+      await add(WALLET.start, 'start', 'start:v1')
+      if (chips < WALLET.refill) await add(WALLET.refill - chips, 'refill', 'refill:' + jstDay())
+      return { chips }
+    })
+  }
+  // 支払い(参加費)。残高が足りなければ ok:false。同じ ref は1回だけ
+  async debit(playerId, amount, ref, kind = 'entry', event = null) {
+    await this.wallet(playerId)
+    return this.tx(async c => {
+      const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0].chips)
+      const dup = await c.query('select 1 from wallet_transactions where player_id=$1 and ref=$2', [playerId, ref])
+      if (dup.rowCount) return { ok: true, chips, dup: true }
+      if (chips < amount) return { ok: false, chips }
+      await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,$4,$5,$6)', [playerId, -amount, chips - amount, kind, ref, event])
+      await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [playerId, chips - amount])
+      return { ok: true, chips: chips - amount }
+    })
+  }
+  // 入金(払い戻し・賞金)。同じ ref は1回だけ
+  async credit(playerId, amount, ref, kind, event = null) {
+    return this.tx(async c => {
+      await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
+      const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0].chips)
+      const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,$4,$5,$6) on conflict do nothing returning id', [playerId, amount, chips + amount, kind, ref, event])
+      if (!t.rowCount) return { ok: true, chips, dup: true }
+      await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [playerId, chips + amount])
+      return { ok: true, chips: chips + amount }
+    })
+  }
+  // 賞金を配り終えた印。payouts は [{playerId, amount, place}]。印と入金を1つの処理で行い、2回目は何もしない
+  async settle(event, pool, entries, payouts) {
+    return this.tx(async c => {
+      const m = await c.query('insert into tourney_settlements(event,pool,entries) values($1,$2,$3) on conflict do nothing returning event', [event, pool, entries])
+      if (!m.rowCount) return false
+      for (const x of payouts) {
+        await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [x.playerId])
+        const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [x.playerId])).rows[0].chips)
+        const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,$4,$5,$6) on conflict do nothing returning id', [x.playerId, x.amount, chips + x.amount, 'prize', 't:' + event + ':prize:' + x.place, event])
+        if (t.rowCount) await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [x.playerId, chips + x.amount])
+      }
+      return true
+    })
+  }
+  // 起動時: 精算されていない大会(再起動で消えた大会)の参加費を払い戻す。走っている大会がない起動直後にだけ呼ぶ
+  async refundOrphans(before = new Date()) {
+    const r = await this.q(`select t.player_id,t.amount,t.ref,t.event from wallet_transactions t
+      where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event)
+      and not exists (select 1 from wallet_transactions x where x.player_id=t.player_id and x.ref=t.ref||':refund')`, [before])
+    for (const x of r.rows) await this.credit(x.player_id, -Number(x.amount), x.ref + ':refund', 'refund', x.event)
+    return r.rowCount
   }
 
   // 卓で他の人に見せる装備(共有する部位だけ)

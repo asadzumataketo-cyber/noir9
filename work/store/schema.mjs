@@ -111,6 +111,33 @@ create table if not exists admin_settings (
   updated_at timestamptz not null default now()
 );
 `],
+  ['002_wallet_tournament_prizes', `
+-- 保有チップ(ゲーム内通貨)。換金・購入はしない。残高は0未満にならない
+create table if not exists wallets (
+  player_id bigint primary key references players(id),
+  chips bigint not null default 0 check (chips >= 0),
+  updated_at timestamptz not null default now()
+);
+-- 出入りの記録。(本人, 理由キー) で一意なので、同じ支払い・払い戻し・賞金を2回流しても1件
+create table if not exists wallet_transactions (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references players(id),
+  amount bigint not null,          -- 入金は正、支払いは負
+  balance bigint not null,         -- 処理後の残高
+  kind text not null,              -- start / refill / entry / refund / prize
+  ref text not null,               -- 例: t:ABCD2345:entry:1
+  event text,                      -- トーナメントのコード
+  created_at timestamptz not null default now(),
+  unique (player_id, ref)
+);
+-- 賞金の精算が済んだトーナメント(サーバーの再起動で消えた大会の参加費を払い戻すのに使う)
+create table if not exists tourney_settlements (
+  event text primary key,
+  pool bigint not null,
+  entries int not null,
+  settled_at timestamptz not null default now()
+);
+`],
   // BOT の戦績と成長(bots/growth.mjs)。列を足すだけで、今のデータは消さない
   ['002_bot_growth', `alter table bot_profiles add column if not exists growth jsonb not null default '{}'::jsonb;`],
 ]

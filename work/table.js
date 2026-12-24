@@ -252,7 +252,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  // 本人の NOIR9-Regalia の黒曜チップ(OnyxTable.glb、直径39mm、縁に金の象嵌9つと中央の9)。高・中で使う。
  // 地の色は額面ごとに変えて見分けられるようにし、金の象嵌は全額面で共通。低画質と読み込み失敗時は今のクレイチップのまま
  // 見本の比較用に localStorage.noirChip で 'clay'(今のまま)・'onyx'(全部黒曜)・'jewel'(額面ごとの地色)を選べる
- {const style=localStorage.noirChip||'jewel'
+ {const style=localStorage.noirChip||'clay'   // 本人「前の色のほうかっこいい」(12/24)で既定はクレイチップに戻した
  if(style!=='clay'&&level()!=='low')new GLTFLoader().load(asset('art/onyx-chip.glb'),g=>{let parts=[];g.scene.updateMatrixWorld(true);g.scene.traverse(o=>{if(o.isMesh)parts.push(o)});if(parts.length<2)return
   // 1つのメッシュが金と黒の2つに分かれて届くので、まとめて1つの形(材質2つ)にする
   let keep=n=>{let q=parts[n].geometry.clone().applyMatrix4(parts[n].matrixWorld);for(let a of Object.keys(q.attributes))if(a!=='position'&&a!=='normal')q.deleteAttribute(a);return q}
