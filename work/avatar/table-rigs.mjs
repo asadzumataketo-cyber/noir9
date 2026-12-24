@@ -44,9 +44,33 @@ function mergeRig(root) {
 
 
 // サーバーが姿を送らない古い版や練習モード用: 名前から毎回同じ姿にする
-const fallback = name => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { mask: ['horse', 'jackal', 'owl', 'fox'][h % 4], cloth: ['suit', 'jacket', 'tank'][(h >>> 4) % 3], dye: 1 + ((h >>> 8) % 8), base: null } }
+const fallback = name => { let h = 0; for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return { mask: ['horse', 'jackal', 'owl', 'fox'][h % 4], cloth: ['suit', 'jacket', 'tank'][(h >>> 4) % 3], dye: 1 + ((h >>> 8) % 8), base: null, auto: true } }
 const MERGE = typeof localStorage === 'undefined' || localStorage.noirRigMerge !== '0'   // 比較用に 0 でまとめない
 const FWD = .24   // 会場の座標(m)で前へ出す量
+const MASK4 = ['horse', 'jackal', 'owl', 'fox']
+// 仮面を選んでいない人(BOTも)は、同じ仮面が卓に偏らないよう並べ替える。
+// 自分で選んだ仮面はそのまま。それ以外は本来の仮面を優先し、すでに多い仮面なら一番少ない仮面に替える(席の順で決まるので毎回同じ)
+function spread(s) {
+  const out = new Map(), count = { horse: 0, jackal: 0, owl: 0, fox: 0 }, auto = []
+  const seats = s.seats.filter(p => p.seat !== s.me).sort((a, b) => ((a.seat - s.me + 9) % 9) - ((b.seat - s.me + 9) % 9))
+  for (const p of seats) { const l = { ...(p.rig || fallback(p.name || String(p.seat))) }; out.set(p.seat, l); if (l.auto) auto.push(l); else count[l.mask]++ }
+  const cap = Math.ceil(seats.length / 4)
+  for (const l of auto) {
+    if (count[l.mask] >= cap) l.mask = MASK4.reduce((m, x) => count[x] < count[m] ? x : m, MASK4[(MASK4.indexOf(l.mask) + 1) % 4])
+    count[l.mask]++
+  }
+  return out
+}
+// 会場の照明は上と奥からなので、卓の向こうの人物の顔が暗く沈む。卓用に絵の素材だけ少し明るくする(更衣室には影響しない)
+const LIFT = { color: 1.45, glow: .22 }, lifted = new Map()
+function lift(root) {
+  root.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.name.startsWith('Dye')) return
+    const m = o.material; let b = lifted.get(m.uuid)
+    if (!b) { b = m.clone(); b.color?.multiplyScalar(LIFT.color); if (b.emissive && b.map) { b.emissive.setScalar(LIFT.glow); b.emissiveMap = b.map } lifted.set(m.uuid, b); lifted.set(b.uuid, b) }
+    o.material = b
+  })
+}
 export function tableRigs({ scene, base, K }) {
   let data = null, loading = null, rigs = [], on = false, busyUntil = 0, prev = { no: null, labels: {}, phase: null }
   const tmpP = new T.Vector3(), tmpQ = new T.Quaternion()
@@ -68,6 +92,7 @@ export function tableRigs({ scene, base, K }) {
       else r.p.wear(look.mask, look.cloth)
       r.p.root.traverse(o => { if (o.isMesh) o.castShadow = false })
       if (MERGE) mergeRig(r.p.root)
+      lift(r.p.root)
       r.key = key
     }
     const c = look ? (DYES[look.dye] || look.base || null) : null
@@ -91,10 +116,10 @@ export function tableRigs({ scene, base, K }) {
     // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
     update(s, guests) {
       if (!on || !data || !s?.seats || s.me == null) return
-      const seen = new Set()
+      const seen = new Set(), looks = spread(s)
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
-        seen.add(k); const r = ensure(k, guests?.[k], p.rig || fallback(p.name || String(k))); if (r) r.p.root.visible = true
+        seen.add(k); const r = ensure(k, guests?.[k], looks.get(p.seat)); if (r) r.p.root.visible = true
       }
       for (let k = 1; k < 9; k++) if (rigs[k] && !seen.has(k)) rigs[k].p.root.visible = false
       const fresh = s.no !== prev.no
