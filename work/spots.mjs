@@ -5,7 +5,7 @@
 // tableSpots(s) が返すもの(s はサーバーの卓の状態。seats と me があればよい):
 //   seats[席番号] = {hand, stack, bet, button, allin, muck, k}
 //     hand:   手札2枚の中心 {x,z,yaw}(yaw は持ち主の方を向く角度。札の幅 w と奥行き d も付ける)
-//     stack:  持っているチップの基準点と向き {x,z,tan,rad}(rad は卓の中央へ向く単位ベクトル、tan は持ち主から見て左)
+//     stack:  持っているチップの基準点と向き {x,z,tan,rad}(rad は卓の中央へ向く単位ベクトル、tan は手札から山へ向かう向き。自分と左半分の席は持ち主の左、右半分の席は右)
 //     bet:    賭けたチップ {x,z,tan,rad}(手札より中央寄り)
 //     button: ディーラーボタンの中心 {x,z}(持ちチップの前、手札とチップの間の空いた所)
 //     allin:  ALL IN の印の中心 {x,z}(持ちチップの場所。オールインの人は持ちが0)
@@ -40,12 +40,15 @@ const add=(p,v,s)=>({x:p.x+v.x*s,z:p.z+v.z*s})
 function frame(p){let l=Math.hypot(p.x,p.z)||1,rad={x:-p.x/l,z:-p.z/l};return {rad,tan:{x:rad.z,z:-rad.x}}}   // tan: 中央を向いて座る人の左
 
 export function seatSpots(k){
- let E=edge(k),f0=frame(E),{rad,tan}=f0
+ let E=edge(k),f0=frame(E),{rad}=f0
+ // 持ちチップは自分(画面の手前)から遠い側に置く: 左半分の席(1〜4)と自分は持ち主の左、右半分の席(5〜8)は持ち主の右。
+ // こうすると右どなりの席のチップが自分の右手の前に来ず、相手のものと分かる
+ let side=k>=6?-1:1,tan={x:f0.tan.x*side,z:f0.tan.z*side}
  let hand=at(E,F.hand),yaw=Math.atan2(hand.x,hand.z)
  // 持っているチップ: 手札の左に並べる。手札と山の間を少し空ける
  let stack=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+R+.08)
  let bet=at(E,F.bet)
- let button=add(at(E,F.button),tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)、賭けの山の左
+ let button=add(at(E,F.button),k===6?f0.tan:tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)。6番目の席だけは、隣の5番目の山と重ならないよう反対側
  let allin=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+MARK+.08)   // オールインした人は持ちチップが0なので、その場所に置く   // 賭けの山(横は最大3本)の右
  return {k,hand:{...hand,yaw,w:CARD.w+CARD.gap,d:CARD.d},stack:{...stack,tan,rad},bet:{...bet,tan,rad},button,allin,muck:{...MUCK}}
 }

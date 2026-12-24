@@ -367,6 +367,7 @@ function draw(v){
  else if(t?.race&&t.race.level===t.level&&raceSeen!==t.race.level&&!fresh){raceSeen=t.race.level;if(old)race(t.race)}
  let role=winner?.rank
  $('banner').innerHTML='<b>'+(v.runout?(v.squeeze?'RIVER…':'ALL IN'):end?((role==='ロイヤルフラッシュ'?'♛ ':'')+(role?(wins[0].tie?'引き分け　':'')+role:'フォールド決着')):t?.over?'TOURNAMENT OVER':t?.onBreak?'BREAK':v.phase==='wait'?(t&&!t.started?'TOURNAMENT':'WAITING FOR PLAYERS'):turn?turn.name+' の番':'')+'</b><span id="time"></span>'
+ $('banner').classList.toggle('mine',!!mine&&!end&&!v.runout)   // 自分の番は下の帯に出すので、ここには出さない
  // 練習モードの目安(AIが同じ場面でどうするか)。対人戦ではサーバーが送らない
  if(mine&&t?.guide&&opts.guide!==false){let g=t.guide,pc=x=>Math.round(x*100)+'%';txt('street','目安: '+g.action+'　勝率 約'+pc(g.eq)+(g.need?'　必要 '+pc(g.need)+(g.bf>1.05?'(チップだけなら '+pc(g.chip)+'、BF '+g.bf.toFixed(2)+')':''):''))}
  if(end&&wins.length)txt('street',winnersText(wins))
@@ -397,6 +398,7 @@ function tick(){
  let sec=Math.max(0,Math.ceil((deadline-Date.now())/1000))
  txt('time',s.phase==='play'?sec+' 秒　／　25 秒':t?.h4h&&s.phase==='end'&&!s.ms?'ハンドフォーハンド　他の卓を待っています':s.ms?(t?.onBreak?'再開まで ':s.phase==='wait'?'配札まで ':'次のハンドまで ')+sec+' 秒':t?.over?'お疲れさまでした':t&&!t.started?'エントリー '+t.entries+' 人':'参加者を待っています')
  $('clock').style.transform='scaleX('+(s.phase==='play'?sec/25:0)+')'
+ if($('now')?.className==='mine'&&s.phase==='play')$('now').innerHTML='あなたの番<small>残り '+sec+' 秒</small>'   // 自分の番の残り時間は下の帯に
 }
 setInterval(tick,250)
 if(/^#[A-Z2-9]{8}$/.test(location.hash))join(location.hash.slice(1))
