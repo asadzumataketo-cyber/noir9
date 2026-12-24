@@ -1,0 +1,70 @@
+/* 操作バー(本人の試作 NOIR9-Actions をもとに、2026-12-25)。画面の下いっぱいの黒い帯に、自分の絵・名前・チップ・手番と、フォールド/コール/レイズを並べる。
+   卓(#game)の中だけに効く。練習モード(NOIR.html)は今のまま */
+#game{--bar:clamp(54px,18dvh,92px);--gap:clamp(6px,1vw,14px)}
+#game footer{pointer-events:none}
+#game #bar{position:absolute;left:0;right:0;bottom:0;height:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)));display:flex;align-items:center;gap:var(--gap);padding:7px max(2.7vw,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(2.7vw,env(safe-area-inset-left));background:linear-gradient(180deg,#141619,#08090c);border-top:1px solid #b5955f;box-shadow:0 -6px 16px #070a0aba;pointer-events:auto;font:600 14px/1.1 system-ui,sans-serif;color:#fff9e9;font-variant-numeric:tabular-nums;z-index:20;user-select:none;-webkit-user-select:none}
+#game #bar .me{display:flex;align-items:center;gap:1vw;flex:1;min-width:0;height:100%}
+#game #bar .avatar{position:relative;height:calc(var(--bar) - 14px);aspect-ratio:1;flex-shrink:0;border-radius:50%;border:1px solid #967649;background:linear-gradient(#342d20,#1d1914);display:grid;place-items:center}
+#game #bar .avatar img{width:96%;height:96%;border-radius:50%;object-fit:cover}
+#game #dealer{position:absolute;bottom:-3px;right:-4px;font:800 12px/18px Georgia;font-style:normal;text-align:center;background:#f8e2ae;color:#221a11;border:1px solid #100d07;border-radius:50%;width:18px;height:18px}
+#game #bar .who{display:grid;gap:4px;min-width:0;margin-left:3px}
+#game #myname{color:#d7c8ae;font-size:clamp(10px,1.42vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game #mycash{display:flex;align-items:center;gap:6px;font:bold clamp(16px,2.4vw,28px)/1 Arial;color:#fff9e9}
+#game #mycash:before{content:'';width:12px;height:12px;flex-shrink:0;border:2px dashed #edd49d;box-shadow:0 0 0 1px #947545,inset 0 0 0 2px #52401f;border-radius:50%;background:#a47835}
+#game #now{margin-left:auto;margin-right:1.1vw;color:#f6db9d;font-size:clamp(10px,1.4vw,16px);text-align:center;display:grid;gap:7px;max-width:14vw;line-height:1.25;overflow:hidden}
+#game #now:not(:empty):before{content:'';height:2px;background:linear-gradient(90deg,transparent,#f0c986 30%,#f0c986 70%,transparent)}
+#game #now.mine{font-weight:700}
+#game #actions,#game #edit,#game #next{position:static;width:61%;flex-shrink:0;display:grid;gap:var(--gap);height:calc(var(--bar) - 14px);margin:0;padding:0;background:none;border-radius:0;pointer-events:auto}
+#game #actions{grid-template-columns:1fr 1.15fr 1.08fr}
+#game #edit{grid-template-columns:1fr 2.25fr}
+#game #actions[hidden],#game #edit[hidden],#game #next[hidden],#game #sheet[hidden]{display:none!important}
+#game .key{--cut:9px;--shape:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));clip-path:var(--shape);position:relative;height:100%;min-height:0;margin:0;padding:0 4px;border:0;border-radius:0;display:flex;justify-content:center;align-items:center;gap:clamp(4px,1vw,13px);background:linear-gradient(135deg,var(--dim),var(--edge) 28%,var(--dim) 62%,var(--edge));color:#fff9e9;font:750 clamp(13px,2vw,24px)/1 system-ui,sans-serif;letter-spacing:.015em;isolation:isolate;white-space:nowrap;box-shadow:none;text-shadow:none;cursor:pointer;touch-action:manipulation;transition:transform .1s,filter .1s}
+#game .key:before,#game .key:after{content:'';position:absolute;inset:1px;clip-path:var(--shape);z-index:-1;background:linear-gradient(125deg,#ffffff13,transparent 35%),linear-gradient(175deg,var(--top),var(--base));box-shadow:inset 0 1px #ffffff42,inset 0 -4px #0003}
+#game .key:after{inset:auto 21% 3px;height:1px;background:linear-gradient(90deg,transparent,var(--edge),transparent);box-shadow:none}
+#game .key:active:not(:disabled){transform:translateY(2px);filter:brightness(.88)}
+#game .key:disabled{opacity:.48;cursor:default}
+#game .key svg{width:clamp(20px,3.3vw,40px);height:auto;flex-shrink:0}
+#game .key strong{font:800 clamp(18px,2.9vw,34px)/1 Arial;letter-spacing:-.04em}
+#game .key.red{--top:#49222b;--base:#27151b;--edge:#e19e94;--dim:#733b40;color:#ffccc2}
+#game .key.green{--top:#146351;--base:#06392f;--edge:#9be1bd;--dim:#317966}
+#game .key.gold{--top:#ffe7af;--base:#c99548;--edge:#fff0c3;--dim:#be893a;color:#20180b}
+#game .key.gold:before{background:linear-gradient(115deg,#bc873f 0%,#f7d995 29%,#ffe9ba 48%,#e7bd72 80%,#c99349);box-shadow:inset 0 1px #fff9d4,inset 0 -4px #83521b88}
+#game .key.danger{--top:#9e3438;--base:#6b1929;--edge:#ffc99b;--dim:#b04b3d;color:#fff4ea}
+#game .key.danger:before{background:linear-gradient(125deg,#ffffff13,transparent 35%),linear-gradient(175deg,var(--top),var(--base))}
+#game #next{display:flex;font-size:clamp(12px,1.8vw,22px)}
+/* 金額パネル: 帯の右上に出す */
+#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 9px);right:max(2.7vw,env(safe-area-inset-right));width:clamp(240px,32vw,380px);border:1px solid #ae9060;border-radius:16px;padding:6px 10px 8px;background:linear-gradient(155deg,#28251f,#101315 45%,#101514);box-shadow:0 10px 30px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 14px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#game #sheet .amount{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#game #sheet .adjust{font:24px/1 Arial;width:44px;height:44px;min-height:0;padding:0;color:#efd39a;background:#ffffff09;border:1px solid #ac925977;border-radius:10px}
+#game #sheet .adjust:disabled{opacity:.4}
+#game #sheet label{display:grid;gap:2px;text-align:center;color:#d5c6a6;font-size:11px}
+#game #amt{font:bold 26px/1 Arial;color:#ffe0a1}
+#game #presets{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+#game #presets button{font:700 13px/1 Arial;height:36px;min-height:0;padding:0;border-radius:8px;border:1px solid #ffffff24;background:#ffffff08;color:#fff9e9}
+#game #presets button:last-child{font-size:11px;color:#ffaf9c;border-color:#cc695979}
+#game #presets button[aria-pressed=true]{background:#eed095;color:#201708}
+#game #presets button:disabled{opacity:.35}
+#game #slide{display:block;width:100%;appearance:none;-webkit-appearance:none;height:40px;margin:0;background:transparent;cursor:pointer;touch-action:none}
+#game #slide::-webkit-slider-runnable-track{height:5px;border-radius:6px;background:linear-gradient(to right,#e6bc73 var(--pos,0%),#4b4840 var(--pos,0%))}
+#game #slide::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin-top:-11px;border-radius:50%;background:radial-gradient(circle,#ffedc5 23%,#946128 26%,#dea451 35%,#fff3cc 43%,#c6873b 68%);box-shadow:0 2px 5px black}
+#game #slide::-moz-range-track{height:5px;border-radius:6px;background:#4b4840}
+#game #slide::-moz-range-progress{height:5px;border-radius:6px;background:#e6bc73}
+#game #sum{text-align:center;color:#dbd4c6;font-size:12px;padding:6px 0 1px}
+/* 帯の分だけ上へ: 手札・下の情報・残り時間。名前と手番は帯に入るので、元の表示は隠す */
+#game #hand{top:calc(100% - var(--bar) - var(--w) * 1.42 - .6cqh)}
+#game #hero{opacity:0;pointer-events:none}
+#game #status{display:none}
+#game #info,#game #game #info{bottom:calc(var(--bar) + 1.4cqh)}
+#game #clock{top:auto;bottom:calc(var(--bar) + 5.5cqh)}
+@media(max-width:740px){#game #now{display:none}#game #actions,#game #edit,#game #next{width:66%}#game .key svg{width:20px}#game #sheet{right:1.5vw}}
+@media(max-width:610px){#game #bar .avatar,#game .key svg{display:none}#game #actions,#game #edit,#game #next{width:73%}#game .key{font-size:13px}}
+@media(max-height:360px){#game #sheet{bottom:calc(var(--bar) + 3px)}#game #sum{font-size:11px}#game #slide{height:34px}#game #sheet .adjust{height:38px}}
+@media(prefers-reduced-motion:reduce){#game .key{transition:none}}
+/* 自分のスタンプ・吹き出しは自分の絵の上に、オールインの勝率は名前の下に */
+#game #mybub{position:absolute;left:50%;bottom:calc(100% + 6px);translate:-50% 0;pointer-events:none;white-space:nowrap}
+#game #mybub .bubble{position:static;display:inline-block;translate:none}
+#game #mywho .eq{display:block;position:relative;height:1.25em;min-width:5.2em;border-radius:.7em;background:rgba(0,0,0,.6);font:600 11px/1.25em system-ui;color:#f4e6c2;text-align:center;overflow:hidden;font-style:normal;isolation:isolate}
+#game #mywho .eq::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--p);background:linear-gradient(90deg,#6b5320,#b48b3c);opacity:.75;transition:width .5s;z-index:-1}
+#game #mywho .eq.lead{color:#fff6d8}
+/* 手札を上げた分、場札の下の「PRE-FLOP」などはポットと場札のあいだへ */
+#game #hand{--w:min(9.2cqw,11.4cqh)}

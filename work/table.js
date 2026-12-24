@@ -41,6 +41,8 @@ export function setup(el){
  // 本人が選んだ「案B」: 卓面から0.5(NOIR-Club の単位)の座った目線。卓の手前の縁から0.4ほど後ろ、下向き16°。
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
  const PITCHES=[.28,.391,.33],EYE={d:5.75,z:1.94,w:6.16}
+ // 画角の広さ(比較用。1 が今の画角、大きいほど広角。目線の高さは変えない)
+ const WIDE=Math.min(1.4,Math.max(.8,+localStorage.noirWide||1))
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
  let dealArm=null,flicks=[]
  const qa=new T.Quaternion(),ea=new T.Euler()
@@ -62,7 +64,7 @@ export function setup(el){
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
- function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();let k=renderScale(simple);r.setSize(Math.min(1750,w*k),Math.min(1400,h*k),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}draw()}
+ function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*WIDE/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();let k=renderScale(simple);r.setSize(Math.min(1750,w*k),Math.min(1400,h*k),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}draw()}
  // 奥のぼけ(重い)は画質「高」と「中」だけ。低とシンプルモードは普通に描く
  const useDof=()=>!simple&&level()!=='low'
  function draw(){
@@ -333,7 +335,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  // 画面上の文字・ボタン・他の席と重ならない場所を、席から中央へ向かう方向を中心に探す
  function rectOf(e){let b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom}}
  function obstacles(skip,loose){let list=[],$=id=>document.getElementById(id)
- for(let id of ['banner','pot','board','hand','hero','street','status','info','actions','next','top','flash']){if(loose&&(id==='status'||id==='info'))continue;let e=$(id);if(e&&!e.hidden&&e.getBoundingClientRect().width)list.push(rectOf(e))}
+ for(let id of ['banner','pot','board','hand','hero','street','status','info','actions','next','top','flash','bar','sheet']){if(loose&&(id==='status'||id==='info'))continue;let e=$(id);if(e&&!e.hidden&&e.getBoundingClientRect().width)list.push(rectOf(e))}
  for(let e of document.querySelectorAll('#seats .seat,#seat'))if(e!==skip&&e.getBoundingClientRect().width)list.push(box(e))
  return list}
  const hit=(a,list)=>list.some(b=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t)
@@ -374,7 +376,8 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let order=[...s.seats].sort((x,y)=>(x.seat===s.me)-(y.seat===s.me))
  for(let p of order){
  let st
- if(p.seat===s.me){let h=$('hand').getBoundingClientRect(),hero=$('hero').getBoundingClientRect();st=h.width?search(h.left-.02*el.clientWidth,h.bottom-.04*innerHeight,[0,14,28,44,62],obstacles(null),su,su*.8,taken):null;st=st||ground(hero.left-20,hero.top)}
+ if(p.seat===s.me){let h=$('hand').getBoundingClientRect(),hero=$('hero').getBoundingClientRect();let bar=$('bar')?.getBoundingClientRect(),hy=bar?.height?Math.min(h.bottom-.04*innerHeight,bar.top-.09*innerHeight):h.bottom-.04*innerHeight   // 操作バーがあるときは、その上に積む
+ st=h.width?search(h.left-.02*el.clientWidth,hy,[0,14,28,44,62],obstacles(null),su,su*.8,taken):null;st=st||(bar?.height&&h.width?ground(h.left-.05*el.clientWidth,hy):ground(hero.left-20,hero.top))}
  else{let e=seatEl(p);st=e&&fromBox(e,taken,su)}
  if(!st)continue
  clampIn(st,1.08);let f=frame3(st,center);a['S'+p.seat]=f

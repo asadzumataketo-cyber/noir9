@@ -206,14 +206,46 @@ $('history').onclick=()=>{
  txt('log',[(s.phase==='play'?'現在のハンド\n'+s.logs.join('\n'):''),...historyLog].filter(Boolean).join('\n\n')||'まだ記録はありません')
 }
 $('cam').onclick=()=>{angle=(angle+1)%3;roomAngle(angle);table?.angle?.(angle);$('club').style.scale=[1,1.1,1.04][angle]}
-$('fold').onclick=()=>{haptic();send('fold')};$('call').onclick=()=>{haptic();send('call')}
-$('raise').onclick=()=>{
- let {min,max,call}=s.limits,p=s.seats.find(p=>p.seat===s.me)
- dialog('<h2 id="amt"></h2><input type="range" id="range" min="'+min+'" max="'+max+'" value="'+min+'"><div class="row"><button id="half">½ POT</button><button id="full">POT</button><button id="all">ALL IN</button></div><p id="cost"></p><button id="confirm" class="gold">確定</button>')
- let r=$('range');r.oninput=()=>{txt('amt','合計 '+fmt(+r.value));txt('cost','追加 '+fmt(r.value-p.bet)+'　残り '+fmt(max-r.value))};r.oninput()
- for(let [id,k] of [['half',.5],['full',1],['all',100000]])$(id).onclick=()=>{r.value=Math.min(max,p.bet+call+Math.round((call+s.pot)*k));r.oninput()}
- $('confirm').onclick=()=>{haptic(+r.value>=+r.max?'heavy':'light');send('raise',+r.value);modal.close()}
+// 操作バー(本人の試作 NOIR9-Actions をもとに)。金額と可否はサーバーの limits、送る命令は今までと同じ fold / call / raise。
+// 押したら次の状態が届くまで二度押しできない(サーバーも seq で重複を弾く)。オールインは2回押して確定
+let acted=-1,sheetOn=false
+const key=(id,label,num)=>{$(id).querySelector('span').innerHTML=esc(label)+(num!=null?' <strong>'+fmt(num)+'</strong>':'')}
+const once=f=>()=>{if(!s?.limits||acted===s.seq)return;acted=s.seq;haptic();f()}
+$('fold').onclick=once(()=>{sheet(false);send('fold')});$('call').onclick=once(()=>{sheet(false);send('call')})
+function sheet(on){
+ sheetOn=on;$('sheet').hidden=$('edit').hidden=!on;$('actions').hidden=on||!s?.limits
+ if(!on||!s?.limits)return
+ let {min,max,call}=s.limits,me=s.seats.find(p=>p.seat===s.me),posted=me?.bet||0,bb=s.t?.bb||20,step=Math.max(1,Math.round(bb/2)),pre=!s.board.length,high=posted+call
+ let act=call?'レイズ':'ベット',amount=min,armed=false,until=performance.now()+300
+ const clamp=n=>Math.max(min,Math.min(max,Math.round(n)))
+ // プリフロップは今の賭け額(BB以上)の倍、フロップ以降はポットに対する割合。届かない額や持ち点を超える額は押せない
+ let base=Math.max(bb,high),pot=(s.pot||0)+call
+ let choices=pre?[['2×',2*base],['2.5×',2.5*base],['3×',3*base]]:[['33%',high+pot*.33],['50%',high+pot*.5],['75%',high+pot*.75],['POT',high+pot]]
+ choices.push(['ALL IN',max])
+ let box=$('presets');box.innerHTML=''
+ for(let [label,cost] of choices){let b=document.createElement('button');cost=Math.round(cost);b.textContent=label;b.dataset.cost=cost;b.disabled=label!=='ALL IN'&&(cost<min||cost>max);b.onclick=()=>update(Math.min(cost,max));box.append(b)}
+ let r=$('slide');r.disabled=max===min
+ function update(n,drag){
+  amount=clamp(n);armed=false
+  txt('amt',fmt(amount));txt('sum','追加 '+fmt(amount-posted)+'　／　残り '+fmt(max-amount))
+  if(!drag)r.value=max===min?1000:1000*Math.sqrt((amount-min)/(max-min))
+  r.style.setProperty('--pos',r.value/10+'%')
+  $('minus').disabled=amount===min;$('plus').disabled=amount===max
+  box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!b.disabled&&+b.dataset.cost===amount))
+  $('send2').className='key '+(amount===max?'danger':'gold');key('send2',(amount===max?'オールイン':act)+'　'+fmt(amount))
+ }
+ r.oninput=()=>update(+r.value===1000?max:Math.min(max-1,min+Math.round((max-min)*(r.value/1000)**2/step)*step),true)
+ $('minus').onclick=()=>update(amount-step);$('plus').onclick=()=>update(amount+step)
+ $('send2').onclick=()=>{
+  if(performance.now()<until||!s?.limits||acted===s.seq)return
+  if(amount===max&&!armed){armed=true;key('send2','全額を確定　'+fmt(max));until=performance.now()+350;haptic();return}
+  acted=s.seq;haptic(amount===max?'heavy':'light');send('raise',amount);sheet(false);$('actions').hidden=true
+ }
+ update(pre?Math.max(min,2.5*base):Math.max(min,high+pot*.5))
 }
+$('raise').onclick=()=>{if(s?.limits&&acted!==s.seq)sheet(true)}
+$('back2').onclick=()=>sheet(false)
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOn)sheet(false)})
 // オールインのあと、残りの場札を1枚ずつ見せる(手札を先に公開)。最後の1枚は、逆転の目があるときだけゆっくりめくる。
 // 場札が出そろうまで勝者・精算・チップの移動は見せない。途中で届いた状態は最後にまとめて描く。
 function receive(v){
@@ -239,7 +271,7 @@ function receive(v){
 function showdown(me,old,v,base,live,peel){
  let hidden={...base,seats:old.seats.map(p=>({...p}))},n=old.board.length,hands=live.map(p=>p.cards),seats=live.map(p=>p.seat),M=document.querySelector('main')
  let at=(ms,fn)=>setTimeout(()=>{if(stage===me)fn()},ms)
- let node=seat=>seat===s.me?$('hero'):$('seats').children[((seat-s.me+9)%9)-1]
+ let node=seat=>seat===s.me?$('mywho'):$('seats').children[((seat-s.me+9)%9)-1]
  let eq=board=>{let e=equity(hands,board);seats.forEach((st,i)=>{let o=node(st);if(!o)return;let b=o.querySelector('.eq')||o.appendChild(document.createElement('i'));b.className='eq'+(e[i]>=50?' lead':'');b.style.setProperty('--p',e[i]+'%');b.textContent=e[i]+'%'})}
  let shown=old.board,step=(board,extra={})=>{shown=board;draw({...base,board,...extra});eq(board)}
  let d=new ShowdownDirector((phase,se)=>{
@@ -267,7 +299,7 @@ function showdown(me,old,v,base,live,peel){
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
  let old=s;s=v;try{fromMulti(old,v)}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=Date.now()+v.ms;show('game')
- if(!old||v.no!==old.no||v.seq!==old.seq){if($('range')||v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
+ if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
  let potWinners=v.pots.filter(p=>!p.refund).flatMap(p=>p.winners)
@@ -297,6 +329,7 @@ function draw(v){
  v.chipKey=chipKey
  $('pot').innerHTML='<small>POT</small>'+fmt(v.pot)
  txt('street',v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][v.board.length]:'NO LIMIT  •  HOLD’EM')
+ $('mybub').innerHTML=bubble(me.emote)
  $('hero').innerHTML=bubble(me.emote)+'<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
  txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='bot'?'BOT戦':v.mode==='human'?'人だけの卓':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
  let t=v.t;$('tbar').hidden=!t?.started
@@ -306,9 +339,12 @@ function draw(v){
  let status=t?.out?(t.out===1?'優勝':t.out+'位で敗退'):t&&!t.started?'開始を待っています':t?.onBreak&&!me.active?'休憩中':!me.active?'次のハンドから参加':me.fold?'フォールド':me.label==='ALL IN'?'オールイン':mine?'あなたの番':turn?turn.name+' の番':''
  let rank=me.cards&&v.board.length>=3&&!me.fold?score([...me.cards,...v.board]).name:''
  txt('status',end?(me.won?'受取 '+fmt(me.won)+'　':'')+(rank||status):[status,rank].filter(Boolean).join('　・　'))
- $('actions').hidden=!mine;$('next').hidden=mine
+ txt('now',end?(me.won?'受取 '+fmt(me.won):rank||status):status);$('now').className=mine?'mine':''
+ txt('myname',me.name+'（自分）');txt('mycash',fmt(me.cash));$('dealer').hidden=v.button!==v.me
+ if(!mine||old?.seq!==v.seq||old?.no!==v.no)sheet(false)
+ $('actions').hidden=!mine||sheetOn;$('next').hidden=mine
  if(mine){
- txt('call',v.limits.call?'コール '+fmt(v.limits.call):'チェック');$('raise').disabled=!v.limits.can;txt('raise',v.limits.min===v.limits.max?'オールイン':'レイズ')
+ key('call',v.limits.call?'コール':'チェック',v.limits.call||null);$('raise').disabled=!v.limits.can;key('raise',v.limits.min===v.limits.max?'オールイン':v.limits.call?'レイズ':'ベット')
  if(old?.turn!==v.me)note(784)
  }
  let buy=!t&&me.cash===0&&(end||!me.active)
