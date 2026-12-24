@@ -10,8 +10,9 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 // 設計図 Noir-A01 の円卓は Ø2200 の正円(1単位 ≈ 180mm、半径6.1)。席の中心は半径1490mm ≈ 8.3
 // 卓は本人の NOIR-Club の楕円(横5.84m×奥3.84m)に合わせて横長。会場が読めない時の自前の卓も同じ形
 const SX=1.52,SEAT_R=8.3
-// NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置(NOIR-Host と同じ、卓の中心が原点、単位は NOIR-Club のまま)。伏せた手札はこの6割の所の卓の上に置く
-const GUEST_AT=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]],K_CLUB=6.1/1.92
+// NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置と、卓の上の置き場所(手札・チップ・ポット・場の札・ボタン)は spots.mjs にまとめた
+import {GUEST_AT,K_CLUB,tableSpots,seatSpots,columnsAt,maxHeight,boardSpots,MUCK} from './spots.mjs'
+const BOARD_AT=boardSpots()
 import {simple} from './fx.mjs'
 import {sfxAt} from './audio.mjs'
 import {renderScale,useShadows,onQuality,level,asset,frameSample} from './mobile.mjs'
@@ -130,7 +131,15 @@ export function setup(el){
  let guests=null,guestRoot=null,heroRoot=null
  // 本人の NOIR9-Rig(骨格つきキャラ)。画質「中」以上で、会場の Guest の位置に座らせる(読めない時と「低」は今の人物のまま)
  const rigsT=tableRigs({scene,base:asset('avatars/'),K:K_CLUB}),rigWanted=()=>!simple&&level()!=='low'&&localStorage.noirRig!=='0'
- window.__noirRigs=rigsT;window.__noirInfo=()=>{r.info.autoReset=false;r.info.reset();r.render(scene,cam);r.info.autoReset=true;let o={calls:r.info.render.calls,tris:r.info.render.triangles};if(useDof())composer.render();return o}   // 試験用(描いている人数と三角形の数)
+ window.__noirRigs=rigsT;window.__noirOverlap=()=>{   // 試験用: 画面の上で、チップの山・ボタンが自分の手札(#hand)と場の札に重なっていないか
+ let rb=r=>({l:Math.min(...r.map(p=>p[0])),r:Math.max(...r.map(p=>p[0])),t:Math.min(...r.map(p=>p[1])),b:Math.max(...r.map(p=>p[1]))}),P=(x,y,z)=>screen(new T.Vector3(x,y,z))
+ let hb=document.getElementById('hand').getBoundingClientRect(),hand={l:hb.left,r:hb.right,t:hb.top,b:hb.bottom},th=+(localStorage.noirBoardTilt??.34),out=[]
+ let boards=[...document.querySelectorAll('#board .card')].map((c,i)=>{let b=BOARD_AT[i],h=b.d/2,w=b.w/2;return rb([[-w,0],[w,0]].flatMap(([dx])=>[P(b.x+dx,.012,b.z+h),P(b.x+dx,2*h*Math.sin(th),b.z+h-2*h*Math.cos(th))]))})
+ let things=piles.map(c=>rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(c.at.x+sx*R,0,c.at.z+sz*R),P(c.at.x+sx*R,c.h,c.at.z+sz*R)]))))
+ if(puck.visible)things.push(rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(puck.position.x+sx*.4,0,puck.position.z+sz*.4),P(puck.position.x+sx*.4,.13,puck.position.z+sz*.4)]))))
+ const hit=(a,b)=>a.l<b.r-1&&a.r>b.l+1&&a.t<b.b-1&&a.b>b.t+1
+ let names=piles.map(c=>c.k).concat(puck.visible?['ボタン']:[]);things.forEach((x,i)=>{if(hb.width&&hit(x,hand))out.push('手札と'+names[i]);boards.forEach((b,j)=>{if(hit(x,b))out.push('場の札'+j+'と'+names[i])})})
+ return {n:things.length,boards:boards.length,out}};window.__noirPick=(x,y)=>{let rect=el.getBoundingClientRect();v2.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2);ray.setFromCamera(v2,cam);return ray.intersectObjects(scene.children,true).slice(0,4).map(h=>{let n=[],o=h.object;while(o){n.push(o.name||o.type);o=o.parent}return n.slice(0,4).join('<')+' @'+h.point.toArray().map(v=>v.toFixed(2)).join(',')})};window.__noirInfo=()=>{r.info.autoReset=false;r.info.reset();r.render(scene,cam);r.info.autoReset=true;let o={calls:r.info.render.calls,tris:r.info.render.triangles};if(useDof())composer.render();return o}   // 試験用(描いている人数と三角形の数)
  const hideGuestMeshes=v=>guests?.forEach(g=>g?.traverse(o=>{if(o.isMesh)o.visible=!v}))
  // 自分の腕の動き(NOIR-Nine の Hero Left / Right のキーを短くしたもの)。bet=チップの山がある左の手で前へ押す、peek=両手で手札をのぞく
  let arms=null,armAnim=[],armHand=null,armBet=0
@@ -148,8 +157,11 @@ export function setup(el){
  // 手番の情報から腕を動かす: 新しいハンドで手札が来たら両手でのぞく、自分の賭けが増えたら左手で押す
  // 視線の行き先: 相手の番はその席の方へ少し、ショーダウンでは卓の中央(場札と勝者へのチップ)へ少し身を乗り出す
  let leanIn=false,cineMode=null,pitchBase=PITCHES[0]
- function aimGoal(){let a=focusSeat==null?null:prevAn['S'+focusSeat];focGoal.set(0,0,0);goal=pitchBase+(cineMode==='low'?-.07:cineMode==='board'?-.03:0)
- if(cineMode==='board')focGoal.set(0,0,-.85);else if(cineMode==='low')focGoal.set(0,0,-.3);else if(leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
+ // 視点は動かさない(本人 Dec 25「ターン変わると画面ズレたり…が嫌」)。番の人へ寄せる・ハンドの終わりに中央へ寄る・場札で寄るのはやめた。
+ // オールインの低い視点だけ残す。前の動きに戻すときは localStorage.noirCamMove='1'
+ const CAM_MOVE=localStorage.noirCamMove==='1'
+ function aimGoal(){let a=focusSeat==null||!CAM_MOVE?null:prevAn['S'+focusSeat];focGoal.set(0,0,0);goal=pitchBase+(cineMode==='low'?-.07:CAM_MOVE&&cineMode==='board'?-.03:0)
+ if(CAM_MOVE&&cineMode==='board')focGoal.set(0,0,-.85);else if(cineMode==='low')focGoal.set(0,0,-.3);else if(CAM_MOVE&&leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  function armWatch(s){
  if(!s.seats||s.me==null)return
  let me=s.seats.find(p=>p.seat===s.me),bet=me&&!me.fold?me.bet||0:0
@@ -184,6 +196,11 @@ export function setup(el){
  if(hi||n==='Brushed brass'){o.material.envMapIntensity=.7;return}   // 画質「高」は本人の材質のまま
  o.material=new T.MeshLambertMaterial({color:c})})                     // 「中」は軽い材質
  g.scene.scale.setScalar(K);g.scene.position.y=-1.103*K;scene.add(g.scene);venue=clubRoom=g.scene;venueOn=clubOn=true
+ // 卓の手前左に残っていた飾りのチップの山(卓と同じ3Dデータの一部)は、自分のチップの置き場所と重なり目立つので、その三角形だけ消す。
+ // 卓面より上(y>0.03)で、自分の席の左手前(x≈-2.25, z≈4.35)の半径0.9に3つの頂点がすべて入る三角形が対象
+ {g.scene.updateMatrixWorld(true);let w=new T.Vector3(),cut=0;g.scene.traverse(o=>{if(!o.isMesh||!o.geometry.index)return;let pos=o.geometry.attributes.position,idx=o.geometry.index,arr=idx.array,inside=i=>{w.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);return w.y>.03&&Math.hypot(w.x+2.25,w.z-4.35)<.9}
+ for(let i=0;i<arr.length;i+=3)if(inside(arr[i])&&inside(arr[i+1])&&inside(arr[i+2])){arr[i+1]=arr[i+2]=arr[i];cut++}
+ if(cut)idx.needsUpdate=true});g.scene.userData.cut=cut}
  table.visible=false;railMeshes.forEach(o=>o.visible=false);chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
  // 本人の NOIR-Dealer: NOIR-Host.blend の置き方のまま、卓の奥(中心から2.31)の床に立たせる。仮面は顔を向ける動きに使う
  if(dealer){scene.remove(dealer);dealer=null}
@@ -370,24 +387,13 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  // 椅子は各席の表示の方向に置く(自分の椅子は画面の手前の外なので出さない)
  {let kids=[...($('seats')?.children||[])],dirs=[null];for(let e of kids){let b=e.getBoundingClientRect(),p=b.width?ground(b.left+b.width/2,b.top+b.height/2):null,[cx]=screen(new T.Vector3(0,0,0))
  let a=p&&p.z<6?Math.atan2(p.x,p.z):b.width?Math.PI+(b.left+b.width/2-cx)/el.clientWidth*2.4:null;dirs.push(a)}placeChairs(dirs)}
- taken=[];let su=GAP*2.6,bu=GAP*2.1
- let pot=$('pot').getBoundingClientRect(),q=pot.width&&search(pot.right+.06*el.clientWidth,pot.top+pot.height*.55,[0,14,28,44],obstacles(null),GAP*3.2,GAP*2.2,taken)
- a.P={pos:q||new T.Vector3(3.1,0,-3.4),rad:new T.Vector3(0,0,1),tan:new T.Vector3(1,0,0)}
- let order=[...s.seats].sort((x,y)=>(x.seat===s.me)-(y.seat===s.me))
- for(let p of order){
- let st
- if(p.seat===s.me){let h=$('hand').getBoundingClientRect(),hero=$('hero').getBoundingClientRect();let bar=$('bar')?.getBoundingClientRect(),hy=bar?.height?Math.min(h.bottom-.04*innerHeight,bar.top-.09*innerHeight):h.bottom-.04*innerHeight   // 操作バーがあるときは、その上に積む
- st=h.width?search(h.left-(bar?.height?.07:.02)*el.clientWidth,hy,[0,14,28,44,62],obstacles(null),su,su*.8,taken):null;st=st||(bar?.height&&h.width?ground(h.left-.05*el.clientWidth,hy):ground(hero.left-20,hero.top))}
- else{let e=seatEl(p);st=e&&fromBox(e,taken,su)}
- if(!st)continue
- clampIn(st,1.08);let f=frame3(st,center);a['S'+p.seat]=f
- if(p.bet&&s.phase!=='end')a['B'+p.seat]=frame3(near(st,taken,bu),center)
- }
- // ディーラーボタンは席の表示のすぐ横に置く
- let be=s.button==null||s.button<0?null:s.button===s.me?$('hero'):seatEl({seat:s.button})
- if(be&&be.getBoundingClientRect().width){let u=box(be),w=(u.r-u.l)/2;let q=search((u.l+u.r)/2,(u.t+u.b)/2,[w+10,w+22,w+36,w+52,w+70],obstacles(null),GAP*1.6,GAP*1.4,taken);if(!q&&s.button===s.me){let h=$('hand').getBoundingClientRect();if(h.width)q=search(h.right+.05*el.clientWidth,h.bottom-.075*innerHeight,[0,8,16,26],obstacles(null,true),GAP*1.3,GAP*1.1,taken)}
- if(!q&&s.button===s.me&&a['S'+s.me])q=a['S'+s.me].pos.clone().add(new T.Vector3(-GAP*2.4,0,GAP*.25))
- if(q)a.D=q}
+ // 置き場所は spots.mjs の決まった場所(本物の卓と同じ並び)。画面の文字の位置には左右されないので、番が変わっても動かない
+ let sp=tableSpots(s),V=(p,y=0)=>new T.Vector3(p.x,y,p.z),fr=(p,kind)=>({pos:V(p),rad:V(p.rad),tan:V(p.tan),kind})
+ a.P=fr(sp.pot,'P');a.spots=sp
+ for(let p of s.seats){let q=sp.seats[p.seat];if(!q)continue
+ a['S'+p.seat]=fr(q.stack,'S');a['H'+p.seat]=V(q.hand);a['A'+p.seat]=V(q.allin)
+ if(p.bet&&s.phase!=='end')a['B'+p.seat]=fr(q.bet,'B')}
+ let bq=s.button!=null&&s.button>=0&&sp.seats[s.button];if(bq)a.D=V(bq.button)
  }else{
  // AI練習・友達対戦(2人)
  let hero=$('hero'),opp=$('seat'),mk=(e,fb)=>{let p=e?.getBoundingClientRect().width?fromBox(e,[],GAP*2.6):null;return frame3(p||fb,center)}
@@ -407,7 +413,8 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296}
  let piles=[],taken=[],chips=new Map(),money={},shots=[],motion=false,prevAn={}
  function layout(s,animate){
- aim(true);showGuests(s);let amt=amounts(s),an=anchors(s);aim();if(animate)actWatch(s,an);else actPrev={no:s.no};let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
+ aim(true);showGuests(s);el.closest('main')?.classList.toggle('boardfelt',clubOn&&level()!=='low')   // 場の札を卓に置くときは、画面の空き枠(札の場所の目印)を出さない
+ let amt=amounts(s),an=anchors(s);aim();if(animate)actWatch(s,an);else actPrev={no:s.no};let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
  let down=Object.keys(money).filter(k=>(amt[k]||0)<money[k]&&chips.size)
  let fresh={},src=k=>{
  if(k[0]==='B'){let own='S'+k.slice(1);if(down.includes(own))return own}
@@ -417,11 +424,11 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  }
  const max=k=>k==='P'?12:k[0]==='B'?7:9
  for(let [k,n] of Object.entries(amt)){
- let f=an[k];if(!f||n<=0)continue;let cols=columns(n,max(k)),grow=n>(money[k]||0)
+ let f=an[k];if(!f||n<=0)continue;let cols=f.kind?columns(n,maxHeight(f.kind,n,h=>columns(n,h))):columns(n,max(k)),grow=n>(money[k]||0),at=f.kind?columnsAt(f.kind,{x:f.pos.x,z:f.pos.z,tan:f.tan,rad:f.rad},cols.length):null
  cols.forEach((col,ci)=>{
- let [px,pz]=pattern[ci%pattern.length],jx=(hash(k+ci)-.5)*.05,jz=(hash(k+'z'+ci)-.5)*.05
- let base=f.pos.clone().addScaledVector(f.tan,px*GAP+jx).addScaledVector(f.rad,pz*GAP+jz)
- targets.push(base);heights.push({at:base,h:col.h*H})
+ let [px,pz]=pattern[ci%pattern.length],jx=(hash(k+ci)-.5)*.03,jz=(hash(k+'z'+ci)-.5)*.03
+ let base=at?new T.Vector3(at[ci].x+jx,0,at[ci].z+jz):f.pos.clone().addScaledVector(f.tan,px*GAP+jx).addScaledVector(f.rad,pz*GAP+jz)
+ targets.push(base);heights.push({at:base,h:col.h*H,k})
  for(let j=0;j<col.h;j++){
  let id=k+':'+col.d+':'+(col.first+j),old=chips.get(id)
  let to=new T.Vector3(base.x+(hash(id+'x')-.5)*.022,j*H*1.004,base.z+(hash(id+'y')-.5)*.022),c={d:col.d,to,ry:hash(id)*6.28,start:0,from:null,id}
@@ -437,9 +444,9 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let extra=[],btn=s.seats?an['S'+s.button]:an[s.dealer?'Sme':'Sthem']
  puck.visible=!!btn
  let side=(f,k)=>{let [sx,sy]=screen(f.pos),[x1]=screen(f.pos.clone().add(new T.Vector3(1,0,0))),px=Math.abs(x1-sx);return search(sx,sy,[1.3,1.7,2.1,2.6].map(t=>t*px),obstacles(null),GAP*k,GAP*k*.9,taken)||f.pos.clone().addScaledVector(f.rad,GAP*1.5)}
- if(btn){puck.position.copy(an.D||side(btn,1.7));extra.push(puck.position)}
+ if(btn){puck.position.copy(an.D||side(btn,1.7));puck.position.y=0;extra.push(puck.position)}
  let mi=0
- if(s.seats&&s.phase!=='end')for(let p of s.seats)if(p.label==='ALL IN'&&!p.fold){let st=an['S'+p.seat],f=an['B'+p.seat]||st;if(!f)continue;let m=marker(mi++),was=m.visible;m.position.copy(st&&!p.cash?st.pos:side(f,2.3));m.userData.y0=m.position.y;if(!was&&animate&&!simple){m.userData.drop=now;m.userData.ry=m.rotation.y;sfxAt('check',.42,.9,0,.8);ripple(m.position,true,420)}m.visible=true;extra.push(m.position)}
+ if(s.seats&&s.phase!=='end')for(let p of s.seats)if(p.label==='ALL IN'&&!p.fold){let st=an['S'+p.seat],f=an['B'+p.seat]||st;if(!f)continue;let m=marker(mi++),was=m.visible;m.position.copy(an['A'+p.seat]||(st&&!p.cash?st.pos:side(f,2.3)));m.userData.y0=m.position.y;if(!was&&animate&&!simple){m.userData.drop=now;m.userData.ry=m.rotation.y;sfxAt('check',.42,.9,0,.8);ripple(m.position,true,420)}m.visible=true;extra.push(m.position)}
  for(let i=mi;i<markers.length;i++)markers[i].visible=false
  targets.push(...extra)
  chips=next;money=amt;prevAn=an;piles=heights;shots=targets;el.dataset.chips=Object.values(amt).reduce((t,n)=>t+n,0)
@@ -482,7 +489,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  main.classList.toggle('looking',Math.abs(look.yaw)>.12||Math.abs(look.pitch)>.1)
  draw();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
  }
- el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw,{flick:dealFlick,cam:camL,aniso:ANISO},k=>{if(!clubOn||level()==='low'||!guests?.[k]?.visible)return null;let [x,z]=GUEST_AT[9-k];return new T.Vector3(x*.6*K_CLUB,.03,z*.6*K_CLUB)});new ResizeObserver(size).observe(el);size();onQuality(size)
+ el.classList.add('fulltable');updateCards=deck3d(scene,cam,el,tex,draw,{flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK},k=>{if(!clubOn||level()==='low'||!guests?.[k]?.visible)return null;let h=seatSpots(k).hand;return new T.Vector3(h.x,.012,h.z)});new ResizeObserver(size).observe(el);size();onQuality(size)
  // 見回しの操作: ボタン・手札・入力欄の上以外をドラッグ。8px動いてから始める(タップはそのまま)
  {let sx=0,sy=0,id=null,on=false,y0=0,p0=0
  main.addEventListener('pointerdown',e=>{if(simple||e.button>0||e.target.closest('button,a,input,select,textarea,label,#hand,#actions,dialog,.dialog,.menu,[data-nolook]'))return;id=e.pointerId;sx=e.clientX;sy=e.clientY;on=false;y0=look.gy;p0=look.gp})

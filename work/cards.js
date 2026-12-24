@@ -86,7 +86,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
- const MUCK=new T.Vector3(-.5,.012,-3.3)
+ const BOARD_TILT=+(localStorage.noirBoardTilt??.34),size0=b=>b.w
+ const MUCK=hooks.muck?new T.Vector3(hooks.muck.x,.012,hooks.muck.z):new T.Vector3(-.5,.012,-3.3)   // 捨て札置き場(spots.mjs と同じ)
  function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
  p.o.position.lerpVectors(g.from,MUCK,a);p.o.position.y=g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.04
  p.o.rotation.set(Math.PI/2,0,g.ry+a*2.4,'XYZ');let s=g.sx*(1-a*.15);p.o.scale.set(s,s,s);p.shadow.visible=false;p.halo.visible=false
@@ -161,7 +162,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let u1=(now-p.start)/FLY
  if(u1<0){o.visible=shadow.visible=false;continue}
  let tx,tz,ty,yaw,sz
- if(on){yaw=Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.28:-.28);tz=on.z+az*(i?.28:-.28);ty=on.y+.004*i;sz=.78}
+ if(on){yaw=Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
  else if(hand){let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2;tx=x*1.1;tz=EDGE_Z-.35*i;ty=.01+.004*i;yaw=0;sz=.8}
  if(on||hand){
  if(u1<1||on){
@@ -177,7 +178,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  if(on){
  // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
  let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
- target.set(on.x+tx*(i?.28:-.28),on.y,on.z+tz*(i?.28:-.28))
+ target.set(on.x+tx*(i?.25:-.25),on.y,on.z+tz*(i?.25:-.25))
  o.position.copy(target)
  if(p.flip){
  // ショーダウン: 置いた場所でその場に持ち上げて表に返す
@@ -200,6 +201,9 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let tilt=hand?.21:mini?.05:.31
  let spin=(hand||id==='enemy')?(i?-1:1)*.12:0
  let z=cam.rotation.x-tilt
+ let bAt=id==='board'&&hooks.board?hooks.board(i):null
+ // 場の札: 卓の中央に一列。低い目線では寝かせると細い線にしか見えないので、手前の辺を卓に付けたまま奥の辺を BOARD_TILT だけ起こす
+ if(bAt){let h=size0(bAt)*ASP/2,th=BOARD_TILT;size=bAt.w;target.set(bAt.x,.012+h*Math.sin(th),bAt.z+h-h*Math.cos(th));z=-Math.PI/2+th}
  // 最後の1枚の演出(スクイーズ): 置いてから、ゆっくり端をめくって表にする
  let lift=F?.35:p.deal?.18:1,arc=p.peel?Math.sin(Math.min(1,u/.3)*Math.PI)*.15:Math.sin(u*Math.PI)*lift,turn=p.peel?Math.max(0,(u-.3)/.7):p.deal&&!F?Math.max(0,(u-.55)/.45):u,ease=turn<.7?turn*.35/.7:.35+(turn-.7)/.3*.65
  o.position.copy(target)
