@@ -71,3 +71,19 @@
 
 /* 場の札を卓の上に置くとき(NOIR-Club)は、画面の空き枠は3Dの札の場所と合わないので出さない */
 .boardfelt #board .slot{visibility:hidden}
+
+/* 自分の番は下の帯に「あなたの番 残り○秒」と出すので、卓の上の「○○の番」は出さない */
+#game #banner.mine{visibility:hidden}
+#game #now small{display:block;font-size:.82em;color:#cfc3a9;margin-top:2px}
+/* 「○○の番」は左の席のチップに重ならないよう、左上の NOIR の下へ(NOIR-Club の卓) */
+main.club #game #banner{top:11.5%;left:max(2.5cqw,env(safe-area-inset-left));translate:0 0;width:auto;min-width:15%;height:auto;padding:.4cqh 1.2cqw;z-index:6;align-items:flex-start}
+/* POT の文字は場の札のすぐ下へ(位置は table.js が決める) */
+#game #pot.felt{translate:-50% 0}
+
+/* 奥の席の名前の枠: 頭の上に収まるよう、名前とチップを1行にした小さい枠(table.js が compact を付ける) */
+#game .seat.compact{width:auto;min-width:9cqw;padding:.35cqh 1.4cqw;white-space:nowrap;font-size:2.5cqh;line-height:1.15}
+#game .seat.compact b{display:inline;font-size:1.12em;margin-left:.5em}
+#game .seat.compact em{font-size:2.1cqh}
+/* POT を場の札のすぐ下に置くとき、場の名前(RIVER など)は自分の手札の右へ(重ならないように) */
+main.boardfelt #game #street{left:62.5%;top:68%;translate:0 -50%;max-width:20%;white-space:normal;text-align:left;line-height:1.25}
+main.boardfelt #game #pot.felt{font-size:4.3cqh}

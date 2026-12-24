@@ -109,6 +109,8 @@ export function tableRigs({ scene, base, K }) {
   return {
     get active() { return on && !!data },
     get loaded() { return !!data },
+    // 名前の枠を顔に重ねないため: k 番目の席の人物(出ていなければ null)
+    rigOf(k) { const r = rigs[k]; return on && r && r.p.root.visible ? r.p.root : null },
     load,
     onKick(fn) { kick = fn },
     // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
