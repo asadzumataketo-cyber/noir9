@@ -61,7 +61,13 @@ if (q !== 'low') {
     avatar.root.removeFromParent(); scene.scene.add(ga.root); avatar = ga
     // 仮面の下の髪と顔は見えないので、「仮面と小物」の展示では帽子・サングラス・仮面の色を選ぶ
     PANELS.face = [['hats', '帽子'], ['eyewear', 'サングラス'], ['_custom', rig ? '衣装の色' : '仮面の色']]
-    if (rig) { STATIONS.face.label = '帽子と色'; PANELS.avatar = [['avatars', '仮面']] }
+    if (rig) {
+      STATIONS.face.label = '帽子と色'; PANELS.avatar = [['avatars', '仮面']]
+      // Rig は席が少し奥で、座ると頭が低い。仮面を選びやすいよう、腰から王冠の上までが入る距離まで寄せる
+      const z = scene.seatZ + RIG_SEAT_DZ
+      STATIONS.avatar.eye = [-.32, 2.2, z - 2.15]; STATIONS.avatar.at = [-.32, 1.8, z]
+      if (scene.station === 'avatar') scene.go('avatar')
+    }
     $('stations').querySelector('[data-k="face"]').textContent = STATIONS.face.label
     if (scene.station === 'face') openStation('face')
     if (me) wear(current())
