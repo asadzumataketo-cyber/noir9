@@ -32,4 +32,4 @@ for (x,y,a0) in [(30*S,30*S,0),(W-30*S,30*S,90),(W-30*S,H-30*S,180),(30*S,H-30*S
  for rad in (40*S,58*S):d.arc((x-rad,y-rad,x+rad,y+rad),a0,a0+90,fill=gold,width=int(1.6*S))
 im=im.resize((504,704),Image.LANCZOS)
 im.save('work/art/cards/back-green.webp',quality=90,method=6)
-im.resize((252,352)).save('/tmp/st/back_green.png')
+pass

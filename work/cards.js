@@ -48,7 +48,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let art=atlas.clone(),ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
  // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
- if(!simple&&level()!=='low'){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
+ if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
  let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
