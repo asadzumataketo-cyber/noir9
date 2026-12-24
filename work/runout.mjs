@@ -27,6 +27,31 @@ export function equity(hands,board,trials=3000){
   for(let t=0;t<trials;t++){let a=rest.slice();for(let k=0;k<need;k++){let j=k+Math.floor(rnd()*(a.length-k));[a[k],a[j]]=[a[j],a[k]]}tally([...board,...a.slice(0,need)])}}
  return win.map(w=>Math.round(w/n*1000)/10)
 }
+// 決着の表示用に、ポットごとの勝者をまとめる(返却分は除き、同じ勝者が続くポットは1つにする)。配分の計算には使わない。
+// 先頭がメインポット。seats は届いた席の情報、names は席を立った人も含む名前
+export function potResults(v){
+ let out=[]
+ for(let p of v.pots){
+  if(p.refund)continue
+  let key=(p.seats||p.winners).join(),last=out.at(-1)
+  if(last?.key===key){last.size+=p.size;continue}
+  let seats=(p.seats?p.seats.map(n=>v.seats.find(s=>s.seat===n)):p.winners.map(n=>v.seats.find(s=>s.name===n))).filter(Boolean)
+  out.push({key,size:p.size,names:p.winners,seats,rank:seats.find(s=>s.rank)?.rank||null,tie:p.winners.length>1})
+ }
+ return out
+}
+const potName=(i,n)=>i?'サイド'+(n>2?i:''):'メイン'
+const who=(g,max=3)=>g.names.length>max?g.names.length+'人':g.names.join('・')
+// 「A　獲得」「A・B　引き分け」「メイン A　サイド B・C」
+export function winnersText(gs){
+ if(gs.length===1)return who(gs[0],4)+(gs[0].tie?'　引き分け':'　獲得')
+ return gs.map((g,i)=>potName(i,gs.length)+' '+who(g)).join('　')
+}
+// 役名の帯。ポットごとに勝者が違うときは1行ずつ(3行まで)
+export function winnersTelop(gs){
+ if(gs.length===1)return [(gs[0].tie?'引き分け　':'')+(gs[0].rank||'')]
+ return gs.slice(0,3).map((g,i)=>potName(i,gs.length)+'　'+who(g)+'　'+(g.rank||''))
+}
 // 役を作った5枚(7枚から一番強い5枚)
 export function best5(cards){
  let best=null,bn=-1

@@ -11,13 +11,22 @@
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
 import { starterKit } from './cosmetics/catalog.mjs'
 
+// 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
+const LIMITS = { '/api/register': 10, '/api/redeem': 10 }, OTHER = 60, WINDOW = 60000
 const hits = new Map()
-function limited(ip, max = 40) {
-  const now = Date.now(), h = hits.get(ip) || { t: now, n: 0 }
-  if (now - h.t > 60000) { h.t = now; h.n = 0 }
-  h.n++; hits.set(ip, h)
-  if (hits.size > 5000) hits.clear()
+export function limited(ip, path, now = Date.now()) {
+  const max = LIMITS[path] || OTHER, key = (LIMITS[path] ? path : '*') + ' ' + ip
+  let h = hits.get(key)
+  if (!h || now - h.t > WINDOW) hits.set(key, h = { t: now, n: 0 })
+  h.n++
+  if (hits.size > 5000) { for (const [k, v] of hits) if (now - v.t > WINDOW) hits.delete(k); if (hits.size > 20000) hits.clear() }
   return h.n > max
+}
+// 送り元の番号。x-forwarded-for は利用者が好きに書けるので信じない。公開先の Render では、手前の中継(Cloudflare)が
+// 書き直す cf-connecting-ip を使う(RENDER は Render が必ず入れる環境変数)。それ以外では接続そのものの番号を使う
+export function clientIp(req, onRender = !!process.env.RENDER) {
+  const cf = onRender && String(req.headers['cf-connecting-ip'] || '').trim()
+  return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
 export function createApi({ store, catalog, allowOrigin }) {
@@ -34,8 +43,7 @@ export function createApi({ store, catalog, allowOrigin }) {
     const send = (code, body) => { res.writeHead(code, head); res.end(typeof body === 'string' ? body : JSON.stringify(body)) }
     if (req.method === 'OPTIONS') return send(204, '')
     if (origin && !allowOrigin(origin, req)) return send(403, { error: 'origin' })
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()
-    if (limited(ip, path === '/api/register' || path === '/api/redeem' ? 10 : 60)) return send(429, { error: '少し時間をおいてください' })
+    if (limited(clientIp(req), path)) return send(429, { error: '少し時間をおいてください' })
     if (path === '/api/catalog' && req.method === 'GET') return send(200, publicItems)
     if (!store) return send(503, { error: 'アカウントの保存先が設定されていません', offline: true })
     let body = {}
