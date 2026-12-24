@@ -298,7 +298,8 @@ for (const [cat, list] of Object.entries(rows)) {
   if (list.length !== def.target) throw new Error(cat + ' は ' + def.target + ' 件の予定が ' + list.length + ' 件')
   const items = list.map(([id, name, rarity, obtain, look, desc = '', extra = {}], i) => {
     const full = cat + '.' + id
-    const art = extra.art || 'placeholder'
+    // エモート20種は本人のスタンプ(NOIR9-Stickers、assets/thumbnails/emotes/*.webp)。絵は完成、体の動き(look.anim)はまだ仮
+    const art = extra.art || (cat === 'emotes' ? 'game' : 'placeholder')
     return {
       id: full, name, category: cat, slot: def.slot, description: desc, rarity,
       // 完成素材を置いたら model / texture / thumbnail を埋め、art を 'game' にする
