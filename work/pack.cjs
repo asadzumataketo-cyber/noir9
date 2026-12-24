@@ -2,7 +2,7 @@ const fs=require('fs'),es=require('esbuild'),dir='outputs/NOIR9/'
 // スマホ対応(2026-12-23): mobile.css を足し、PWA用のファイルと、アプリ版(Capacitor)用の app-web/ も作る。
 // アプリ版の接続先は NOIR_SERVER(例: https://noir9.onrender.com)。未指定なら app-web/ は作らない。
 fs.mkdirSync(dir,{recursive:true});fs.copyFileSync('work/club.glb',dir+'club.glb');fs.copyFileSync('work/venue.glb',dir+'venue.glb');fs.copyFileSync('work/noir-club.glb',dir+'noir-club.glb');fs.copyFileSync('work/noir-dealer.glb',dir+'noir-dealer.glb');fs.copyFileSync('work/noir-guests.glb',dir+'noir-guests.glb');fs.copyFileSync('work/noir-hero.glb',dir+'noir-hero.glb');fs.cpSync('work/art',dir+'art',{recursive:true})
-const css=fs.readFileSync('work/wide.css','utf8')+fs.readFileSync('work/mobile.css','utf8')+fs.readFileSync('work/studio.css','utf8')
+const css=fs.readFileSync('work/wide.css','utf8')+fs.readFileSync('work/mobile.css','utf8')+fs.readFileSync('work/bar.css','utf8')+fs.readFileSync('work/studio.css','utf8')
 const built={}
 function pack(file,html,script){
  let js=es.buildSync({entryPoints:['work/'+script],bundle:true,write:false,minify:true,target:'es2020'}).outputFiles[0].text

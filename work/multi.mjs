@@ -23,7 +23,7 @@ export function settle(players,board,dealer,{dead=0,unit=1}={}){
   winners.sort((a,b)=>order(a)-order(b))
   let shares=split(size,winners.length,unit)
   winners.forEach((p,i)=>{p.cash+=shares[i];p.won+=shares[i]})
-  pots.push({size,winners:winners.map(p=>p.name),refund:payers.length===1&&!withDead})
+  pots.push({size,winners:winners.map(p=>p.name),seats:winners.map(p=>p.seat),refund:payers.length===1&&!withDead})
  }
  return pots
 }
