@@ -14,7 +14,16 @@
 #gallery{background:linear-gradient(#0b090b66,#0e0b10 35%);text-align:center;padding:5cqh 5cqw 0}#gallery .titlefx{font:600 5cqw Georgia;color:#fce0a9;margin:18cqh 0 3cqh}#gallery .surface{display:flex;gap:1.3cqw;justify-content:center;--w:15cqw;text-align:left}
 #options{display:grid;grid-template-columns:1fr 1fr;gap:.5cqh 2cqw;margin:3cqh auto 1cqh}#options button{padding:0;font-size:3.1cqw;height:5.2cqh;min-height:30px}#dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
 #log{text-align:left;line-height:1.85;white-space:pre-wrap;max-height:55dvh;overflow:auto;font-size:13px}#share{user-select:text;word-break:break-all}#msg{color:#ffb999}#game footer{padding-top:2.4cqh}#actions button{font-size:3.3cqw}#next{height:7cqh;min-height:36px}#game #info{margin-top:.9cqh}
-.bubble{position:absolute;bottom:105%;left:50%;translate:-50% 0;white-space:nowrap;background:#fff6e2;color:#111;border-radius:10px;padding:2px 9px;font:700 clamp(12px,2.4cqw,20px) system-ui;box-shadow:0 2px 6px #0008;animation:bub 2.8s linear both;z-index:4}#hero .bubble{bottom:auto;top:50%;left:auto;right:100%;translate:-8px -50%;z-index:9}@keyframes bub{0%{opacity:0;scale:.6}8%{opacity:1;scale:1}85%{opacity:1}100%{opacity:0}}.seat .ttl{display:block;font-size:.6em;color:#d8c08a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.bubble{position:absolute;bottom:105%;left:50%;translate:-50% 0;white-space:nowrap;background:#fff6e2;color:#111;border-radius:10px;padding:2px 9px;font:700 clamp(12px,2.4cqw,20px) system-ui;box-shadow:0 2px 6px #0008;animation:bub 2.8s linear both;z-index:4}#hero .bubble{bottom:auto;top:50%;left:auto;right:100%;translate:-8px -50%;z-index:9}
+/* エモートは本人のスタンプ。吹き出しの枠はなしで絵だけ、選ぶ画面は絵の一覧 */
+.bubble.stk{background:none;box-shadow:none;padding:0;border-radius:0;pointer-events:none}.bubble.stk img{display:block;width:clamp(50px,8.2cqw,92px);height:auto;filter:drop-shadow(0 3px 5px #000b)}
+/* 席ごとに、名前の枠・手札・場札・操作ボタン・手番の表示を隠さない側へ出す: 左下は右、左の2段目と上の左右の端は上、上の2席は互いの間(ディーラーの前)、右上は下(上はボタン)、右下は左 */
+.seat:has(.stk){z-index:6}.seat .bubble.stk{bottom:auto;top:50%;translate:0 -50%}
+.seat:is([data-p="1"],[data-p="4"]) .bubble.stk{left:100%;right:auto;margin-left:4px}
+.seat:is([data-p="5"],[data-p="8"]) .bubble.stk{right:100%;left:auto;margin-right:4px}
+.seat:is([data-p="2"],[data-p="3"],[data-p="7"]) .bubble.stk{top:auto;bottom:100%;left:50%;translate:-50% 0;margin-bottom:2px}
+.seat[data-p="6"] .bubble.stk{top:100%;left:50%;translate:-50% 0;margin-top:2px}
+.stkpick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}.stkpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 5px;font-size:11px;line-height:1.2;min-width:0}.stkpick img{width:64px;height:64px}@keyframes bub{0%{opacity:0;scale:.6}8%{opacity:1;scale:1}85%{opacity:1}100%{opacity:0}}.seat .ttl{display:block;font-size:.6em;color:#d8c08a;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 #home #quick{flex-shrink:0}#home .mini3 button{height:7.4cqh;min-height:0;font-size:2.8cqh;margin:.5cqh 0;padding:0 .5em}
 .botmark{font:700 .62em system-ui;font-style:normal;color:#0b0b0c;background:#bfc3c8;border-radius:4px;padding:0 3px;margin-right:3px;letter-spacing:.05em}
 </style>

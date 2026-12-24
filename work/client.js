@@ -73,9 +73,11 @@ $('botmatch').onclick=()=>connect({cmd:'botmatch'})
 $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
 // エモートの吹き出し。サーバーが「出してから何ミリ秒か(ago)」を送るので、端末の時計がずれていても出る。
 // 卓は何度も描き直されるので、受け取った時刻を覚えておき、描き直しても途中から続くようにする(2.8秒で消える)
-function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble" style="animation-delay:'+(-Math.round(g))+'ms">'+esc(e.name)+'</span>'}
+// 絵は本人のスタンプ(assets/thumbnails/emotes/*.webp、1枚約10KB)。使うときに初めて読み込む
+const sticker=id=>'assets/thumbnails/emotes/'+String(id).replace(/^emotes\./,'').replace(/[^\w-]/g,'')+'.webp'
+function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble stk" style="animation-delay:'+(-Math.round(g))+'ms"><img src="'+sticker(e.id)+'" alt="'+esc(e.name)+'" decoding="async"></span>'}
 // エモート: 使えるものはサーバーが送る(s.emotes)。押すとサーバーが確かめて同じ卓の全員に見せる
-$('emote').onclick=()=>{if(!s?.emotes?.length)return dialog('<h2>エモート</h2><p>卓に座ってから使えます。</p>');dialog('<h2>エモート</h2><div class="row">'+s.emotes.map(e=>'<button data-e="'+esc(e.id)+'">'+esc(e.name)+'</button>').join('')+'</div>');$('modal').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));modal.close()})}
+$('emote').onclick=()=>{if(!s?.emotes?.length)return dialog('<h2>エモート</h2><p>卓に座ってから使えます。</p>');dialog('<h2>エモート</h2><div class="stkpick">'+s.emotes.map(e=>'<button data-e="'+esc(e.id)+'"><img src="'+sticker(e.id)+'" alt="" decoding="async"><span>'+esc(e.name)+'</span></button>').join('')+'</div>');$('modal').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));modal.close()})}
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(無料・賞金なし。順位だけを競う)。一覧に出す公開トーナメントと、招待コードだけで入る招待トーナメント。
@@ -267,7 +269,7 @@ function draw(v){
  for(let i=1;i<9;i++){
  let [x,y]=coords[i],p=v.seats.find(p=>p.seat===(i+v.me)%9),o=document.createElement('div')
  o.className='seat '+(!p?'blank':p.seat===v.turn?'on':p.fold||!p.online?'off':'')
- o.style.left=x+'%';o.style.top=y+'%'
+ o.style.left=x+'%';o.style.top=y+'%';o.dataset.p=i
  if(!p){o.textContent='—';if(v.t&&(i+v.me)%9>=v.t.size)o.style.visibility='hidden'}
  else{
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''

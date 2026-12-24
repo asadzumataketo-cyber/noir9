@@ -25,7 +25,7 @@ for(const n of [180,192,512,1024])fs.copyFileSync('work/icons/icon-'+n+'.png',di
 // 着せ替えの台帳(マニフェスト)。サーバーが起動時に読み、ラウンジの画面にも配る
 fs.rmSync(dir+'avatars',{recursive:true,force:true});fs.cpSync('work/avatars',dir+'avatars',{recursive:true,filter:f=>!/README/.test(f)})
 fs.rmSync(dir+'regalia',{recursive:true,force:true});fs.cpSync('work/regalia',dir+'regalia',{recursive:true,filter:f=>!/README/.test(f)})
-fs.rmSync(dir+'assets',{recursive:true,force:true});fs.cpSync('work/assets/cosmetics/manifests',dir+'assets/cosmetics/manifests',{recursive:true})
+fs.rmSync(dir+'assets',{recursive:true,force:true});fs.cpSync('work/assets/cosmetics/manifests',dir+'assets/cosmetics/manifests',{recursive:true});fs.cpSync('work/assets/thumbnails/emotes',dir+'assets/thumbnails/emotes',{recursive:true})
 // 効果音とBGM
 const copyAudio=to=>{fs.mkdirSync(to+'audio',{recursive:true});for(const f of fs.readdirSync('work/audio'))if(f.endsWith('.mp3'))fs.copyFileSync('work/audio/'+f,to+'audio/'+f)}
 copyAudio(dir)
@@ -38,6 +38,7 @@ if(process.env.NOIR_SERVER){
  fs.writeFileSync(app+'solo.html',built['NOIR.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.copyFileSync('work/club.glb',app+'club.glb')
  fs.rmSync(app+'avatars',{recursive:true,force:true});fs.cpSync('work/avatars',app+'avatars',{recursive:true,filter:f=>!/README/.test(f)})
+ fs.rmSync(app+'assets',{recursive:true,force:true});fs.cpSync('work/assets/thumbnails/emotes',app+'assets/thumbnails/emotes',{recursive:true})
  fs.rmSync(app+'regalia',{recursive:true,force:true});fs.cpSync('work/regalia',app+'regalia',{recursive:true,filter:f=>!/README/.test(f)})
  for(const n of [180,192,512])fs.copyFileSync('work/icons/icon-'+n+'.png',app+'icon-'+n+'.png')
  copyAudio(app)

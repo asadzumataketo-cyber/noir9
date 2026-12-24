@@ -106,6 +106,8 @@ async function api(path, body) {
   if (!r.ok) { const e = new Error(j.error || '通信できませんでした'); e.status = r.status; e.offline = j.offline; throw e }
   return j
 }
+// エモートを選んだら、卓で相手に見えるのと同じスタンプをキャラの上に出す
+function stickerPop(it) { const p = $('stkpop'); if (!it.thumbnail) return; p.hidden = true; p.src = it.thumbnail; void p.offsetWidth; p.hidden = false; clearTimeout(stickerPop.h); stickerPop.h = setTimeout(() => p.hidden = true, 2800) }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2600) }
 
 // --- 装備を3Dに反映する ---
@@ -168,7 +170,7 @@ function list() {
   box.innerHTML = items.map(it => {
     const on = it.slot === 'emote' ? (eq.emotes || []).includes(it.id) : eq[it.slot] === it.id
     return '<button class="item' + (on ? ' on' : '') + (owned.has(it.id) ? '' : ' locked') + '" data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '">' +
-      '<span class="sw" style="background:' + swatch(it) + '"></span><b>' + esc(it.name) + (scene.rigMode && it.category === 'avatars' ? '<i class="mk">' + MASK_NAMES[maskOf(it.look)] + '</i>' : '') + '</b><small>' + it.rarity + (owned.has(it.id) ? '' : '　🔒 ' + OBTAIN[it.obtain.type]) + '</small>' +
+      (it.slot === 'emote' && it.thumbnail ? '<img class="sw" src="' + esc(it.thumbnail) + '" alt="" loading="lazy" decoding="async">' : '<span class="sw" style="background:' + swatch(it) + '"></span>') + '<b>' + esc(it.name) + (scene.rigMode && it.category === 'avatars' ? '<i class="mk">' + MASK_NAMES[maskOf(it.look)] + '</i>' : '') + '</b><small>' + it.rarity + (owned.has(it.id) ? '' : '　🔒 ' + OBTAIN[it.obtain.type]) + '</small>' +
       (it.art === 'placeholder' ? '<i class="tmp">仮</i>' : '') + '</button>'
   }).join('')
   if (OPTIONAL.has(items[0]?.slot)) box.insertAdjacentHTML('afterbegin', '<button class="item" data-none="' + items[0].slot + '"><span class="sw"></span><b>付けない</b><small>　</small></button>')
@@ -184,7 +186,7 @@ $('items').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return
   if (b.dataset.none) { trial[b.dataset.none] = null; wear(current()); return list() }
   const it = byId.get(b.dataset.id); if (!it) return
-  if (it.slot === 'emote') { avatar.play(it.look.anim); if (!EMOTE_OWN.has(it.look.anim)) toast('この動きは仮の動きです(本番のアニメーションは未作成)'); return toggleEmote(it) }
+  if (it.slot === 'emote') { avatar.play(it.look.anim); stickerPop(it); if (!scene.rigMode && !EMOTE_OWN.has(it.look.anim)) toast('体の動きは仮の動きです(スタンプの絵は完成)'); return toggleEmote(it) }
   if (it.slot === 'winfx' || it.slot === 'allinfx') { scene.go('stage'); fx.play(it.look, RAR[it.rarity]); toast(it.art === 'game' ? '今の演出の簡易プレビューです' : '仮の演出プレビューです') }
   trial[it.slot] = it.id; wear(current()); list()
   if (it.slot === 'cards' && built.cards) shuffle()
