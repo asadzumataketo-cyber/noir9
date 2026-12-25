@@ -21,12 +21,12 @@ export const K_CLUB=6.1/1.92,GUEST_OLD=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25]
 // ディーラーと両どなりの席の間(本人 Dec 26「ディーラーとプレイヤーの距離もっと遠ざけて欲しい」)。
 // 席は1つの楕円(半径 3.43 × 2.48)の上に並ぶ。数字はディーラーの位置からの角度(度)で、両どなり→手前の順。右と左は同じ
 // 0=前の並び、1=少し離す、2=しっかり離す、3=もっと離す(本人 Dec 26「もっとはなしてもいい」)、4=さらに離す・5=いちばん離す(「まだはなせる」→「横に離す」)。比べるための切り替え localStorage.noirSeats
-export const SEAT_GAP=+(globalThis.localStorage?.noirSeats??globalThis.process?.env?.NOIR_SEATS??4)
-const ENV=globalThis.process?.env||{}
+export const SEAT_GAP=+(globalThis.localStorage?.noirSeats??globalThis.process?.env?.NOIR_SEATS??5)
+
 // 4・5 は、卓そのものも横へ広げる(1.15倍・1.3倍)。席の楕円の横の半径も、卓が広がった分だけ外へ
 export const TABLE_W=[1,1,1,1,1.15,1.3][SEAT_GAP]||1
 const SEAT_A=3.43+(TABLE_W-1)*2.51
-const TURN_AT=ENV.NOIR_TURN?JSON.parse(ENV.NOIR_TURN):{1:[26,62,101,139.7],2:[34,66,102,139.7],3:[44,72.4,107.5,140.9],4:[46,72.2,107.7,139],5:[46.2,69.4,106.2,142.8]}[SEAT_GAP]
+const TURN_AT={1:[26,62,101,139.7],2:[34,66,102,139.7],3:[44,72.4,107.5,140.9],4:[46,72.2,107.7,139],5:[45.9,69.9,105.5,139.5]}[SEAT_GAP]
 export const GUEST_AT=TURN_AT?[null,...[3,2,1,0].map(i=>[1,TURN_AT[i]]),...[0,1,2,3].map(i=>[-1,TURN_AT[i]])].map(g=>g&&[g[0]*SEAT_A*Math.sin(g[1]*Math.PI/180),-2.48*Math.cos(g[1]*Math.PI/180)]):GUEST_OLD
 // その場所に座った人の向き(Y軸の角度)。卓の中央と、楕円のまっすぐ内側の、ちょうど間を向く(元の8人と同じ決め方)
 export const facing=([x,z],a=SEAT_A)=>(Math.atan2(-x,-z)+Math.atan2(-x/a/a,-z/6.15))/2
@@ -39,7 +39,7 @@ export const PUCK=.4,MARK=.5
 export const MUCK={x:0,z:-2.95}   // ディーラーの前、ポットの奥
 // 置き場所の比率(楕円のふちを1とした、中央からの距離)
 const WIDE=SEAT_GAP>=3   // いちばん離した並びは席どうしが近いので、山は横2本ずつにして細く高く積む
-const NEAR={hand:.82,stack:.83,bet:.59,button:.66,g:.08,b:.1},FAR=ENV.NF?JSON.parse(ENV.NF):WIDE?{3:{hand:.847,stack:.837,bet:.605,button:.692,g:.051,b:.15},4:{hand:.843,stack:.813,bet:.6,button:.686,g:.049,b:.021},5:{hand:.816,stack:.801,bet:.585,button:.685,g:.045,b:.02}}[SEAT_GAP]:NEAR   // g: 手札と持ちチップのすき間、b: 賭けと D の印のすき間
+const NEAR={hand:.82,stack:.83,bet:.59,button:.66,g:.08,b:.1},FAR=WIDE?{3:{hand:.847,stack:.837,bet:.605,button:.692,g:.051,b:.15},4:{hand:.843,stack:.813,bet:.6,button:.686,g:.049,b:.021},5:{hand:.855,stack:.801,bet:.56,button:.67,g:.06,b:-.044}}[SEAT_GAP]:NEAR   // g: 手札と持ちチップのすき間、b: 賭けと D の印のすき間
 export const HERO_BET={x:+(globalThis.localStorage?.noirHeroBetX??1.4),z:+(globalThis.localStorage?.noirHeroBetZ??3.0)}
 
 const ell=(x,z)=>Math.hypot(x/A,z/B)
