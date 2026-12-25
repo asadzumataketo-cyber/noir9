@@ -31,11 +31,17 @@ const min5 = u => { u = clamp(u); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 const V = c => '23456789TJQKA'.indexOf(c[0])
 export function order(five) { const n = c => five.filter(x => x[0] === c[0]).length, a = five.slice().sort((p, q) => n(q) - n(p) || V(q) - V(p)); return a.every(c => n(c) === 1) ? a.reverse() : a }
 
+// 画面の上半分で、真ん中(見込みの表示の幅)にかかる名前の枠の、いちばん下の端
+function under(main, w) {
+  const o = main.getBoundingClientRect(), k = w / (o.width || 1); let y = 0
+  for (const e of main.querySelectorAll('#seats .seat,#seats .seat>em,#seats .seat>.eq,#seats .seat>b')) { const r = e.getBoundingClientRect(), l = (r.left - o.left) * k; if (r.width && r.height && l < w / 2 + 150 && l + r.width * k > w / 2 - 150 && r.top - o.top < o.height * 0.3) y = Math.max(y, (r.bottom - o.top) * k + 8) }
+  return y
+}
 export class Geki {
   // t: table.js が渡すもの {scene, cam, lights, blur, kick(), deck}。deck: {piece(札), list(), map(札), hide:Set, after}
   constructor(t, main, {soft = () => false, pan = 0.28} = {}) {
     Object.assign(this, {t, main, soft, at: 0, kind: null, five: [], wrap: {}})
-    this.ui = new HotStage(main, {bottom: () => document.getElementById('bar')?.offsetHeight || 0, top: () => document.getElementById('top')?.offsetHeight || 0}); this.ui.root.style.zIndex = 7
+    this.ui = new HotStage(main, {bottom: () => document.getElementById('bar')?.offsetHeight || 0, top: () => document.getElementById('top')?.offsetHeight || 0, clear: w => under(main, w)}); this.ui.root.style.zIndex = 7
     this.dir = new EffectDirector({camera: t.cam, lights: t.lights, sound: (n, v, rate, clip) => this.sound(n, v * (this.dir.level === 'soft' ? 0.6 : 1), rate, clip)}); this.pan = pan
     const wide = Math.tan(t.cam.fov * Math.PI / 360) / Math.tan(15 * Math.PI / 180)
     this.paper = confetti(240, 5, {size: wide, over: true}); this.rain = rainPlan(); this.gold = dust(150, [9, 5, 6], 2.6); this.wave = ring(6); this.halos = Array.from({length: 5}, () => halo(1, CARD.L / CARD.W, 0.3))

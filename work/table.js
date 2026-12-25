@@ -20,6 +20,7 @@ import {renderScale,useShadows,onQuality,level,asset,frameSample} from './mobile
 import {pose} from './hall'
 import {tableRigs} from './avatar/table-rigs.mjs'
 import {DENOMS,columns,ledger} from './chips.mjs'
+import {chipKind,chipMove} from './geki/moves.mjs'
 // 卓・チップ・光源・カメラ。チップは額面ごとに InstancedMesh 1つで描く。
 export function setup(el){
  const r=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(26.42,1,.1,100)
@@ -456,8 +457,11 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  return pool.length?pool[Math.floor(hash(k+(fresh[k]||0))*pool.length)]:null
  }
  const max=k=>k==='P'?12:k[0]==='B'?7:9
+ // 新しい動き(work/geki/moves.mjs)に使う、動く前のチップの場所。上の段から順に渡す
+ const real=animate&&clubOn&&level()!=='low',was3={},from3=(s0,k,i,n)=>{let a=was3[s0]||(was3[s0]=[...chips.values()].filter(c=>c.id.split(':')[0]===s0).map(c=>c.cur||c.to).sort((p,q)=>q.y-p.y));if(!a.length)return null;let m=Math.min(n,a.length),j=i%m;return a[chipKind(k,n)==='push'?m-1-j:j]}
  for(let [k,n] of Object.entries(amt)){
  let f=an[k];if(!f||n<=0)continue;let cols=f.kind?columns(n,maxHeight(f.kind,n,h=>columns(n,h))):columns(n,max(k)),grow=n>(money[k]||0),at=f.kind?columnsAt(f.kind,{x:f.pos.x,z:f.pos.z,tan:f.tan,rad:f.rad},cols.length):null
+ let fresh3=0;if(real)cols.forEach(col=>{for(let j=0;j<col.h;j++)if(!chips.has(k+':'+col.d+':'+(col.first+j)))fresh3++})
  cols.forEach((col,ci)=>{
  let [px,pz]=pattern[ci%pattern.length],jx=(hash(k+ci)-.5)*.03,jz=(hash(k+'z'+ci)-.5)*.03
  let base=at?new T.Vector3(at[ci].x+jx,0,at[ci].z+jz):f.pos.clone().addScaledVector(f.tan,px*GAP+jx).addScaledVector(f.rad,pz*GAP+jz)
@@ -465,9 +469,11 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  for(let j=0;j<col.h;j++){
  let id=k+':'+col.d+':'+(col.first+j),old=chips.get(id)
  let to=new T.Vector3(base.x+(hash(id+'x')-.5)*.022,j*H*1.004,base.z+(hash(id+'y')-.5)*.022),c={d:col.d,to,ry:hash(id)*6.28,start:0,from:null,id}
- if(old){let at=old.cur||old.to;if(animate&&at.distanceToSquared(to)>1e-5){c.from=at.clone();c.start=now;c.lift=.12}}
+ if(old?.mv&&old.to.distanceToSquared(to)<1e-6){c.mv=old.mv;c.start=old.start;c.cur=old.cur}
+ else if(old){let at=old.cur||old.to;if(animate&&at.distanceToSquared(to)>1e-5){c.from=at.clone();c.start=now;c.lift=.12}}
  else if(animate&&grow){let s0=src(k);fresh[k]=(fresh[k]||0)+1
- let sa=s0&&(an[s0]||was[s0]);if(sa){c.from=sa.pos.clone().add(new T.Vector3((hash(id+'a')-.5)*.3,.05,(hash(id+'b')-.5)*.3));c.start=now+Math.min(420,(fresh[k]-1)*22)+(k[0]==='S'?260:0);c.lift=.55;if(clubOn&&level()!=='low'){c.lift=k[0]==='S'?.16:.05;c.slide=1}}   // NOIR-Club: 放物線で投げず、フェルトに沿って低く滑らせる
+ let sa=s0&&(an[s0]||was[s0]),i3=fresh[k]-1,f3=real&&s0&&from3(s0,k,i3,fresh3);if(f3){c.start=now;c.mv=chipMove(chipKind(k,fresh3),f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6),i3)}
+ else if(sa){c.from=sa.pos.clone().add(new T.Vector3((hash(id+'a')-.5)*.3,.05,(hash(id+'b')-.5)*.3));c.start=now+Math.min(420,(fresh[k]-1)*22)+(k[0]==='S'?260:0);c.lift=.55;if(clubOn&&level()!=='low'){c.lift=k[0]==='S'?.16:.05;c.slide=1}}   // NOIR-Club: 放物線で投げず、フェルトに沿って低く滑らせる
  else if(money[k]!=null){c.from=to.clone().setY(to.y+.9);c.start=now+Math.min(300,j*20);c.lift=0}}
  next.set(id,c)
  }
@@ -486,7 +492,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  write(now)
  placeNames()
  }
- const m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),tmp=new T.Vector3(),blobScale=new T.Vector3(R*2.9,1,R*2.9)
+ const m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),tmp=new T.Vector3(),blobScale=new T.Vector3(R*2.9,1,R*2.9),mvp={}
  function write(now){
  let n=DENOMS.map(()=>0),rifOn=Object.keys(riffles).length>0;motion=false
  // ALL IN の三角プレート: 上から落ちて、小さく跳ねて止まる(0.42秒で着地の音)
@@ -496,6 +502,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  for(let r of ripples){if(!r.visible)continue;let u=(now-r.userData.t)/650;if(u>=1){r.visible=false;continue}if(u<0){r.material.opacity=0;motion=true;continue}motion=true;let s=.4+u*2.6;r.scale.set(s,s,s);r.material.opacity=(1-u)**2*(r.userData.gold?.9:.55)}
  for(let c of chips.values()){
  let p=c.to,tilt=0
+ if(c.mv){let t=(now-c.start)/1000;if(t>=c.mv.dur){c.mv=null;c.cur=null}else if(n[c.d]<CAP){motion=true;c.mv.at(Math.max(0,t),mvp);(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);m4.compose(c.cur,q,one);inst[c.d].setMatrixAt(n[c.d]++,m4);continue}}
  if(c.from){let dur=c.slide?600:c.lift>.3?500:320,u=(now-c.start)/dur
  if(u>=1){c.from=null;c.cur=null}
  else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}
@@ -538,6 +545,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  return {fx(make){let lights=[];scene.traverse(o=>{if(o.isLight)lights.push({light:o,part:o===key?'key':'dim'})});lights.push({light:{get intensity(){return scene.environmentIntensity},set intensity(v){scene.environmentIntensity=v}}})
  return fxl=make({scene,cam,lights,blur,deck:deckHooks,kick(){if(!frame)frame=requestAnimationFrame(tick)},compile:()=>r.compileAsync(scene,cam).catch(()=>{})})},
  spot(i){let b=deckHooks.board(i);return b&&{x:b.x,z:b.z,w:b.w,tilt:deckHooks.tilt}},
+ open:()=>deckHooks.open?.()??0,   // 場の札が全部開くまでの残り(ミリ秒)
  cine(m){if(simple)return;cineMode=m||null;aimGoal()},
  angle(v){goal=pitchBase=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
  focus(seat){if(seat===focusSeat)return;focusSeat=seat;focusAt=performance.now();aimGoal()},

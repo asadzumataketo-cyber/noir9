@@ -42,7 +42,7 @@ function settings(){
 $('settings').onclick=$('menu').onclick=settings
 function send(cmd,n){if(socket?.readyState===1)socket.send(JSON.stringify({cmd,n,seq:s?.seq,no:s?.no}))}
 function leave(){
- leaving=true;stage=null;closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
+ leaving=true;dropStage();closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
 }
 function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
@@ -250,10 +250,31 @@ $('back2').onclick=()=>sheet(false)
 addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOn)sheet(false)})
 // オールインのあと、残りの場札を1枚ずつ見せる(手札を先に公開)。最後の1枚は、逆転の目があるときだけゆっくりめくる。
 // 場札が出そろうまで勝者・精算・チップの移動は見せない。途中で届いた状態は最後にまとめて描く。
+// どの見せ方でも(激アツ版・今までの演出・ひかえめ・画質「低」・シンプル・飛ばした時)、勝者・役名・受取・持ちチップ・見込み100%・次のハンドまでの秒数は、
+// 場の札が全部開いてから出す。札が開いたかは table.open() で確かめる(試験は work/leaktest.mjs)
+let held=null,heldT=0
+const openIn=()=>simple?0:Math.max(0,table?.open?.()??0)
+function dropStage(){if(stage){stage.stop=true;stage=null;document.querySelector('main').classList.remove('sd-dim','sd-hit');muffle(false)}clearTimeout(heldT);held=null;geki?.skip()}
+function hold(v,ms){held=v;clearTimeout(heldT);heldT=setTimeout(()=>{let x=held;held=null;if(x&&!leaving)receive(x)},ms)}   // 次のハンドを少しだけ待たせる
+// 決着を画面に出す。演出の間に次のハンドが届いていたら、結果を1.5秒見せてから進む
+function settleNow(me,shown){if(stage!==me)return;stage=null;let e=me.end,p=me.pending;e.shown=shown;draw(e);if(p!==e)hold(p,1500)}
+// 演出の時計。描画が遅れても、演出と結果の順番が入れ替わらないように、1コマで進むのは最大0.25秒(work/geki と同じ)
+function runStage(me,d,clock){let last=performance.now(),tick=()=>{if(me.stop)return;let now=performance.now(),dt=Math.min(.25,(now-last)/1000);last=now
+ if(me.wait&&!openIn()){let f=me.wait;me.wait=null;f()}   // 出した札は次のコマから数えられるので、進める前に確かめる
+ let c=clock?.();if(c!=null)dt=Math.max(0,c-d.elapsed)
+ if(!(me.wait&&me.last))d.update(dt)
+ if(d.running)requestAnimationFrame(tick)};d.start();requestAnimationFrame(tick)}
+// 残りの札をすぐ配り、全部開いたら決着だけを出す(飛ばした時、次のハンドが早く届いた時、演出を切っている時)
+function finishStage(me,base,shown=true){if(me.quick||stage!==me)return;me.quick=me.stop=true;let M=document.querySelector('main');M.classList.remove('sd-dim','sd-hit');muffle(false);$('telop')?.remove();table?.cine?.(null)
+ let seen=s.seen||s.board,go=()=>stage===me&&(openIn()?setTimeout(go,50):settleNow(me,shown));draw({...base,board:me.end.board,seen});setTimeout(go,60)}
 function receive(v){
- if(stage){stage.pending=v;return}
+ v.at??=Date.now()
+ if(held){held=v;return}
+ if(stage){stage.pending=v;if(v.no===stage.end.no&&v.id===stage.end.id&&v.phase==='end')stage.end=v;else stage.finish?.();return}
+ // 勝ちの演出の残りは最後まで見せる(大きい役で、次のハンドが先に届いた時だけ。長くて1.6秒)
+ if(s&&geki?.busy&&s.phase==='end'&&v.id===s.id&&v.no!==s.no){hold(v,1600);return}
  let old=s,live=v.seats.filter(p=>p.active&&!p.fold&&p.cards)
- if(!old||!on('allin')||v.phase!=='end'||old.phase!=='play'||v.no!==old.no||v.id!==old.id||old.board.length>=5||v.board.length<5||live.length<2||!old.seats.some(p=>p.label==='ALL IN'))return draw(v)
+ if(!old||v.phase!=='end'||old.phase!=='play'||v.no!==old.no||v.id!==old.id||old.board.length>=5||v.board.length<5||live.length<2)return draw(v)
  let base={...old,limits:null,runout:true,turn:-1,ms:0,seats:old.seats.map(p=>{let q=v.seats.find(x=>x.seat===p.seat);return {...p,cards:!p.fold&&q?.cards?q.cards:p.cards}})}
  let steps=[],n=old.board.length,t=0,peel=on('peel')&&riverMatters(live.map(p=>p.cards),v.board.slice(0,4))
  steps.push([0,{...base,board:old.board}]);t=650
@@ -261,12 +282,13 @@ function receive(v){
  if(n<4){steps.push([t,{...base,board:v.board.slice(0,4)}]);t+=700}
  if(peel){steps.push([t,{...base,board:v.board.slice(0,4),squeeze:true}]);t+=500}
  steps.push([t,{...base,board:v.board,peeled:peel}]);t+=peel?1600:600
- let me={pending:v};stage=me
+ let me={pending:v,end:v};stage=me;me.finish=()=>finishStage(me,base)
+ if(!on('allin')){finishStage(me,base,false);return}
  if(hot()&&on('allin')){gekiShowdown(hot(),me,old,v,base,live,peel);return}
  if(!simple&&on('allin')){showdown(me,old,v,base,live,peel);return}
  $('club').animate([{filter:'brightness(1)'},{filter:'brightness(.55)'},{filter:'brightness(1)'}],650)
- for(let [at,st] of steps)setTimeout(()=>{if(stage===me)draw(st)},at)
- setTimeout(()=>{if(stage!==me)return;stage=null;draw(me.pending)},t)
+ for(let [at,st] of steps)setTimeout(()=>{if(stage===me&&!me.stop)draw({...st,seen:st.board.length>4?v.board.slice(0,4):null})},at)
+ setTimeout(()=>{if(!me.stop)settleNow(me)},t)
 }
 // 「激アツ」版の演出(work/geki)。3Dの卓で、シンプルモードでも画質「低」でもない時だけ使う。それ以外は今までの演出
 let geki=null
@@ -281,7 +303,7 @@ function gekiShowdown(g,me,old,v,base,live,peel){
  let hidden={...base,seats:old.seats.map(p=>({...p}))},n=old.board.length,hands=live.map(p=>p.cards),seats=live.map(p=>p.seat),M=document.querySelector('main'),B=v.board
  let node=seat=>seat===s.me?$('mywho'):$('seats').children[((seat-s.me+9)%9)-1]
  let eq=board=>{let e=equity(hands,board);seats.forEach((st,i)=>{let o=node(st);if(!o)return;let b=o.querySelector('.eq')||o.appendChild(document.createElement('i'));b.className='eq'+(e[i]>=50?' lead':'');b.style.setProperty('--p',e[i]+'%');b.textContent=e[i]+'%'})}
- let step=(board,extra={})=>{draw({...base,board,...extra});eq(board)}
+ let step=board=>showBoard(me,base,board,eq)
  let gs=potResults(v),mi=seats.indexOf(v.me),my=v.seats.find(p=>p.seat===v.me),mine=mi>=0&&gs.some(x=>x.seats.some(p=>p.seat===v.me)),role=mine&&my.rank||'',tier=tierOf(role),five=mine?best5([...my.cards,...B]):[]
  // 自分が入っていないハンドでは、いちばん有利な人の見込みを使う
  let e4=peel?equity(hands,B.slice(0,4)):null,T=timeline({n,reach:peel,mine,tier}),list=[[0,'DECLARE',''],[T.hand,'HAND',''],[T.board,'BOARD',''],...(n<3?[[T.turn,'TURN','']]:[]),...(peel?[[T.reach,'REACH','']]:[]),[T.river,'RIVER',''],[T.decide,'DECIDE',''],[T.pot,'POT',''],[T.end,'END','']]
@@ -291,30 +313,28 @@ function gekiShowdown(g,me,old,v,base,live,peel){
   if(phase==='BOARD'&&n<4)step(B.slice(0,n<3?3:4))
   if(phase==='TURN')step(B.slice(0,4))
   if(phase==='REACH')g.reach({river:B[4],spot:table.spot(4),eq:mi>=0?e4[mi]:Math.max(...e4),win:mine,tier,role,amount:mine?my.won:0,five})
-  if(phase==='RIVER')step(B)
+  if(phase==='RIVER'){step(B);me.last=true}
   if(phase==='DECIDE'){M.classList.remove('sd-dim');muffle(false)
    if(mine){if(!peel)gekiWin(v,g)}
    else{for(let w of gs[0]?.seats||[]){let i=seats.indexOf(w.seat);if(i<0)continue;let f=new Set(best5([...hands[i],...B]))
     for(let e of document.querySelectorAll('#board .card,.mini span'))if(f.has(e.dataset.card)&&(e.closest('#board')||node(w.seat)?.contains(e)))e.classList.add('win5')}
     let tl=document.createElement('div'),lines=winnersTelop(gs);tl.id='telop';tl.className=lines.length>1?'multi':'';tl.textContent=lines.join('\n');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
-  if(phase==='POT'){let p=me.pending;stage=null;p.shown=true;draw(p)}
+  if(phase==='POT')settleNow(me,true)
   if(phase==='END')M.classList.remove('sd-dim'),document.querySelectorAll('.win5').forEach(e=>e.classList.remove('win5'))
  },list)
- let t0=performance.now(),tick=()=>{if(me.stop)return;d.update((performance.now()-t0)/1000-d.elapsed);if(d.running)requestAnimationFrame(tick)}
- me.skip=()=>{me.stop=true;g.skip();if(stage===me){let p=me.pending;stage=null;p.shown=true;draw(p)}M.classList.remove('sd-dim');muffle(false);$('telop')?.remove()}   // 残りを飛ばして、決着だけを出す
- d.start();requestAnimationFrame(tick)
+ me.finish=()=>{g.skip();finishStage(me,base)};me.skip=me.finish   // 残りを飛ばして、決着だけを出す
+ runStage(me,d,()=>g.kind==='reach'&&g.dir.run?T.reach+g.dir.run.t:null)   // 最後の1枚の間は、演出の時計にそのまま合わせる
 }
 // 画面を押すと演出を飛ばす(ボタンはそのまま使える)
-document.querySelector('main').addEventListener('pointerdown',e=>{if(e.target.closest('button,a,input,dialog')||!geki?.busy)return;if(stage?.skip)stage.skip();else geki.skip()},{passive:true})
+document.querySelector('main').addEventListener('pointerdown',e=>{if(e.target.closest('button,a,input,dialog'))return;if(stage?.skip)stage.skip();else if(geki?.busy)geki.skip()},{passive:true})
 // オールインとショーダウン(本人の設計書と試作 ShowdownDirector の時間表、約8.5秒)
 // 0 減光・スポット・ローアングル・BGMをこもらせる → 1.2 手札を開いて勝率 → 2.5 卓へ寄って残りの場札 → 4.2 リバー(逆転の目があればゆっくり)
 // → 4.75 一瞬止める → 5 照明を戻し役名と5枚の金縁 → 6.5 ポットを勝者へ → 8.5 元に戻す
 function showdown(me,old,v,base,live,peel){
  let hidden={...base,seats:old.seats.map(p=>({...p}))},n=old.board.length,hands=live.map(p=>p.cards),seats=live.map(p=>p.seat),M=document.querySelector('main')
- let at=(ms,fn)=>setTimeout(()=>{if(stage===me)fn()},ms)
  let node=seat=>seat===s.me?$('mywho'):$('seats').children[((seat-s.me+9)%9)-1]
  let eq=board=>{let e=equity(hands,board);seats.forEach((st,i)=>{let o=node(st);if(!o)return;let b=o.querySelector('.eq')||o.appendChild(document.createElement('i'));b.className='eq'+(e[i]>=50?' lead':'');b.style.setProperty('--p',e[i]+'%');b.textContent=e[i]+'%'})}
- let shown=old.board,step=(board,extra={})=>{shown=board;draw({...base,board,...extra});eq(board)}
+ let step=(board,extra)=>showBoard(me,base,board,eq,extra),at=(ms,fn)=>later.push([d.elapsed+ms/1000,fn]),later=[]
  let d=new ShowdownDirector((phase,se)=>{
   if(se==='CHIP_SLIDE')sfx('all-in');if(se==='PLATE_DROP')sfxAt('check',0,.9,0,.8);if(se==='HEARTBEAT')heartbeat();if(se==='CARD_FLIP')sfxAt('turn',0,1,0,phase==='HAND_OPEN'?1:.82)
   if(phase==='ALLIN_DECLARE'){draw(hidden);M.classList.add('sd-dim');muffle(true);table?.cine?.('low')}
@@ -331,17 +351,24 @@ function showdown(me,old,v,base,live,peel){
     let five=new Set(best5([...hands[wi],...v.board]));shownWin=true
     for(let e of document.querySelectorAll('#board .card,#hand .card,.mini span'))if(five.has(e.dataset.card)&&(e.closest('#board')?gi===0:e.closest(w.seat===s.me?'#hand':'.mini')&&(w.seat===s.me||node(w.seat)?.contains(e))))e.classList.add('win5')}})
    if(shownWin){let tl=document.createElement('div'),lines=winnersTelop(gs);tl.id='telop';tl.className=lines.length>1?'multi':'';tl.textContent=lines.join('\n');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
-  if(phase==='POT_COLLECT'){table?.cine?.(null);let p=me.pending;stage=null;draw(p)}
+  if(phase==='POT_COLLECT'){table?.cine?.(null);settleNow(me)}
   if(phase==='END'){M.classList.remove('sd-dim','sd-hit');document.querySelectorAll('.win5').forEach(e=>e.classList.remove('win5'))}
  })
  // リバーは4.2秒で出す(逆転の目があれば試作どおり少し前から絞る)
- at(4200,()=>step(v.board,{peeled:peel}))
- let t0=performance.now(),tick=()=>{d.update((performance.now()-t0)/1000-d.elapsed);if(d.running)requestAnimationFrame(tick)}
- d.start();requestAnimationFrame(tick)
+ at(4200,()=>{step(v.board,{peeled:peel});me.last=true})
+ runStage(me,d,()=>{later=later.filter(([t,f])=>d.elapsed<t||(f(),false));return null})
 }
+// 途中の場札を出す。勝率と自分の役は、出した札が開いてから書きかえる
+function showBoard(me,base,board,eq,extra={}){
+ let seen=s.seen||s.board
+ draw({...base,board,seen,...extra});if(me.eq)eq(me.eq)
+ me.wait=()=>{me.eq=board;eq(board);s.seen=null;rankText(s)}
+}
+const myRank=v=>{let me=v.seats.find(p=>p.seat===v.me),b=v.seen||v.board;return me?.cards&&b.length>=3&&!me.fold?score([...me.cards,...b]).name:''}
+function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　・　'))}
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
- let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v)}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=Date.now()+v.ms;show('game')
+ let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v)}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  gekiSetup();
@@ -363,7 +390,10 @@ function draw(v){
  $('seats').append(o)
  }
  if(fresh||old.board.length!==s.board.length)faces($('board'),Array.from({length:5},(_,i)=>v.board[i]),fresh?0:old.board.length,v.peeled?4:-1)
+ if(!v.runout)$('mywho').querySelector('.eq')?.remove()
  if(fresh)faces($('hand'),me.cards||[],0)
+ // 自分が降りたら、手札も捨て札置き場へ滑らせる(3Dの卓だけ。それ以外は今までどおり手元に残す)
+ else if(me.fold&&!old.seats.find(p=>p.seat===v.me)?.fold&&!simple&&document.querySelector('main').classList.contains('club'))$('hand').replaceChildren()
  // 席ごとの残高と今回の拠出を卓へ渡す(残高だけが変わる再参加・離席も拾う)
  let chipKey=v.phase+v.pot+v.seats.map(p=>p.seat+':'+p.cash+':'+p.bet+':'+p.fold).join()
  if(!old||fresh||old.chipKey!==chipKey||newEnd)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
@@ -380,8 +410,8 @@ function draw(v){
  // レベルアップの帯(上から2秒)とチャイム。休憩明けも同じ。シンプルモードでは帯だけ
  if(t?.started&&old?.t?.level&&t.level>old.t.level&&!t.onBreak){levelUp(t);if(!simple)[523,659,784].forEach((n,i)=>note(n,i*.1,.35))}
  let status=t?.out?(t.out===1?'優勝':t.out+'位で敗退'):t&&!t.started?'開始を待っています':t?.onBreak&&!me.active?'休憩中':!me.active?'次のハンドから参加':me.fold?'フォールド':me.label==='ALL IN'?'オールイン':mine?'あなたの番':turn?turn.name+' の番':''
- let rank=me.cards&&v.board.length>=3&&!me.fold?score([...me.cards,...v.board]).name:''
- txt('status',end?(me.won?'受取 '+fmt(me.won)+'　':'')+(rank||status):[status,rank].filter(Boolean).join('　・　'))
+ let rank=myRank(v)
+ txt('status',end?(me.won?'受取 '+fmt(me.won)+'　':'')+(rank||status):[status,rank].filter(Boolean).join('　・　'));v.status=status
  txt('now',end?(me.won?'受取 '+fmt(me.won):rank||status):status);$('now').className=mine?'mine':''
  txt('myname',me.name+'（自分）');txt('mycash',fmt(me.cash));$('dealer').hidden=v.button!==v.me
  if(!mine||old?.seq!==v.seq||old?.no!==v.no)sheet(false)
