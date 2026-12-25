@@ -162,6 +162,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let b=e.getBoundingClientRect(),hand=id==='hand',mini=id.startsWith('seat')
  let on=mini&&spot?spot(+id.slice(4)+1):null
  o.visible=shadow.visible=!!b.width
+ if(id==='board'&&hooks.hide?.has(c)){o.visible=shadow.visible=false;continue}   // 演出が自分で描いている札
  let glow=e.getAnimations().some(a=>a.playState==='running'&&a.effect.getComputedTiming().progress!=null)
  p.halo.material.opacity=glow?.88:0;p.halo.visible=glow
  if(!b.width)continue
@@ -238,7 +239,9 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  shadow.position.set(o.position.x+.026,.02,o.position.z+.07);shadow.rotation.set(-Math.PI/2,0,spin);shadow.scale.set(size,size,1)
  if(mini)shadow.visible=false
  }
+ hooks.after?.([...pieces.values()])   // 演出(work/geki)が札を動かす口
  }
+ hooks.map=c=>face(c).map;hooks.tilt=BOARD_TILT
  let observer=new MutationObserver(sync)
  for(let id of ['hand','board','enemy','seats']){let e=document.getElementById(id);if(e)observer.observe(e,{childList:true,subtree:true})}
  main.classList.add('card3d')
