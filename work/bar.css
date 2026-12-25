@@ -87,3 +87,6 @@ main.club #game #banner{top:11.5%;left:max(2.5cqw,env(safe-area-inset-left));tra
 /* POT を場の札のすぐ下に置くとき、場の名前(RIVER など)は自分の手札の右へ(重ならないように) */
 main.boardfelt #game #street{left:62.5%;top:68%;translate:0 -50%;max-width:20%;white-space:normal;text-align:left;line-height:1.25}
 main.boardfelt #game #pot.felt{font-size:4.3cqh}
+
+/* ディーラーの札(比べる案2・3): 名前の枠とは色を変え、金の地に黒い字 */
+#dealerTag{position:absolute;translate:-50% -50%;padding:.35cqh 1.4cqw;border-radius:2cqh;background:linear-gradient(#e8c983,#b98d43);color:#1a1209;font:700 2.5cqh/1.15 system-ui,sans-serif;letter-spacing:.12em;box-shadow:0 2px 6px #0008;pointer-events:none;white-space:nowrap}

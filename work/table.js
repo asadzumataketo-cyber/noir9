@@ -13,6 +13,7 @@ const SX=1.52,SEAT_R=8.3
 // NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置と、卓の上の置き場所(手札・チップ・ポット・場の札・ボタン)は spots.mjs にまとめた
 import {GUEST_AT,K_CLUB,tableSpots,seatSpots,columnsAt,maxHeight,boardSpots,MUCK} from './spots.mjs'
 const BOARD_AT=boardSpots()
+const DLOOK=+(localStorage.noirDealerLook??0)   // ディーラーの見た目を比べる切り替え(下の dealerLook を参照)
 const HAND={k:+(localStorage.noirHandK||.8),out:+(localStorage.noirHandOut||.16),back:+(localStorage.noirHandBack||-.06)}   // 自分の手の大きさ・左右の開き・手前への引き(NOIR-Club の単位)
 import {simple} from './fx.mjs'
 import {sfxAt} from './audio.mjs'
@@ -207,10 +208,18 @@ export function setup(el){
  for(let i=0;i<arr.length;i+=3)if(inside(arr[i])&&inside(arr[i+1])&&inside(arr[i+2])){arr[i+1]=arr[i+2]=arr[i];cut++}
  if(cut)idx.needsUpdate=true});g.scene.userData.cut=cut}
  table.visible=false;railMeshes.forEach(o=>o.visible=false);chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
+ // ディーラーを見分けやすくする(本人 Dec 25「ディーラーとプレイヤーが少しややこしい」)。比べるための切り替え localStorage.noirDealerLook
+ // 0=今のまま、1=ディーラーだけの見た目(白い上着と金の仮面。プレイヤーの衣装と仮面には無い色)、2=卓に「DEALER」の札、3=1と2の両方
+ function dealerLook(s){if(DLOOK!==1&&DLOOK!==3)return
+ s.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,m=null
+ if(n==='Midnight'||n==='Velvet 2')m=new T.MeshStandardMaterial({color:new T.Color(.82,.79,.72),roughness:.6})          // 上着: 白に近いアイボリー
+ else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshStandardMaterial({color:new T.Color(.85,.6,.22),roughness:.28,metalness:.95})   // 仮面: 金
+ if(m)o.material=m})}
  // 本人の NOIR-Dealer: NOIR-Host.blend の置き方のまま、卓の奥(中心から2.31)の床に立たせる。仮面は顔を向ける動きに使う
  if(dealer){scene.remove(dealer);dealer=null}
  new GLTFLoader().load(asset('noir-dealer.glb'),d=>{let s=d.scene,mask=s.getObjectByName('Mask');if(!mask)return
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&o.material.name!=='Brushed brass'&&o.material.name!=='Gilt'&&o.material.name!=='Alabaster')o.material=new T.MeshLambertMaterial({color:o.material.color})}})
+ dealerLook(s)
  s.scale.setScalar(K);s.position.set(0,-1.103*K,0);s.userData={mask,base:mask.rotation.clone(),club:1}   // NOIR-Nine の NoirDealer(卓の奥 z=-2.31 は中に入っている)
  {let a=s.getObjectByName('DealArm');dealArm=a?{o:a,q:a.quaternion.clone()}:null}
  if(dealer)scene.remove(dealer);dealer=s;scene.add(s);r.shadowMap.needsUpdate=true;draw()},undefined,()=>{})
@@ -358,6 +367,12 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  function screen(p){let q=p.clone().project(cam),rect=el.getBoundingClientRect();return [rect.left+(q.x+1)/2*rect.width,rect.top+(1-q.y)/2*rect.height]}
  // 名前の枠を相手の顔に重ねない: 頭(仮面の耳の先まで)の上に置く。画面の外にいる席(手前の左右)は今の場所のまま。
  // 上の帯(ボタン)にかかるときは帯のすぐ下まで。POT の文字は場の札のすぐ下へ(ディーラーの手と札に重ねない)
+ // 「ディーラー」の札: 名前の枠と同じ大きさの金の縁の札を、ディーラーの頭の上に出す(画面の文字なので小さい画面でも読める)
+ function dealerTag(box,barTop){if(DLOOK!==2&&DLOOK!==3)return
+ let host=document.getElementById('seats');if(!host||!dealer?.userData?.mask)return
+ let e=document.getElementById('dealerTag');if(!e){e=document.createElement('div');e.id='dealerTag';e.textContent='ディーラー';host.appendChild(e)}
+ let hb3=new T.Box3().setFromObject(dealer.userData.mask),c=hb3.getCenter(new T.Vector3()),[x]=screen(c),[,top]=screen(c.clone().setY(hb3.max.y))
+ let h=e.offsetHeight,y=Math.max(barTop+h/2,top-box.top-4-h/2);e.style.left=((x-box.left)/box.width*100).toFixed(2)+'%';e.style.top=(y/box.height*100).toFixed(2)+'%'}
  setInterval(()=>{if(!document.hidden&&last?.seats)placeNames()},600)   // 会場や人物が後から読み込まれても、名前の枠と POT を合わせ直す
  function placeNames(){let kids=document.getElementById('seats')?.children,box=(kids?.[0]?.offsetParent||el).getBoundingClientRect(),on=clubOn&&level()!=='low'&&!!kids&&box?.width
  if(kids)for(let e of kids){if(!on){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')}}
@@ -365,6 +380,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(!on)return
  let bnE=document.getElementById('banner'),bnR=bnE&&getComputedStyle(bnE).visibility!=='hidden'&&bnE.getBoundingClientRect(),bn=bnR&&bnR.width?{l:bnR.left-box.left,r:bnR.right-box.left,t:bnR.top-box.top,b:bnR.bottom-box.top}:null
  let hs=headSpots(),barTop=(document.getElementById('top')?.getBoundingClientRect().bottom||0)-box.top+4
+ dealerTag(box,barTop)
  for(let k=1;k<9;k++){let e=kids[k-1],h=hs[k];if(!e)continue
  if(!h||h.x<0||h.x>box.width+box.left){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact');continue}
  e.classList.add('compact')   // 頭の上の狭い所に収まるよう、名前とチップを1行に
