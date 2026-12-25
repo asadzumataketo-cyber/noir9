@@ -424,6 +424,8 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(kids)for(let e of kids){if(!on){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')}}
  let pot=document.getElementById('pot');if(pot){if(on&&last?.seats){let b=BOARD_AT[2],[,py]=screen(new T.Vector3(0,0,b.z+b.d/2+.05)),pb=(pot.offsetParent||el).getBoundingClientRect();pot.style.top=((py-pb.top)/pb.height*100).toFixed(1)+'%';pot.classList.add('felt')}else{pot.style.removeProperty('top');pot.classList.remove('felt')}}
  if(!on)return
+ // 離した並びでは左上の角に人が来るので、「○○の番」はロゴの右へ出す
+ if(SEAT_GAP>=3&&box.width>box.height){let b=document.getElementById('banner'),l=document.querySelector('#top strong')?.getBoundingClientRect(),p=b?.offsetParent?.getBoundingClientRect();if(p&&l?.width){b.style.left=(l.right-p.left+8).toFixed(0)+'px';b.style.top=(l.top-p.top-2).toFixed(0)+'px'}}
  let bnE=document.getElementById('banner'),bnR=bnE&&getComputedStyle(bnE).visibility!=='hidden'&&bnE.getBoundingClientRect(),bn=bnR&&bnR.width?{l:bnR.left-box.left,r:bnR.right-box.left,t:bnR.top-box.top,b:bnR.bottom-box.top}:null
  let hs=headSpots(),barTop=(document.getElementById('top')?.getBoundingClientRect().bottom||0)-box.top+4
  dealerTag(box,barTop)
