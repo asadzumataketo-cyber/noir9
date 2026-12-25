@@ -118,6 +118,8 @@ export function sfxAt(name, delay = 0, gain = 1, pan = 0, rate = 1) {
   if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p }
   s.connect(g); out.connect(sfxGain); s.start(ctx.currentTime + delay)
 }
+// 演出の音(geki)を、効果音と同じ通り道(音量・消音)につなぐための口。最初のタップの前は null
+export const bus = () => unlocked && ctx ? {ctx, out: sfxGain} : null
 // ショーダウンの演出用: BGM をこもらせる(ローパス)、低い鼓動
 export function muffle(on, sec = .6) {
   if (!ctx || !bgmLow) return

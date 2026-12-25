@@ -129,3 +129,7 @@ dialog .trow{display:block;width:100%;text-align:left;line-height:1.45;padding:.
 #lvup b{color:#ffd77a;font-family:Georgia;letter-spacing:.12em}
 #lvup.show{animation:lvup 2.4s ease both}
 @keyframes lvup{0%{translate:-50% -120%}12%,85%{translate:-50% calc(env(safe-area-inset-top) + 11cqh)}100%{translate:-50% -120%}}
+
+/* 激アツ版の演出: 役の5枚が目の前に並ぶ間は、重なる文字を消す */
+main #seats,main #hero,main #banner{transition:opacity .25s}
+main.geki-up #seats,main.geki-up #pot,main.geki-up #street,main.geki-up #banner,main.geki-up #status,main.geki-up #clock{opacity:0}
