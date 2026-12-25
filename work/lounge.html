@@ -20,9 +20,30 @@ footer{padding:8px;border-top:1px solid #2c261c;display:grid;grid-template-colum
 dialog{background:#0f0e10;color:#efe6d2;border:1px solid #5a4a2e;border-radius:14px;max-width:min(92vw,560px);max-height:92dvh;overflow:auto}dialog::backdrop{background:#000a}dialog h2{font:600 17px Georgia,serif;color:#d8c08a;letter-spacing:.06em}
 dialog button{margin:4px 4px 0 0}.pick{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.pick button{min-width:92px;font-size:12px}.pick .on{border-color:#d8c08a;background:#2a2418}.dyes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.dyes button{min-height:58px;padding:6px 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;white-space:nowrap}.dyes .dot{width:26px;height:26px}.dyes .on{border-color:#d8c08a;background:#2a2418}.row{display:flex;gap:6px}input{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #5a4a2e;background:#000;color:#fff;letter-spacing:.2em;text-transform:uppercase}.big{font:700 22px Georgia;letter-spacing:.2em;color:#d8c08a}
 #rotate{display:none}@media (orientation:portrait) and (max-width:700px){#rotate{display:grid;place-items:center;position:fixed;inset:0;background:#070607;z-index:9;text-align:center;padding:24px;font-size:15px;color:#d8c08a}}
+/* ── ホームと同じ見た目(2026-12-26): 深い緑、黒と金の帯、Bodoni Moda の斜体。並べ方は今までのまま、押せる所を大きくする ── */
+@font-face{font-family:'Noir A';src:url(art/geki/noir-a.woff2) format('woff2');font-weight:600;font-display:swap}
+:root{--h-gold:linear-gradient(180deg,#fffaf0,#f6dfa6 30%,#d9ab5a 50%,#a8742c 56%,#ecca82 74%,#c08c3e);--h-line:linear-gradient(90deg,#8a5c22,#f3d795 25%,#fffaf0 50%,#f3d795 75%,#8a5c22);--h-band:repeating-linear-gradient(118deg,#ffd68c00 0 60px,#ffd68c0d 60px 85px,#ffd68c00 85px 150px),linear-gradient(#0b0a07,#1f1a10 55%,#0b0a07);--n-ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif}
+html,body{font-family:var(--n-ja);color:#fff8ea}
+button{border-radius:6px;min-height:44px;font-weight:600;color:#fff8ea;background:linear-gradient(#16251ef0,#0a130ff0);border:1px solid #d9ab5a66}
+button.gold{background:linear-gradient(#5a0d1a,#8a1a28 50%,#4a0a15);color:#fff3d6;border-color:#ecca82;box-shadow:inset 0 0 0 3px #0000,inset 0 0 0 4px #ecca8238}
+header{top:max(6px,env(safe-area-inset-top))}header h1{display:flex;align-items:center;gap:10px;letter-spacing:.02em;text-shadow:none;height:44px}
+header h1 b{font:600 clamp(26px,9.6vh,40px)/1.1 'Noir A','Bodoni Moda',Georgia,serif;padding:0 .08em;color:transparent;background:var(--h-gold);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 3px #000)}
+header h1 small{font:600 13px var(--n-ja);letter-spacing:.08em;color:#f0dcb4;text-shadow:0 1px 4px #000}#count{display:none}#play{background:var(--h-band);border-color:#d9ab5a;color:#fff3d6;box-shadow:none}#who{color:#f0dcb4;text-shadow:0 1px 4px #000;font-size:13px}
+header button{padding:0 14px}#offline{top:56px;color:#f0dcb4;background:#050c09d9;border:1px solid #d9ab5a40}
+aside{top:58px;border-radius:8px;border:1px solid #d9ab5a;background:radial-gradient(ellipse 90% 40% at 50% 0,#12402bd9,#0000),linear-gradient(#0a1d15ee,#050c09f2);box-shadow:0 8px 30px #000a}
+#tabs{padding:4px 8px;gap:2px;border-bottom:0;background:var(--h-line) bottom/100% 1.5px no-repeat,var(--h-band);flex:none}#tabs button{background:none;border:0;border-bottom:2px solid #0000;border-radius:0;color:#d9caa8;font-size:13px;padding:0 10px}#tabs .on{background:none;color:#fff3d6;border-color:#ecca82}
+.item{border-radius:6px;background:linear-gradient(#13231c,#0a130f);border-color:#d9ab5a40;border-left:3px solid var(--r,#d9ab5a66)}.item b{font-size:12px}.item small{font-size:10px;filter:brightness(1.25)}.item.on{background:linear-gradient(#1c4a34,#0d2a1d);border-color:#ecca82;box-shadow:inset 0 0 0 1px #ecca82}.item.locked{opacity:.78}
+footer{border-top:1px solid #d9ab5a40}footer button{padding:0 4px;font-size:12.5px}#status:empty{display:none}#status{color:#f0dcb4}
+#stations{gap:0;bottom:max(6px,env(safe-area-inset-bottom));padding:0 4px;border:1px solid #d9ab5a80;border-width:1px 0;background:var(--h-band)}#stations button{background:none;border:0;border-radius:0;border-bottom:2px solid #0000;color:#e9dcc2;font-size:13px;padding:0 13px}#stations .on{color:#fff3d6;border-color:#ecca82}
+#toast{top:64px;border-radius:6px;border-color:#ecca82;background:#0a1d15f5}
+dialog{padding:0 20px 16px;border:1px solid #d9ab5a;border-radius:10px;width:min(86vw,760px);max-width:none;max-height:93dvh;background:radial-gradient(ellipse 80% 60% at 50% 0,#12402b,#0000),linear-gradient(#0a1d15,#050c09);box-shadow:inset 0 0 0 3px #050c09,inset 0 0 0 4px #d9ab5a40,0 20px 60px #000;color:#fff8ea}dialog::backdrop{background:#010403b3;backdrop-filter:blur(2px)}
+dialog h2{position:sticky;top:0;z-index:2;margin:0 -20px 8px;padding:0 20px;height:50px;display:flex;align-items:center;font:600 16px var(--n-ja);letter-spacing:.06em;color:#fff3d6;background:var(--h-line) bottom/100% 1.5px no-repeat,var(--h-band)}
+dialog p{margin:6px 0 4px}.pick button{min-height:48px;padding:4px 10px}.pick .on,.dyes .on{border-color:#ecca82;background:linear-gradient(#1c4a34,#0d2a1d)}input{border-color:#d9ab5a80;border-radius:6px;min-height:44px}
+button:focus-visible,.pick:focus-visible{outline:2px solid #f3d795;outline-offset:1px}
+@media(max-width:740px){header button{padding:0 9px;font-size:12.5px}#stations button{padding:0 10px}#tabs button{padding:0 7px;font-size:12px}}
 </style>
 <canvas id="view"></canvas>
-<header><h1>NOIR 9<small>PRIVATE LOUNGE ・ <span id="count"></span></small></h1><span id="who"></span><button id="account">アカウント</button><button id="camreset">視点を戻す</button><button id="play" class="gold">対戦へ</button></header>
+<header><h1><b>LOUNGE</b><small>ラウンジ<span id="count"></span></small></h1><span id="who"></span><button id="account">アカウント</button><button id="camreset">視点を戻す</button><button id="play" class="gold">ホームへ</button></header>
 <div id="offline" hidden>お試しモード: 装備は保存されません</div>
 <nav id="stations"></nav>
 <aside><div id="tabs"></div><div id="items"></div><footer><div id="status"></div><button id="cancel">取り消す</button><button id="reset">初期装備</button><button id="save" class="gold">装備する</button></footer></aside>
