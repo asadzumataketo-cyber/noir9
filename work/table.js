@@ -24,6 +24,7 @@ import {DENOMS,columns,ledger} from './chips.mjs'
 import {chipKind,chipMove} from './geki/moves.mjs'
 import {handChip} from './geki/three/hands.mjs'
 import {DealerHand} from './geki/three/dealer.mjs'
+import {dressClub} from './feltwood.mjs'
 // 卓・チップ・光源・カメラ。チップは額面ごとに InstancedMesh 1つで描く。
 export function setup(el){
  const r=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(26.42,1,.1,100)
@@ -201,7 +202,8 @@ export function setup(el){
  main.classList.add('club')   // 名前の枠の並びは、会場があってもなくても座った目線用
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset('noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
- g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone()
+ dressClub(g.scene)   // 卓の布とニス塗りの木の質感(work/feltwood.mjs)。下の置き換えより先に、材質の名前で探す
+ g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();if(n.startsWith('feltwood'))return
  if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
  if(n==='Baize'){o.material=new T.MeshStandardMaterial({color:c.multiplyScalar(1.6),roughness:.92,envMapIntensity:.4});o.receiveShadow=true;return}
  if(n==='Foil'){o.material=new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.6,envMapIntensity:.8});o.receiveShadow=true;return}
