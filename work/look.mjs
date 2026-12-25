@@ -4,7 +4,7 @@
 //   自分の腕: 本人の NOIR9-Rig から切り出した手袋・カフス・袖(art/noir-arms.glb、作り方は tools/arms.mjs)
 // 外の画像は使わない。切り替え: localStorage.noirLook='0' で前の見た目(比べる用)。人の光と部屋の光は画質「高」だけ
 import * as T from 'three'
-import {K_CLUB} from './spots.mjs'
+import {K_CLUB, A} from './spots.mjs'
 
 export const LOOK = typeof localStorage === 'undefined' || localStorage.noirLook !== '0'
 const K = K_CLUB, FLOOR = 1.103                      // 会場 1m が卓の何単位か、会場の卓面の高さ(m)
@@ -57,7 +57,7 @@ function split(o, test, name) {
   const n = new T.Mesh(h, o.material); n.name = name; n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); o.parent.add(n); n.updateMatrixWorld(true)
   return n
 }
-const E = v => Math.hypot(v.x / 7.97, v.z / 5.25)     // 卓の布の楕円に対する比(1 が布の端)
+const E = v => Math.hypot(v.x / A, v.z / 5.25)     // 卓の布の楕円に対する比(1 が布の端)
 // 会場に作り込まれていた、各席の黒い飾りチップの山を取り除く(本物のチップと紛らわしく、人の手と胸を隠す)
 export function clearDeco(root) {
   let cut = 0; root.updateMatrixWorld(true)

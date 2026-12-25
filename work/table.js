@@ -9,9 +9,9 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 // 設計図 Noir-A01 の円卓は Ø2200 の正円(1単位 ≈ 180mm、半径6.1)。席の中心は半径1490mm ≈ 8.3
 // 卓は本人の NOIR-Club の楕円(横5.84m×奥3.84m)に合わせて横長。会場が読めない時の自前の卓も同じ形
-const SX=1.52,SEAT_R=8.3
+const SX=1.52*TABLE_W,SEAT_R=8.3
 // NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置と、卓の上の置き場所(手札・チップ・ポット・場の札・ボタン)は spots.mjs にまとめた
-import {GUEST_AT,SEAT_GAP,K_CLUB,tableSpots,seatSpots,columnsAt,maxHeight,boardSpots,MUCK} from './spots.mjs'
+import {GUEST_AT,SEAT_GAP,K_CLUB,tableSpots,seatSpots,columnsAt,maxHeight,boardSpots,MUCK,A,B,TABLE_W} from './spots.mjs'
 import {moveGuest,moveChairs} from './seats.mjs'
 const BOARD_AT=boardSpots()
 const DLOOK=+(localStorage.noirDealerLook??1)   // ディーラーの見た目。本人の選択で 1(白い上着と金の仮面、札なし)。0 今まで、2 札だけ、3 両方は比べる用に残す
@@ -221,7 +221,7 @@ export function setup(el){
  if(LOOK){let n=clearDeco(g.scene);dressRoom(g.scene,level()==='high');glow=lampGlow(scene);glow.visible=level()==='high';g.scene.userData.deco=n}   // 部屋の光・奥のぼかし・飾りの黒いチップの片付け(work/look.mjs)
  // 卓の手前左に残っていた飾りのチップの山(卓と同じ3Dデータの一部)は、自分のチップの置き場所と重なり目立つので、その三角形だけ消す。
  // 卓面より上(y>0.03)で、自分の席の左手前(x≈-2.25, z≈4.35)の半径0.9に3つの頂点がすべて入る三角形が対象
- {g.scene.updateMatrixWorld(true);let w=new T.Vector3(),cut=0;g.scene.traverse(o=>{if(!o.isMesh||!o.geometry.index)return;let chipPart=/^Type036_[13]$/.test(o.name),pos=o.geometry.attributes.position,idx=o.geometry.index,arr=idx.array,inside=i=>{w.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);return w.y>(chipPart?-.05:.004)&&Math.hypot(w.x+2.25,w.z-4.35)<(chipPart?1:.9)}   // 黒い山の部品(Type036_1・_3)は台の底まで消す
+ {g.scene.updateMatrixWorld(true);let w=new T.Vector3(),cut=0;g.scene.traverse(o=>{if(!o.isMesh||!o.geometry.index)return;let chipPart=/^Type036_[13]$/.test(o.name),pos=o.geometry.attributes.position,idx=o.geometry.index,arr=idx.array,inside=i=>{w.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);return w.y>(chipPart?-.05:.004)&&Math.hypot(w.x+2.25*TABLE_W,w.z-4.35)<(chipPart?1:.9)}   // 黒い山の部品(Type036_1・_3)は台の底まで消す
  for(let i=0;i<arr.length;i+=3)if(inside(arr[i])&&inside(arr[i+1])&&inside(arr[i+2])){arr[i+1]=arr[i+2]=arr[i];cut++}
  if(cut)idx.needsUpdate=true});g.scene.userData.cut=cut}
  table.visible=false;railMeshes.forEach(o=>o.visible=false);chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
@@ -390,7 +390,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  const markers=[],marker=i=>{while(markers.length<=i){let g=new T.Group(),f=new T.Mesh(frameGeo,gold),c=new T.Mesh(coreGeo,obsidian);f.castShadow=c.castShadow=true;f.receiveShadow=true;g.add(f,c,new T.Mesh(textGeo,textMat));scene.add(g);markers.push(g)}return markers[i]}
 
  // 置き場所: 各席の表示位置から卓上へ光線を落として決める(視点や画面サイズが変わっても席に付いてくる)
- const floor=new T.Plane(new T.Vector3(0,1,0),0),ray=new T.Raycaster(),v2=new T.Vector2(),A=6.1*SX*.86,B=6.1*.86
+ const floor=new T.Plane(new T.Vector3(0,1,0),0),ray=new T.Raycaster(),v2=new T.Vector2()
  function ground(x,y){let rect=el.getBoundingClientRect();v2.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2);ray.setFromCamera(v2,cam);let p=new T.Vector3();return ray.ray.intersectPlane(floor,p)?p:null}
  function clampIn(p,k=1){let e=Math.hypot(p.x/A,p.z/B)/k;if(e>1)p.multiplyScalar(1/e);return p}
  function screen(p){let q=p.clone().project(cam),rect=el.getBoundingClientRect();return [rect.left+(q.x+1)/2*rect.width,rect.top+(1-q.y)/2*rect.height]}
@@ -416,9 +416,12 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(!h||h.x<0||h.x>box.width+box.left){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')
  if(!h&&SEAT_GAP&&k>=3&&k<=6){let g=GUEST_AT[9-k],[x]=screen(new T.Vector3(g[0]*K_CLUB,1.9,g[1]*K_CLUB)),w=e.offsetWidth;e.style.setProperty('--x',(Math.max(w/2+6,Math.min(box.width-w/2-6,x-box.left))/box.width*100).toFixed(2)+'%')}   // 空いている席の枠も、椅子の場所に合わせる
  // 横の席(1・2と7・8)の人は画面の外にいて、枠だけが端に出る。もっと離した並びでは、奥の人の服にかからないよう、その席の札のすぐ上(2・7)と横(1・8)へ下げる
- if(SEAT_GAP===3&&(k<3||k>6)&&box.width>box.height){let q=seatSpots(k).hand,[,y]=screen(new T.Vector3(q.x,0,q.z)),w=e.offsetWidth,ht=e.offsetHeight,near=k===1||k===8,side=notch(),x=near?w/2+3:w/2+(side?50:16),at=y-box.top-(near?0:ht*1.65)
- if(near&&side)at=Math.max(at,box.height/2+65+ht/2)   // iPhone の横の黒い切り欠き(画面の縦のまん中)に、名前を隠さない
- e.style.setProperty('--x',((k<3?x:box.width-x)/box.width*100).toFixed(2)+'%');e.style.setProperty('--y',(Math.min(box.height*.72,at)/box.height*100).toFixed(2)+'%')}
+ if(SEAT_GAP>=3&&(k<3||k>6)&&box.width>box.height){let q=seatSpots(k).hand,f=at=>screen(new T.Vector3(q.x*at,0,q.z*at))[1]-box.top,w=e.offsetWidth,ht=e.offsetHeight,near=k===1||k===8,side=notch(),x=near?w/2+3:w/2+(side?50:16)
+ // 手前の席(1・8)は札の下、奥の席(2・7)は札の上。「CALL」などの小さい札は、下でなく横に出す(札とチップにかけない)
+ let c=Math.cos(q.yaw),n=Math.sin(q.yaw),low=Math.max(...[-1,1].map(u=>screen(new T.Vector3(q.x+u*c*q.w/2+n*q.d/2,0,q.z-u*n*q.w/2+c*q.d/2))[1]))-box.top,info=document.getElementById('info')?.getBoundingClientRect(),at=near?low+ht/2+1:f(1)-ht*1.65
+ if(near&&info?.height)at=Math.min(at,info.top-box.top-ht/2-1)
+ e.classList.add('beside');e.classList.toggle('r',k>6)
+ e.style.setProperty('--x',((k<3?x:box.width-x)/box.width*100).toFixed(2)+'%');e.style.setProperty('--y',(Math.min(box.height*.8,at)/box.height*100).toFixed(2)+'%')}
  continue}
  e.classList.add('compact')   // 頭の上の狭い所に収まるよう、名前とチップを1行に
  let w=e.offsetWidth,ht=e.offsetHeight+(e.querySelector('em')?.offsetHeight||0)*.9,x=Math.max(w/2+6,Math.min(box.width-w/2-6,h.x-box.left))
