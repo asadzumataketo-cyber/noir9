@@ -8,6 +8,9 @@
 import * as T from 'three'
 import { loadRig, createRig, DYES, CLUB_SCALE } from './noir-rig.mjs'
 import { TableHands } from '../geki/three/hands.mjs'
+import { LOOK, person } from '../look.mjs'
+import { level } from '../mobile.mjs'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // 1人は約22個の部品(同じ絵の素材)でできていて、そのままだと1人22回の描画になる。
@@ -74,10 +77,36 @@ function lift(root) {
     o.material = b
   })
 }
+// 画質「高」: 平らな発光をやめ、灯り・照り返し・縁の光で立体に見せる(work/look.mjs)。「中」は今までの lift のまま
+const lookOf = new Map()
+function dress(root) {
+  lift(root); if (!LOOK) return
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return
+    const m0 = o.material, dye = m0.name.startsWith('Dye'); let m = dye ? null : lookOf.get(m0.uuid)
+    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: 1, gain: .58 } : { gain: .82 }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(m0.uuid, m) }
+    o.userData.lk = { hi: m, mid: m0, base: dye ? m0.color.clone() : null }; if (level() === 'high') o.material = m
+  })
+}
+// 正面に見える4席(k=3〜6)だけは、しわとカフスの形が残っている細かい版(_seat、本人の Rig を tools/mid.mjs で軽くしたもの)にする。画質「高」だけ。
+// 絵(アトラス)は卓用の1枚をそのまま使う。先に卓用で座らせておき、届いたら着替えさせる
+const FRONT = k => k >= 3 && k <= 6
+async function loadSeat(base, data) {
+  const out = { ...data }, L = new GLTFLoader()
+  await Promise.all(Object.keys(data).filter(n => /^(mask|outfit)_/.test(n)).map(async n => {
+    const g = await L.loadAsync(base + n + '_seat.glb'), dye = {}
+    data[n].scene.traverse(o => { if (o.isMesh && o.material.name.startsWith('Dye')) dye.m = o.material })
+    g.scene.traverse(o => { if (o.isMesh && o.material.name.startsWith('Dye') && dye.m) o.material = dye.m })
+    out[n] = g
+  }))
+  return out
+}
 export function tableRigs({ scene, base, K, light = () => false }) {
   let data = null, loading = null, rigs = [], on = false, busyUntil = 0, prev = { no: null, labels: {}, phase: null }
   const tmpP = new T.Vector3(), tmpQ = new T.Quaternion()
-  let hands = null, wait = new Map()
+  let hands = null, wait = new Map(), fine = null, fineTry = false, onFine = () => {}
+  const wantFine = k => FRONT(k) && fine && LOOK && level() === 'high'
+  const getFine = () => { if (fineTry || !LOOK || level() !== 'high' || !data) return; fineTry = true; loadSeat(base, data).then(d => { fine = d; onFine() }, e => console.warn('NOIR seat', e)) }
   const usable = () => !!hands && on && !light() && (typeof localStorage === 'undefined' || localStorage.noirHands !== '0')
   function load() { return loading ??= loadRig(base, true).then(d => { data = d; setTimeout(() => { try { hands = new TableHands({ anim: d.anim, unit: CLUB_SCALE * K }) } catch (e) { console.warn('NOIR hands', e) } }, 300); return d }) }
   // k 番目の人が、手で掴む動きを始める。始められないとき(人物がいない・動作中・重い)は null。呼んだ側は今までの動きにする
@@ -95,9 +124,9 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   // k: 名前の枠の番号(1〜8)。guest: その席の Guest 0n の節(位置と向きを借りる)
   function ensure(k, guest, look) {
     if (!data || !guest) return null
-    let r = rigs[k], key = look ? look.mask + '/' + look.cloth : 'horse/suit'
+    let r = rigs[k]; const seat = r?.act ? r.seat : !!wantFine(k), src = seat ? fine : data, key = (look ? look.mask + '/' + look.cloth : 'horse/suit') + (seat ? '/seat' : '')
     if (!r) {
-      const p = createRig(data, look?.mask || 'horse', look?.cloth || 'suit')
+      const p = createRig(src, look?.mask || 'horse', look?.cloth || 'suit')
       p.root.traverse(o => { if (o.isMesh) o.castShadow = false })
       guest.updateWorldMatrix(true, false); guest.matrixWorld.decompose(tmpP, tmpQ, new T.Vector3())
       p.root.position.copy(tmpP); p.root.quaternion.copy(tmpQ); p.root.scale.setScalar(CLUB_SCALE * K)
@@ -105,15 +134,15 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       scene.add(p.root); r = rigs[k] = { p, key: null, dye: undefined }
     }
     if (look && r.key !== key) {
-      if (r.key) { const old = r.p, p = createRig(data, look.mask, look.cloth); p.root.position.copy(old.root.position); p.root.quaternion.copy(old.root.quaternion); p.root.scale.copy(old.root.scale); p.root.visible = old.root.visible; old.root.removeFromParent(); old.dispose?.(); scene.add(p.root); r.p = p; r.dye = undefined }
+      if (r.key) { const old = r.p, p = createRig(src, look.mask, look.cloth); p.root.position.copy(old.root.position); p.root.quaternion.copy(old.root.quaternion); p.root.scale.copy(old.root.scale); p.root.visible = old.root.visible; old.root.removeFromParent(); old.dispose?.(); scene.add(p.root); r.p = p; r.dye = undefined }
       else r.p.wear(look.mask, look.cloth)
       r.p.root.traverse(o => { if (o.isMesh) o.castShadow = false })
       if (MERGE) mergeRig(r.p.root)
-      lift(r.p.root)
-      r.key = key
+      dress(r.p.root)
+      r.key = key; r.seat = seat; r.keep = null
     }
     const c = look ? (DYES[look.dye] || look.base || null) : null
-    if (r.dye !== c) { r.p.color(c); r.dye = c }
+    if (r.dye !== c) { r.p.color(c); r.dye = c; r.p.root.traverse(o => { const l = o.userData.lk; if (l?.base) for (const m of [l.hi, l.mid]) c ? m.color.set(c) : m.color.copy(l.base) }) }
     return r
   }
   function cue(k, clip, delay = 0) {
@@ -122,6 +151,37 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     const len = { Peek: 2, Check: 1.2, Bet: 1.6, Fold: 1.3, Win: 2.3, Lose: 2.5 }[clip] || 1
     const go = () => { if (!r.p.root.visible) return; if (left() > 0) return void setTimeout(go, left() + 30); r.p.play(clip); busyUntil = Math.max(busyUntil, performance.now() + len * 1000 + 400); kick() }
     delay ? setTimeout(go, delay) : go()
+  }
+  // ---- 視線(首と頭だけ。手・腕・腰は動かさないので、掴む・投げる動きの位置は変わらない) ----
+  // 番の人の方を見る。ときどき隣や自分の札、場の札に目をやる。人ごとに始まる時刻・速さ・首のかしげ方を少しずつ変える
+  const H = 1.25 - .744, gv = new T.Vector3(), gq = new T.Quaternion(), gp = new T.Quaternion(), ge = new T.Euler(), rq = new T.Quaternion()
+  let watch = null
+  const headAt = k => k === 0 ? gv.set(0, 1.7, 7.4) : rigs[k] ? gv.copy(rigs[k].p.root.position).setY(H * CLUB_SCALE * K) : gv.set(0, 0, -.4)
+  const rnd = (k, n) => { const x = Math.sin(k * 91.7 + n * 47.3) * 43758.5; return x - Math.floor(x) }
+  function aim(k, at, delay = 0) {   // at: 席の番号、または 'board' / 'own'
+    const r = rigs[k]; if (!r) return; const p = r.p.root.position, u = CLUB_SCALE * K
+    if (at === 'own') gv.set(p.x * .62, 0, p.z * .62); else if (at === 'board') gv.set((rnd(k, 3) - .5) * 1.5, 0, .4); else headAt(at)
+    gv.sub(p); gv.y -= H * u; gv.applyQuaternion(gq.copy(r.p.root.quaternion).invert())
+    const g = r.g ??= { y: 0, p: 0 }; g.next = { y: Math.max(-.9, Math.min(.9, Math.atan2(gv.x, gv.z) * .82)), p: Math.max(-.12, Math.min(.42, -Math.atan2(gv.y, Math.hypot(gv.x, gv.z)) * .55)), t: performance.now() + delay }
+    busyUntil = Math.max(busyUntil, g.next.t + 750); kick()
+  }
+  const gazeOn = () => LOOK && on && !!data && !light()
+  function gaze(k) { watch = k; if (!gazeOn()) return; for (let i = 1; i < 9; i++) if (rigs[i]?.p.root.visible) aim(i, k == null || i === k ? (i === k ? 'own' : 'board') : rnd(i, k) < .72 ? k : 'board', 80 + rnd(i, k + 5) * 520) }
+  // 待っている間の小さな動き(1〜2人が目線を変え、少しして戻る)。呼ぶ間隔は table.js が決める
+  function life(n) {
+    if (!gazeOn()) return; const list = []; for (let k = 1; k < 9; k++) if (rigs[k]?.p.root.visible && !rigs[k].act && k !== watch) list.push(k)
+    for (let i = 0; i < 2 && list.length; i++) { const k = list.splice(Math.floor(Math.random() * list.length), 1)[0], c = Math.random(), nb = k + (Math.random() < .5 ? -1 : 1); aim(k, c < .35 ? 'own' : c < .6 ? 'board' : c < .85 && rigs[nb]?.p.root.visible ? nb : watch ?? 'board', i * 350) }
+  }
+  function turn(r, k, dt, now) {
+    const g = r.g; if (!g) return; if (g.next && now >= g.next.t) { g.ty = g.next.y; g.tp = g.next.p; g.next = null }
+    if (g.ty != null) { const e = 1 - Math.exp(-Math.min(dt, .1) / (.13 + rnd(k, 1) * .09)); g.y += (g.ty - g.y) * e; g.p += (g.tp - g.p) * e }
+    const w = r.act ? .45 : 1, roll = (rnd(k, 2) - .5) * .1; r.keep ??= []
+    for (const [name, m] of [['mixamorigNeck', .38], ['mixamorigHead', .62]]) {
+      const b = r.p.bones[name]; if (!b) continue; if (!r.keep.some(x => x[0] === b)) r.keep.push([b, b.quaternion.clone()])
+      b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(gp); rq.copy(r.p.root.quaternion)
+      gq.copy(rq).multiply(tmpQ.setFromEuler(ge.set(g.p * m * w, g.y * m * w, roll * m, 'YXZ'))).multiply(rq.invert())   // 人物の向きを基準にした回転
+      b.quaternion.premultiply(tmpQ.copy(gp).invert().multiply(gq).multiply(gp))
+    }
   }
   let kick = () => {}
   return {
@@ -136,11 +196,14 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     // 賭けた人のうち、チップを手で掴まなかった人は、今までの動きにする(table.js がチップを並べたあとに呼ぶ)
     flush() { for (const [k, clip] of wait) cue(k, clip); wait.clear() },
     onKick(fn) { kick = fn },
+    onFine(fn) { onFine = fn },
+    gaze, life,
     // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
     enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v },
     // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
     update(s, guests, spotOf, muck) {
       if (!on || !data || !s?.seats || s.me == null) return
+      getFine()
       const seen = new Set(), looks = spread(s)
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
@@ -166,9 +229,11 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     // 毎コマ: 動きの間だけ true を返して描き直しを続ける
     step(dt, now = performance.now()) {
       if (!on || !data) return false
-      for (const r of rigs) if (r?.p.root.visible) {
-        put(r); r.p.mixer.update(dt); if (!r.act) continue
-        r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null }
+      const look = gazeOn()
+      for (let k = 1; k < rigs.length; k++) { const r = rigs[k]; if (!r?.p.root.visible) continue
+        put(r); r.p.mixer.update(dt)
+        if (r.act) { r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null } }
+        if (look) turn(r, k, dt, now)
       }
       return performance.now() < busyUntil
     },

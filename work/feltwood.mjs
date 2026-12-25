@@ -5,6 +5,7 @@
 // 切り替え: localStorage.noirFelt = 'deep'(資料の深い緑、本人の選択 Dec 25、既定) / 'now'(前の色のまま) / 'off'(質感なし)
 // 本人の会場(noir-club.glb)の材質名で探す: Baize = 卓の布、Walnut = 木の部分
 import * as T from 'three'
+import {LOOK} from './look.mjs'
 
 const NOISE=`
 float fwH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -12,6 +13,8 @@ float fwN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(fwH(i),fwH(i+vec3(1,0,0)),f.x),mix(fwH(i+vec3(0,1,0)),fwH(i+vec3(1,1,0)),f.x),f.y),
             mix(mix(fwH(i+vec3(0,0,1)),fwH(i+vec3(1,0,1)),f.x),mix(fwH(i+vec3(0,1,1)),fwH(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fwF(vec3 p,int o){float a=.5,s=0.,n=0.;for(int k=0;k<6;k++){if(k>=o)break;s+=a*fwN(p);n+=a;p=p*2.03+vec3(1.7,9.2,3.1);a*=.6;}return s/n;}
+// 木目の波(0〜1)。前は fract で、1 から 0 へ切れる所が黒い点々に見えていた。急に下がる所をなめらかにつなぐ
+float fwW(float x){float f=fract(x);return ${LOOK?'smoothstep(0.,.74,f)*(1.-smoothstep(.74,1.,f))':'f'};}
 // 高さ h の細かい凹凸で法線を曲げる(画面上の変化から求める。UV がいらない)
 vec3 fwBump(vec3 N,vec3 pos,float h,float k){vec3 dx=dFdx(pos),dy=dFdy(pos);vec3 r1=cross(dy,N),r2=cross(N,dx);float det=dot(dx,r1);
  vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)*k;return normalize(abs(det)*N-g);}
@@ -37,7 +40,7 @@ function felt(base,deep){
  return inject(m,{
   head:`uniform vec3 fwA;uniform vec3 fwB;`,
   // 大きな擦れムラ(資料の Scale 4 に当たる大きさ)。色を2色の間で動かす
-  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);`,
+  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);${LOOK?'{float e=length(vec2(fwP.x/7.97,(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.42,.60,smoothstep(.0,1.02,e));}':''}`,
   // つやのムラ: 0.82〜0.95
   rough:`roughnessFactor=mix(.82,.95,fwF(fwP*.55+vec3(5.),4));`,
   // 細かい繊維: 近くだけ(遠いと細かすぎてちらつくので消す)
@@ -50,9 +53,9 @@ function wood(base){
   head:`uniform vec3 fwW0;uniform vec3 fwW1;uniform vec3 fwW2;
    // 木目の座標: 卓の中心まわりの向きにそって長く伸ばす(卓の縁では縁にそって木目が流れる)
    float fwGrain(vec3 p){float r=length(p.xz),u=atan(p.z,p.x)*max(r,1.);vec3 q=vec3(u*.35,r*5.,p.y*5.);float w=fwF(q,5);return w;}`,
-  color:`float fwG=fwGrain(fwP);float fwL=fract(fwG*4.+fwN(fwP*2.)*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=fwC;`,
+  color:`float fwG=fwGrain(fwP);float fwL=fwW(fwG*4.+fwN(fwP*2.)*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=fwC;`,
   // 木の層だけ凹凸(導管)。ニスの面(clearcoat)には入れない
-  normal:`{float h=fract(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
+  normal:`{float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
   // ニスの拭き跡: つや 0.04〜0.14
   coat:`material.clearcoatRoughness=mix(.04,.14,fwF(fwP*2.2,4));`,
  })}
@@ -67,9 +70,9 @@ function rail(orig){
   head:`uniform vec3 fwW0;uniform vec3 fwW1;uniform vec3 fwW2;uniform vec3 fwOC;uniform vec3 fwOR;uniform vec4 fwRing;
    float fwGrain(vec3 p){float r=length(p.xz),u=atan(p.z,p.x)*max(r,1.);vec3 q=vec3(u*.35,r*5.,p.y*5.);return fwF(q,5);}
    float fwMask(vec3 p){float e=length(vec2(p.x/fwRing.x,p.z/fwRing.y));return step(fwRing.z,e)*step(e,fwRing.w)*step(p.y,`+RING.top.toFixed(2)+`);}`,
-  color:`float fwK=fwMask(fwP);float fwG=fwGrain(fwP);float fwL=fract(fwG*4.+fwN(fwP*2.)*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=mix(fwOC,fwC,fwK);`,
+  color:`float fwK=fwMask(fwP);float fwG=fwGrain(fwP);float fwL=fwW(fwG*4.+fwN(fwP*2.)*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=mix(fwOC,fwC,fwK);`,
   rough:`roughnessFactor=mix(fwOR.x,.42,fwK);`,
-  normal:`if(fwK>.5){float h=fract(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
+  normal:`if(fwK>.5){float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
   coat:`material.clearcoat=fwK;material.clearcoatRoughness=mix(.04,.14,fwF(fwP*2.2,4));`,
   metal:`metalnessFactor=mix(fwOR.y,0.,fwK);`,
  })}
@@ -85,7 +88,7 @@ export function dressClub(root){
  root.traverse(o=>{if(!o.isMesh)return;let name=o.userData.fwFrom||o.material.name
   if(dbg&&name===dbg){o.material=new T.MeshBasicMaterial({color:0xff00ff});return}
   if(name==='Baize'){let base=o.material.color.clone().multiplyScalar(1.6),m=felt(base,deep);setU(m,{fwA:m.userData.fw.a,fwB:m.userData.fw.b});o.userData.fwFrom=name;o.material=m;o.receiveShadow=true;n++}
-  else if(name==='Onyx'){let m=rail(o.material),u=m.userData.fw;setU(m,{fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05'),fwOC:u.oc,fwOR:new T.Vector3(u.or,u.om,0),fwRing:new T.Vector4(RING.a,RING.b,RING.in,RING.out)});o.userData.fwFrom=name;o.material=m;n++}
+  else if(name==='Onyx'){o.userData.fwOld=o.material;let m=rail(o.material),u=m.userData.fw;setU(m,{fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05'),fwOC:u.oc,fwOR:new T.Vector3(u.or,u.om,0),fwRing:new T.Vector4(RING.a,RING.b,RING.in,RING.out)});o.userData.fwFrom=name;o.material=m;n++}
   else if(name==='Walnut'&&localStorage.noirFeltWalls==='1'){let m=wood();setU(m,{fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05')});o.userData.fwFrom=name;o.material=m;n++}})
  return n}
 function setU(m,u){let old=m.onBeforeCompile;m.onBeforeCompile=s=>{for(let k in u)s.uniforms[k]={value:u[k]};old(s)}}
