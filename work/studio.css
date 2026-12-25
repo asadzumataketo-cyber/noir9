@@ -6,49 +6,6 @@
 @font-face{font-family:'Noir A2';src:url(art/geki/noir-a2.woff2) format('woff2');font-weight:600;font-display:swap}
 @font-face{font-family:Oswald;src:url(art/font-oswald.woff2) format('woff2');font-weight:200 700;font-display:swap}
 :root{--n-text:#fff8ea;--n-gold:#e4c490;--n-panel:#141517;--n-line:#857055;--n-pearl:linear-gradient(172deg,#fffdf4,#eee1c7 65%,#d5b888);--n-glass:linear-gradient(#302e2cf2,#0d0f11f7);--n-ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif;--n-safe-l:max(4.2cqw,env(safe-area-inset-left));--n-safe-r:max(4.2cqw,env(safe-area-inset-right))}
-main:has(#home.studio:not([hidden])) #club,main:has(#home.studio:not([hidden])) #hall,main:has(#home.studio:not([hidden])) #dust{display:none}
-main #home.studio{display:block;padding:0;text-align:left;font-family:var(--n-ja);color:var(--n-text);background:#07080a url(art/home-club.webp) center 42%/cover no-repeat;overflow:hidden}
-#home.studio:before{content:"";position:absolute;inset:0;background:linear-gradient(#020307db,#0000 26%,#0000 58%,#030407f5);pointer-events:none}
-#home.studio button{font-family:var(--n-ja);font-weight:600;color:var(--n-text);background:var(--n-glass);border:.75px solid #76614a;border-radius:999px;box-shadow:0 6px 18px #0008;transition:scale .15s,filter .15s;margin:0;width:auto;height:auto;min-height:44px}
-#home.studio button:active{scale:.98;transition-duration:.09s}
-#home.studio .pearl{background:var(--n-pearl);color:#161414;border-color:#f6e7c4}
-#home.studio .h-top{position:absolute;top:max(4.4cqh,env(safe-area-inset-top));left:var(--n-safe-l);right:var(--n-safe-r);display:flex;justify-content:space-between;align-items:flex-start}
-#home.studio .logo b{display:block;font:500 8.4cqh/1 Cinzel,Georgia,serif;letter-spacing:.14em;color:var(--n-gold);text-shadow:0 3px 14px #000}
-#home.studio .logo small{display:block;font:500 2.5cqh Cinzel,Georgia,serif;letter-spacing:.55em;margin:1.3cqh 0 0 .3em;color:var(--n-text)}
-#home.studio .h-sub{display:flex;gap:2cqw}#home.studio .h-sub button{font-size:3.4cqh;padding:0 2.6cqw;height:10.6cqh;white-space:nowrap;flex:none}
-#home.studio .h-dock{position:absolute;left:var(--n-safe-l);bottom:max(5.5cqh,env(safe-area-inset-bottom));width:61cqw;height:15cqh;display:flex;align-items:center;justify-content:space-around;background:var(--n-glass);border:.75px solid #76614a;border-radius:7cqh;box-shadow:0 8px 24px #000a}
-#home.studio .h-dock button{background:none;border:0;box-shadow:none;display:flex;align-items:center;gap:1.1cqw;font-size:3.7cqh;padding:0 1.2cqw;height:100%}
-#home.studio .h-dock svg{width:6.6cqh;height:6.6cqh;flex:none}
-#home.studio .h-cta{position:absolute;right:var(--n-safe-r);bottom:max(5.5cqh,env(safe-area-inset-bottom));width:25cqw;text-align:center}
-#home.studio #quick{width:100%;height:13cqh;font-size:4.3cqh;display:flex;align-items:center;justify-content:center;gap:1.4cqw;padding:0}
-#home.studio #quick span{font:600 4.6cqh Oswald,sans-serif}
-#home.studio .h-cta small{position:absolute;right:0;bottom:100%;margin-bottom:1.4cqh;text-align:right;font-size:2.5cqh;color:#e9dcc2;text-shadow:0 1px 4px #000;white-space:nowrap}
-#home.studio #msg{position:absolute;bottom:max(.6cqh,env(safe-area-inset-bottom));left:0;right:0;text-align:center;margin:0;font-size:2.4cqh;color:#cdb991;text-shadow:0 1px 3px #000}
-#home.studio #msg:after{content:none}
-#home.studio #hshade{position:absolute;inset:0;background:#050508;opacity:.34;z-index:5}
-#home.studio #hpanel{position:absolute;top:4.3cqh;bottom:4.3cqh;right:var(--n-safe-r);width:44cqw;z-index:6;background:#151516f7;border:.75px solid #76614a;border-radius:5.6cqh;box-shadow:0 10px 40px #000c;padding:4.4cqh 3cqw;display:flex;flex-direction:column;animation:hpanel .22s cubic-bezier(.2,.8,.3,1)}
-@keyframes hpanel{from{translate:16cqw 0;opacity:0}}
-#home.studio #hpanel[hidden],#home.studio #hshade[hidden]{display:none}
-#home.studio .p-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4cqh}#home.studio .p-head b{font-size:5.2cqh;font-weight:600}
-#home.studio .p-head button{font-size:3.4cqh;height:10.6cqh;padding:0 2.6cqw;white-space:nowrap;flex:none}
-#home.studio .p-body{display:flex;flex-direction:column;gap:2.6cqh;flex:1;justify-content:center}#home.studio .p-body[hidden]{display:none}
-#home.studio .p-body button{width:100%;height:11.4cqh;font-size:3.8cqh;border-radius:999px}
-#home.studio .p-body p{margin:0;font-size:2.6cqh;color:#cdb991;text-align:center}
-#home.studio .p-icon{width:15cqh;height:15cqh;align-self:center;margin-bottom:1cqh}
-/* 起動演出: ロゴのきらめき → 会場が上から降りる → 下から順に操作が出る。初回 3 秒、2 回目から 1.2 秒。タップで飛ばせる */
-#home.studio #boot{position:absolute;inset:0;z-index:9;display:grid;place-content:center;text-align:center;background:#09090b;transition:opacity .4s}
-#home.studio #boot[hidden]{display:none}#home.studio #boot.out{opacity:0;pointer-events:none}
-#home.studio #boot b{font:500 14cqh Cinzel,Georgia,serif;letter-spacing:.14em;color:transparent;background:linear-gradient(100deg,#b8884a 20%,#fff3cf 45%,#e4c490 55%,#9c6f3c 80%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text}
-#home.studio #boot.shine b{animation:bshine var(--d,.5s) ease-in-out both}@keyframes bshine{from{background-position:100% 0}to{background-position:0 0}}
-#home.studio #boot small{margin-top:5cqh;font-size:2.8cqh;color:#cbb88f;opacity:.75}
-#home.studio.booting{background-size:auto 118%;background-position:center 0%}
-#home.studio.descend{transition:background-size var(--d,1s) cubic-bezier(.3,.7,.2,1),background-position var(--d,1s) cubic-bezier(.3,.7,.2,1);background-size:cover;background-position:center 42%}
-#home.studio.booting .h-top,#home.studio.booting .h-dock,#home.studio.booting .h-cta,#home.studio.booting #msg{opacity:0;translate:0 3cqh}
-#home.studio .h-top,#home.studio .h-dock,#home.studio .h-cta,#home.studio #msg{transition:opacity .3s,translate .3s cubic-bezier(.2,.8,.3,1)}
-#home.studio .h-top.in,#home.studio .h-dock.in,#home.studio .h-cta.in,#home.studio #msg.in{opacity:1!important;translate:0 0!important}
-@media (prefers-reduced-motion:reduce){#home.studio *{animation:none!important;transition:none!important}}
-/* 縦向きは仮の並べ方(アプリは横画面) */
-@media (orientation:portrait){#home.studio .h-dock{width:auto;right:var(--n-safe-r);bottom:24cqh;height:9cqh}#home.studio .h-dock button{font-size:2cqh}#home.studio .h-dock svg{width:4cqh;height:4cqh}#home.studio .h-cta{width:auto;left:var(--n-safe-l);bottom:8cqh}#home.studio #quick{height:8cqh;font-size:2.6cqh}#home.studio .h-sub button,#home.studio .p-head button{height:6cqh;font-size:2cqh}#home.studio #hpanel{width:auto;left:var(--n-safe-l)}#home.studio .p-body button{height:7cqh;font-size:2.4cqh}}
 /* 対戦画面と設定などの窓も同じ色・書体に寄せる(配置と大きさは今のまま) */
 main #game button,dialog button{background:var(--n-glass);border:.75px solid #76614a;color:var(--n-text);font-family:var(--n-ja)}
 main .gold,main #game .gold,dialog .gold{background:var(--n-pearl);color:#161414;border-color:#f6e7c4}

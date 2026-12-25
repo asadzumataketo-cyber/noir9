@@ -1,5 +1,5 @@
 // プライベートラウンジの3D空間と、展示エリア間のカメラ移動。
-// 部屋: 画質「中」「高」は本人の NOIR-Club の会場(useClub)。読めないときと画質「低」はコードで作る仮の部屋。
+// 部屋: 画質「中」「高」は本人の NOIR-Club の会場(useClub)。読めないときと画質「低」はコードで作る軽い部屋で、展示台に会場の椅子を置いて座らせる。
 import * as T from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
@@ -7,14 +7,14 @@ import { mat } from './avatar.js'
 
 // 展示エリア: カメラの位置と見る点、ドラッグで回せる角度、近づける範囲
 export const STATIONS = {
-  avatar:  { label: 'アバター',       eye: [0, 1.45, 3.1],  at: [0, 1.0, 0],    spin: true },
-  closet:  { label: 'クローゼット',   eye: [-.9, 1.5, 2.7], at: [-.6, 1.1, -.2], spin: true },
-  face:    { label: '顔と髪',         eye: [0, 1.72, 1.25], at: [0, 1.62, 0],   spin: true },
-  frames:  { label: 'フレーム',       eye: [1.6, 1.55, -.3], at: [3.3, 1.35, -2.4] },
+  avatar:  { label: 'アバター',       eye: [.27, 1.5, 1.95], at: [.27, 1.13, 0],  spin: true },
+  closet:  { label: 'クローゼット',   eye: [-.1, 1.5, 2.7], at: [.15, 1.05, -.2], spin: true },
+  face:    { label: '帽子と色',       eye: [.2, 1.6, 1.35], at: [.2, 1.3, 0],    spin: true },
+  frames:  { label: 'フレーム',       eye: [2.2, 1.55, .2],  at: [3.9, 1.35, -1.9] },
   vault:   { label: 'チップ金庫',     eye: [2.75, 1.3, 1.75], at: [3.45, .98, 1.2] },
   cards:   { label: 'カード',         eye: [-2.8, 1.3, 1.7], at: [-3.45, 1.12, 1.2] },
   table:   { label: 'テーブル',       eye: [0, 1.9, -1.2],  at: [0, .8, -3.3] },
-  trophies:{ label: 'トロフィー',     eye: [-1.6, 1.55, -.3], at: [-3.3, 1.3, -2.4] },
+  trophies:{ label: 'トロフィー',     eye: [-1, 1.55, -.8],  at: [-2.7, 1.3, -2.9] },
   stage:   { label: '演出',           eye: [0, 1.8, 4.2],   at: [0, 1.1, 0],   spin: true },
 }
 
@@ -149,12 +149,12 @@ export class LoungeScene {
     Object.assign(STATIONS, {
       avatar:  { label: 'アバター',     eye: [0, 2.45, z - 2.7], at: [0, 1.7, z] },
       closet:  { label: 'クローゼット', eye: [1.5, 2.35, z - 2.3], at: [-.5, 1.6, z + .6] },
-      face:    { label: '仮面と小物',   eye: [.3, 2.2, z - 1.5], at: [0, 1.95, z] },
-      frames:  { label: 'フレーム',     eye: [3.3, 1.6, -2.2], at: [5.6, 1.3, -2.2] },
+      face:    { label: '帽子と色',   eye: [.08, 2.2, z - 1.5], at: [-.2, 1.95, z] },
+      frames:  { label: 'フレーム',     eye: [3.3, 1.6, -2.3], at: [5.6, 1.3, -1.45] },
       vault:   { label: 'チップ金庫',   eye: [1.55, 1.75, .55], at: [.85, 1.15, -.35] },
       cards:   { label: 'カード',       eye: [-1.55, 1.75, .55], at: [-.85, 1.2, -.35] },
       table:   { label: 'テーブル',     eye: [2.7, 3.1, -3.0], at: [0, 1.0, 0] },
-      trophies:{ label: 'トロフィー',   eye: [-3.3, 1.6, -2.2], at: [-5.6, 1.3, -2.2] },
+      trophies:{ label: 'トロフィー',   eye: [-3.1, 1.6, -2.9], at: [-5.6, 1.3, -2.9] },
       stage:   { label: '演出',         eye: [3.4, 2.7, 2.4], at: [0, 1.35, .7] },
     })
     this.clubMode = true
@@ -169,6 +169,7 @@ export class LoungeScene {
   // 展示エリアへ滑らかにカメラを動かす
   go(key) {
     const st = STATIONS[key]; if (!st) return
+    this.furn.closet.visible = !!this.clubMode || key !== 'trophies'   // 軽い部屋では、戸棚がトロフィーの棚の前に重なるので隠す
     this.station = key; this.orbit = { yaw: 0, pitch: 0, zoom: 1 }
     this.move = { t: 0, from: this.cam.pos.clone(), fromAt: this.cam.at.clone(), to: new T.Vector3(...st.eye), toAt: new T.Vector3(...st.at) }
   }

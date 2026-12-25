@@ -16,7 +16,11 @@ const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$
 const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let socket,s,table,angle=0,deadline=0,leaving=false,historyLog=[],fxTimer,tAt=0,stage=null,raceSeen=0
 function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a;setScene(id==='game'?'table':'lobby')}
-function dialog(body){modal.innerHTML=body+'<button id="close">閉じる</button>';if(!modal.open)modal.showModal();$('close').onclick=()=>modal.close()}
+// 窓の題名に添える英語と、「名前　値」の形のボタンを左右に分ける整え(押したときの動きは同じ)
+const TITLES=[['設定','SETTINGS'],['トーナメントを作る','CREATE'],['トーナメントクロック','CLOCK'],['トーナメント','TOURNAMENT'],['友達の卓','JOIN'],['招待コード','INVITE'],['公開マッチ','TABLE'],['ハンド履歴','HISTORY'],['最終順位','RESULT'],['順位','RANKING']]
+function dress(){const h=modal.querySelector('h2'),t=h&&TITLES.find(([k])=>h.textContent.startsWith(k));if(t)h.dataset.en=t[1]
+ for(const b of modal.querySelectorAll('button:not(.gold)')){const m=!b.children.length&&/^([^　]+)　([^　]+)$/.exec(b.textContent);if(m){b.innerHTML='<span></span><i hidden>　</i><b></b>';b.firstChild.textContent=m[1];b.lastChild.textContent=m[2];b.classList.add('kv');b.dataset.v=m[2]}}}
+function dialog(body){modal.innerHTML=body+'<button id="close">閉じる</button>';dress();if(!modal.open)modal.showModal();$('close').onclick=()=>modal.close()}
 function faces(el,cards,from=9,peel=-1){
  el.replaceChildren()
  cards.forEach((c,i)=>{
@@ -29,13 +33,13 @@ function faces(el,cards,from=9,peel=-1){
 }
 function demo(i){
  show('gallery');txt('title',(i==9?'♛ ':'')+labels[i]+(i===9?' / ROYAL FLUSH':'　·　Tier '+config[i][0]))
- faces($('example'),samples[i]);play($('gallery'),samples[i])
+ faces($('example'),samples[i]);for(const c of $('example').children){c.style.backgroundImage='url(art/cards/'+c.dataset.card.replace(/.$/,x=>({'♠':'s','♥':'h','♦':'d','♣':'c'})[x])+'.webp)';c.classList.add('art')};play($('gallery'),samples[i])
 }
 labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>demo(i);$('options').append(b)})
 $('demo').onclick=()=>demo(9);$('back').onclick=()=>{stop();show('home')}
 $('solo').onclick=()=>go('solo')
 function settings(){
- dialog('<h2>NOIR　設定</h2><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button><button id="cback">カードの裏　'+(localStorage.noirBack==='green'?'深緑':'黒')+'</button><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+qualityRow()+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="row">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p>'+(s?'<button id="exit">退席してロビーへ</button>':'')+'<p class="credit"><small>AI制作協力：ChatGPT（OpenAI）</small></p>')
+ dialog('<h2>設定・遊び方</h2><div class="sets"><section><h3>音</h3><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+'</section><section><h3>卓</h3><button id="cback">カードの裏　'+(localStorage.noirBack==='green'?'深緑':'黒')+'</button><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button></section><section class="wide"><h3>画質</h3>'+qualityRow()+'</section><section class="wide"><h3>演出</h3>'+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="fxs">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div></section><section class="wide"><h3>遊び方</h3><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」にはAIは入らず、報酬のあるランキングにもAIは載りません。</p></section></div>'+(s?'<button id="exit">退席してロビーへ</button>':'')+'<p class="credit"><small>AI制作協力：ChatGPT（OpenAI）</small></p>')
  $('lite').onclick=()=>{lite();settings()};$('cback').onclick=()=>{localStorage.noirBack=localStorage.noirBack==='green'?'black':'green';settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
  for(let k in optNames)$('o-'+k).onclick=()=>{toggle(k);settings()}
  $('o-guide').onclick=()=>{toggle('guide');settings()}
@@ -511,7 +515,7 @@ else if(sessionStorage.seat)connect({cmd:'resume',token:sessionStorage.seat})
 else bootHome($('home'),{chip:()=>sfx('chip')})
 // 新しいホームの「対戦形式」「交流」パネル: 右から開き、閉じる・外側・Esc で戻る。開いている間は後ろの操作を止める
 {const panel=$('hpanel'),shade=$('hshade')
- if(panel){const open=k=>{txt('ptitle',k==='mode'?'対戦形式':'交流');for(const b of panel.querySelectorAll('[data-p]'))b.hidden=b.dataset.p!==k;panel.hidden=shade.hidden=false;panel.querySelector('.p-body:not([hidden]) button')?.focus()},close=()=>{panel.hidden=shade.hidden=true}
+ if(panel){const open=k=>{txt('pen',k==='mode'?'TABLES':'FRIENDS');txt('ptitle',k==='mode'?'対戦形式':'交流');for(const b of panel.querySelectorAll('[data-p]'))b.hidden=b.dataset.p!==k;panel.hidden=shade.hidden=false;panel.querySelector('.p-body:not([hidden]) button')?.focus()},close=()=>{panel.hidden=shade.hidden=true}
  for(const b of document.querySelectorAll('[data-panel]'))b.onclick=()=>open(b.dataset.panel)
  $('pclose').onclick=close;shade.onclick=close
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)close()})
