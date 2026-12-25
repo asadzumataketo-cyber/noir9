@@ -72,8 +72,9 @@ export class TableHands {
     const y = clamp(Math.max(...a.from.map(p => p.y)) / this.unit * 0.5, 0.03, 0.06), T2 = 0.5 + 0.12 * clamp(Math.hypot(a.to.x - c.x, a.to.z - c.z) / U / 500)
     // 手のひらを進む向きへ、指先は体の内側へ向けた「壁」の形
     const palm = d.clone(), fing = V(0.93, -0.12, 0).addScaledVector(palm, 0.25), Zb = palm.clone().negate(); fing.addScaledVector(Zb, -fing.dot(Zb)).normalize(); const q = Q().setFromRotationMatrix(new T.Matrix4().makeBasis(fing.clone().cross(Zb), fing, Zb))
-    a.way = s => { const w = pushWay(s, T2), e = lerp(back, Math.min(back, 0.13), smooth(s / T2)); return C0.clone().addScaledVector(d, w * D - e - 0.022).addScaledVector(fing, -0.1).setY(TABLE + y + 0.012) }
-    const last = 0.62 * T2, far = a.way(last), near = a.way(0); this.th.load(a.pin); a.body = this.bow(near, clamp((C0.x + 0.12) * 50, -14, 26)); this.th.load(a.pin); a.body2 = this.bow(far, clamp((C1.x + 0.12) * 50, -18, 30)); a.body2.lean = Math.min(a.body2.lean, a.body.lean + 16)
+    const run = a.run   // オールイン(geki/fall.mjs): 山と同じ速さで押して、急に止める
+    a.way = s => { const w = run ? run.w(s) : pushWay(s, T2), e = run ? back : lerp(back, Math.min(back, 0.13), smooth(s / T2)); return C0.clone().addScaledVector(d, w * D - e - 0.022).addScaledVector(fing, -0.1).setY(TABLE + y + 0.012) }
+    const last = run ? run.until : 0.62 * T2, far = a.way(last), near = a.way(0); this.th.load(a.pin); a.body = this.bow(near, clamp((C0.x + 0.12) * 50, -14, 26)); this.th.load(a.pin); a.body2 = this.bow(far, clamp((C1.x + 0.12) * 50, -18, 30)); a.body2.lean = Math.min(a.body2.lean, a.body.lean + 16)
     Object.assign(a, {hq: q, until: last, release: PUSH_AT + last, dur: PUSH_AT + last + HAND.back}); return a
   }
 
