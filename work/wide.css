@@ -99,7 +99,7 @@ main.club .seat:nth-child(1){--x:9%;--y:59%}main.club .seat:nth-child(2){--x:9%;
 main.club #banner{top:38%;left:18%;width:14%}
 /* ドラッグで見回している間は、卓に重なる名前や表示を薄くする(離すと戻る) */
 main #seats,main #pot,main #street,main #banner,main #status{transition:opacity .25s}
-main.looking #seats,main.looking #pot,main.looking #street,main.looking #banner,main.looking #status{opacity:.12}
+main.looking #pot,main.looking #street,main.looking #banner,main.looking #status{opacity:.12}
 main.looking #board{opacity:.12}
 /* ピーク: NOIR-Club では手札の上を上へドラッグして少しずつめくる(タップで開く) */
 main.card3d.peekable #hand{pointer-events:auto;touch-action:none;cursor:grab}
