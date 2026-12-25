@@ -61,7 +61,9 @@ const PART = {
   Satin: () => shade(P('#0b0b0e', { roughness: .42, sheen: .5, sheenRoughness: .3, sheenColor: new T.Color(.05, .05, .06) }), 'satin', { rough: `roughnessFactor+=(fN(vB*vec3(500.,30.,500.))-.5)*.16;` }),
   Cotton: () => shade(P('#d9d2c4', { roughness: .9 }), 'shirt', { color: `{float d=length(fwidth(vB));float pl=abs(fract(vB.x*95.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.80+.22*pl,(1.-smoothstep(.09,.11,abs(vB.x)))*(1.-smoothstep(.002,.006,d)));}` }),
   Cuff: () => LEATHER('#121317', 0, { roughness: .6 }), Kidskin: () => LEATHER('#0f1013', 0, { roughness: .46 }),
-  Graphite: () => Object.assign(CLOTH.wool('#2b2d37'), { envMapIntensity: 1.7 }),   // ズボン: 灯りから遠いので、返しを強めに受ける
+  // ズボン: 上着の黒や茶になじむ、落ち着いた炭色。細かい綾織りで、しわは形(tailor.py)に任せる
+  Graphite: () => shade(P('#1b1c1e', { roughness: .95, envMapIntensity: 1.5, sheen: .25, sheenRoughness: .6, sheenColor: new T.Color(.05, .047, .042) }), 'trouser', {
+    color: `{float s=abs(fract((vB.x+vB.z*.6+vB.y)*420.)-.5)*2.;diffuseColor.rgb*=1.+(s-.5)*.34*fFade(420.);}` }),
   Umber: () => shade(P('#8a5a40', { roughness: .56, sheen: .35, sheenRoughness: .5, sheenColor: new T.Color(.20, .06, .03) }), 'skin', { color: `diffuseColor.rgb*=.9+.2*fN(vB*45.);`, normal: `{float h=fN(vB*520.);normal=fBump(normal,-vViewPosition,h,.0004*fFade(520.));}` }),
   // 仮面: 漆、磁器、磨いた革
   Espresso: () => shade(P('#3a2013', { roughness: .4, clearcoat: .75, clearcoatRoughness: .22 }), 'horse', { color: `{float g=fN(vB*vec3(60.,14.,26.)+fN(vB*8.)*2.5);diffuseColor.rgb*=.55+.8*g;}`, rough: `roughnessFactor+=(fN(vB*50.)-.5)*.2;` }),

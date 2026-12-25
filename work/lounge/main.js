@@ -52,7 +52,7 @@ const again = (f, n) => f().catch(e => { if (!n) throw e; return new Promise(r =
 async function seat() {
   const w = $('wait'); w.hidden = false; w.disabled = true; w.textContent = '席を用意しています'
   try {
-    const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + '.glb'), 2))])
+    const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + (q === 'high' ? '' : '_lite') + '.glb'), 2))])
     chairStyle(chair)
     const ga = new RigAvatar(rig, { pos: [0, 0, 0], rotY: 0, scale: 1 }, loadGlb, { suit, jacket })
     scene.turn.add(chair, ga.root); avatar = ga
