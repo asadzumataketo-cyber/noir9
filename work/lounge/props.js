@@ -1,144 +1,52 @@
-// ラウンジの展示物(チップ・カード・テーブル・フレーム・ネームプレート・背景・トロフィー・演出)。
-// 【仮素材】すべてコードで作る仮モデル。ただし台帳で art='game' のもの(今のチップ・今のカード・今の卓)は
-// ゲームで使っている絵(art/*.webp)をそのまま貼るので、見た目は本番と同じ。
+// ラウンジの品物(カード・チップ・卓の布)。絵はゲームで使っているもの(art/)をそのまま貼るので、見た目は卓と同じ。
 import * as T from 'three'
-import { mat } from './avatar.js'
+import { FELT, METAL } from './fabric.js'
 
-const loader = new T.TextureLoader()
-const texCache = new Map()
-export function tex(url) {
-  if (!texCache.has(url)) { const t = loader.load(url); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; texCache.set(url, t) }
-  return texCache.get(url)
-}
-// 今のチップの額面ごとの絵(上面と側面)。art/chip-<額面>-top.webp
-const DENOMS = [10, 50, 100, 500, 1000, 5000, 25000]
+const loader = new T.TextureLoader(), cache = new Map()
+const tex = (url, rep) => { if (!cache.has(url)) { const t = loader.load(url); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; cache.set(url, t) } return cache.get(url) }
 
-// チップの山(スキン1つ分)。look.set==='current' なら今のゲームの絵、それ以外は仮の色
-export function chipStack(item, base = '') {
-  const g = new T.Group(), look = item?.look || {}
-  const geo = new T.CylinderGeometry(.039, .039, .0033 * 1.0, 40)
-  for (let s = 0; s < 4; s++) {
-    const n = 6 + ((s * 5) % 7)
-    for (let i = 0; i < n; i++) {
-      let m
-      if (look.set === 'current') {
-        const d = DENOMS[(s * 2) % DENOMS.length]
-        const top = new T.MeshStandardMaterial({ map: tex(base + 'art/chip-' + d + '-top.webp'), roughness: .45 })
-        const rim = new T.MeshStandardMaterial({ map: tex(base + 'art/chip-' + d + '-rim.webp'), roughness: .5 })
-        m = [rim, top, top]
-      } else {
-        const body = mat(look.body || '#222', { rough: look.metal ? .25 : .5, metal: look.metal ? .5 : 0, emissive: look.glow ? look.edge : null })
-        const edge = stripeMat(look.body || '#222', look.edge || '#eee')
-        m = [edge, body, body]
+// 1枚の写真のように組んだ静物: 真鍮の縁の丸い盆に卓の布を張り、チップの山と、A♠ K♥ と裏向きの札を置く
+export class StillLife {
+  constructor(group, base = '') {
+    this.g = group; this.base = base; this.made = false; this.flipT = 1
+  }
+  show(cards, chips, table) {
+    if (this.made) return; this.made = true
+    const g = this.g, add = (m, p = [0, 0, 0], r = [0, 0, 0]) => { m.position.set(...p); m.rotation.set(...r); m.castShadow = m.receiveShadow = true; g.add(m); return m }
+    const lathe = (pts, m) => new T.Mesh(new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), 128), m), arc = (cx, cy, r, a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r] })
+    // 盆: 布、金の細い線、革の丸い縁、真鍮の輪
+    add(new T.Mesh(new T.CircleGeometry(.152, 96), FELT('#07301f')), [0, 0, 0], [-Math.PI / 2, 0, 0])
+    const line = add(new T.Mesh(new T.RingGeometry(.1285, .1300, 128), METAL('#c9a052', .4)), [0, .0002, 0], [-Math.PI / 2, 0, 0]); line.castShadow = false
+    add(lathe([[.146, -.004], ...arc(.163, .001, .0145, Math.PI, 0, 20), [.177, -.02]].reverse(), new T.MeshPhysicalMaterial({ color: '#160b06', roughness: .38, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide })))
+    add(lathe(arc(.1775, -.004, .0035, -Math.PI / 2, Math.PI * 1.5, 20), METAL('#c08a3e', .25)))
+    add(lathe([[.10, -.034], [.172, -.03], [.176, -.006]], METAL('#7a5426', .4)))
+    for (const o of g.children) o.userData.base = true
+    // チップ: 上面と側面の絵、角を少し丸めた形
+    const R = .0195, H = .0033, b = .00035
+    const side = new T.LatheGeometry([[R - b, 0], [R, b], [R, H - b], [R - b, H]].map(([x, y]) => new T.Vector2(x, y)), 64), top = new T.CircleGeometry(R - b, 64)
+    const pile = (d, n, x, z) => {
+      const tm = new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-' + d + '-top-hd.webp'), roughness: .5, sheen: .15 }), rm = new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-' + d + '-rim-hd.webp'), roughness: .55 })
+      for (let i = 0; i < n; i++) {
+        const k = Math.sin(i * 12.9 + d) * 43758.5, f = k - Math.floor(k), c = new T.Group(), s = new T.Mesh(side, rm), t = new T.Mesh(top, tm)
+        t.rotation.x = -Math.PI / 2; t.position.y = H; s.castShadow = s.receiveShadow = t.receiveShadow = true; c.add(s, t); c.position.set(x + (f - .5) * .0011, i * (H + .00004), z + (((f * 7) % 1) - .5) * .0011); c.rotation.y = f * 6.28; c.userData.kind = 'chips'; g.add(c)
       }
-      const c = new T.Mesh(geo, m); c.position.set((s % 2) * .09 - .045, .0017 + i * .0034, (s >> 1) * .09 - .045)
-      c.rotation.y = Math.random() * 6; c.castShadow = c.receiveShadow = true; g.add(c)
+      return n * H
     }
+    pile(1000, 11, -.062, -.034); pile(500, 8, -.020, -.058); pile(100, 14, .024, -.050); pile(25000, 4, -.092, .008)
+    const lean = add(new T.Group(), [.066, .0168, -.0325]); lean.userData.kind = 'chips'; { const s = new T.Mesh(side, new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-5000-rim-hd.webp'), roughness: .55 })), t = new T.Mesh(top, new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-5000-top-hd.webp'), roughness: .5 })); t.rotation.x = -Math.PI / 2; t.position.y = H; s.castShadow = true; lean.add(s, t); lean.rotation.set(1.12, .25, -.25) }
+    // 札: 角の丸い、厚みのある紙。わずかに反らせる
+    const card = (face, x, y, z, ry) => {
+      const w = .063, h = .088, r = .0032, sh = new T.Shape(); sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0); sh.lineTo(w / 2, h / 2 - r); sh.absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2); sh.lineTo(-w / 2 + r, h / 2); sh.absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI); sh.lineTo(-w / 2, -h / 2 + r); sh.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5)
+      const e = new T.ExtrudeGeometry(sh, { depth: .0005, bevelEnabled: false, curveSegments: 8 }), u = e.attributes.uv, p = e.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5)
+      const m = new T.Mesh(e, [new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/cards/' + face + '.webp'), roughness: .42, clearcoat: .25, clearcoatRoughness: .45 }), new T.MeshStandardMaterial({ color: '#d9d2c2', roughness: .8 })]); m.userData.kind = 'cards'; return add(m, [x, y, z], [-Math.PI / 2, 0, ry])
+    }
+    this.cards = [card('back', .078, .0003, .018, -.62), card('As', -.026, .0008, .052, .16), card('Kh', .024, .0016, .050, -.12)]
   }
-  return g
-}
-function stripeMat(a, b) {
-  const key = 'stripe' + a + b
-  if (texCache.has(key)) return texCache.get(key)
-  const c = document.createElement('canvas'); c.width = 256; c.height = 16
-  const g = c.getContext('2d'); g.fillStyle = a; g.fillRect(0, 0, 256, 16); g.fillStyle = b
-  for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 12, 16)
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
-  const m = new T.MeshStandardMaterial({ map: t, roughness: .5 }); texCache.set(key, m); return m
+  // 一覧の画像を撮るとき: 札だけ、チップだけを残す
+  only(kind) { for (const o of this.g.children) o.visible = !kind || !!o.userData.base || o.userData.kind === kind }
+  face(f) { f.forEach((n, i) => { this.cards[i + 1].material[0].map = tex(this.base + 'art/cards/' + n + '.webp') }) }
 }
 
-// カード: 表は今のゲームの絵(art/cards.webp)、裏はスキンの色。【仮】スキンごとの表の絵はまだない(数字とスートの読みやすさを守るため、表は今の絵を使う)
-const CARD = [.063, .088]
-export function cardPair(item, base = '') {
-  const g = new T.Group(), look = item?.look || {}
-  const shape = new T.Shape(), [w, h] = CARD, r = .003
-  shape.moveTo(-w / 2 + r, -h / 2); shape.lineTo(w / 2 - r, -h / 2); shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); shape.lineTo(w / 2, h / 2 - r)
-  shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); shape.lineTo(-w / 2 + r, h / 2); shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); shape.lineTo(-w / 2, -h / 2 + r); shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2)
-  const geo = new T.ShapeGeometry(shape, 4)
-  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + w / 2) / w, (uv.getY(i) + h / 2) / h)
-  // 今のカードの絵は1枚の画像(13列×5行、行は♠♥♦♣と裏面)に並んでいる。A♠ と K♥ を切り出して表に貼る
-  const faces = [[0, 0], [12, 1]].map(([col, row]) => {
-    const m = new T.MeshStandardMaterial({ color: '#faf6ec', roughness: .35 })
-    { const t = tex(base + 'art/cards.webp').clone(); t.needsUpdate = true; t.repeat.set(1 / 13, 1 / 5); t.offset.set(col / 13, 1 - (row + 1) / 5); m.map = t; m.color.set('#fff') }
-    return m
-  })
-  const back = backMat(look)
-  for (let i = 0; i < 2; i++) {
-    const card = new T.Group()
-    const f = new T.Mesh(geo, faces[i]), b = new T.Mesh(geo, back); b.rotation.y = Math.PI; b.position.z = -.0004
-    card.add(f, b); card.position.set(i * .045 - .022, 0, i * .002); card.rotation.z = (i ? -1 : 1) * .12
-    f.castShadow = b.castShadow = true; g.add(card)
-  }
-  g.userData.cards = g.children
-  return g
-}
-function backMat(look) {
-  const key = 'back' + JSON.stringify(look)
-  if (texCache.has(key)) return texCache.get(key)
-  const c = document.createElement('canvas'); c.width = 128; c.height = 180
-  const g = c.getContext('2d'), col = look.back || '#101012'
-  g.fillStyle = '#f5efe1'; g.fillRect(0, 0, 128, 180); g.fillStyle = col; g.fillRect(8, 8, 112, 164)
-  g.strokeStyle = look.foil ? '#d8c08a' : 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.strokeRect(14, 14, 100, 152)
-  g.fillStyle = look.foil ? '#d8c08a' : 'rgba(255,255,255,.75)'; g.font = 'bold 44px Georgia'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 64, 92)
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
-  const m = new T.MeshStandardMaterial({ map: t, roughness: look.foil ? .25 : .4, metalness: look.foil ? .3 : 0, emissive: look.glow ? new T.Color('#3a2c10') : new T.Color(0) })
-  texCache.set(key, m); return m
-}
-
-// テーブル(小さな展示用の楕円卓): フェルト・レール・外枠の色を変える
-export function pokerTable(item) {
-  const look = item?.look || {}, g = new T.Group()
-  const felt = look.felt === 'current' ? '#0f4a3a' : look.felt || '#0f4a3a'
-  const ell = (rx, rz, h, m, y) => { const c = new T.Mesh(new T.CylinderGeometry(1, 1, h, 48), m); c.scale.set(rx, 1, rz); c.position.y = y; c.castShadow = c.receiveShadow = true; g.add(c); return c }
-  ell(.62, .38, .05, mat(look.rim || '#4a3426', { rough: .4, metal: /#[bd][0-9a-f]8/i.test(look.rim || '') ? .8 : .1 }), .74)
-  ell(.6, .36, .06, mat(look.rail || '#2a1d17', { rough: .45, sheen: .4, emissive: look.glow ? '#2a2210' : null }), .78)
-  ell(.52, .29, .062, mat(felt, { rough: .95, sheen: .8 }), .785)
-  const leg = new T.Mesh(new T.CylinderGeometry(.06, .12, .74, 20), mat('#141214', { rough: .5 })); leg.position.y = .37; leg.castShadow = true; g.add(leg)
-  return g
-}
-
-// アイコンフレーム: 金属の輪。glow は光る、anim は回る・脈打つ
-export function frameModel(item) {
-  const look = item?.look || {}, g = new T.Group()
-  const m = mat(look.metal || '#b08a4a', { metal: .95, rough: look.shape === 'guilloche' ? .35 : .22, emissive: look.glow ? look.metal : null })
-  const ring = look.shape === 'octagon' ? new T.TorusGeometry(.08, .012, 10, 8) : new T.TorusGeometry(.08, look.shape === 'bezel' ? .016 : .01, 14, 48)
-  g.add(new T.Mesh(ring, m))
-  const disc = new T.Mesh(new T.CircleGeometry(.075, 40), mat('#0d0d0f', { rough: .6 })); disc.position.z = -.004; g.add(disc)
-  if (look.shape === 'crown' || look.shape === 'crest') for (let i = 0; i < 5; i++) { const s = new T.Mesh(new T.ConeGeometry(.01, .03, 6), m); s.position.set((i - 2) * .025, .098 + (i === 2 ? .01 : 0), 0); g.add(s) }
-  g.userData.anim = look.anim || null
-  return g
-}
-
-// 平らな札(ネームプレート・背景・称号)。文字は Canvas で描く
-export function plate(text, look = {}, w = .3, h = .08, sub = '') {
-  const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w)
-  const g = c.getContext('2d')
-  if (look.a) { const gr = g.createLinearGradient(0, 0, 512, c.height); gr.addColorStop(0, look.a); gr.addColorStop(1, look.b || look.a); g.fillStyle = gr }
-  else g.fillStyle = look.base || '#141214'
-  g.fillRect(0, 0, 512, c.height)
-  if (look.pattern === 'lines') { g.strokeStyle = 'rgba(216,192,138,.35)'; for (let x = -c.height; x < 512; x += 26) { g.beginPath(); g.moveTo(x, c.height); g.lineTo(x + c.height, 0); g.stroke() } }
-  g.strokeStyle = look.text || '#d8c08a'; g.lineWidth = 4; g.strokeRect(6, 6, 500, c.height - 12)
-  g.fillStyle = look.text || '#f1eee8'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  // 文字は板の幅に収まる大きさまで小さくする
-  let size = Math.round(c.height * (sub ? .32 : .42)); g.font = '600 ' + size + 'px Georgia, serif'
-  while (size > 10 && g.measureText(text).width > 450) { size -= 2; g.font = '600 ' + size + 'px Georgia, serif' }
-  g.fillText(text, 256, c.height * (sub ? .4 : .52))
-  if (sub) { g.font = Math.round(c.height * .2) + 'px system-ui'; g.globalAlpha = .75; g.fillText(sub, 256, c.height * .74) }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace
-  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, roughness: look.foil ? .25 : .55, metalness: look.foil ? .4 : 0, emissive: look.glow ? new T.Color('#2a2210') : new T.Color(0) }))
-  return m
-}
-
-// トロフィー: 獲得済みは金属、未獲得は暗い影だけ
-export function trophy(owned, rarityColor = '#d8c08a') {
-  const g = new T.Group(), m = owned ? mat(rarityColor, { metal: 1, rough: .2 }) : mat('#1b1a1c', { rough: .8 })
-  const cup = new T.Mesh(new T.LatheGeometry([[0, 0], [.03, 0], [.03, .015], [.01, .02], [.01, .06], [.045, .08], [.05, .13], [0, .13]].map(([x, y]) => new T.Vector2(x, y)), 24), m)
-  cup.castShadow = true; g.add(cup)
-  for (const x of [-.055, .055]) { const h = new T.Mesh(new T.TorusGeometry(.016, .004, 8, 16, Math.PI), m); h.position.set(x, .105, 0); h.rotation.z = x > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(h) }
-  return g
-}
-
-// 勝利・オールインの演出プレビュー(粒子)。【仮】本番の演出とは別の簡易版
 export class FxPreview {
   constructor(scene, at) { this.scene = scene; this.at = at; this.parts = []; this.t = 0 }
   play(look = {}, color = '#d8c08a') {
