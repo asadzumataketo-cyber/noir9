@@ -1,5 +1,6 @@
 // オールイン後の最後の1枚(リバー)の演出を出すかどうか。描画に依存しない(runouttest.mjs で検証)。
 // 残りのカードのどれが落ちるかで勝者が変わるとき(劣勢側にアウツがあるとき)だけ演出する。ドローイングデッドなら出さない。
+import {en} from './geki/type.mjs'
 import {score,deck} from './game.mjs'
 export function winners(hands,board){
  let ns=hands.map(h=>score([...h,...board]).n),best=Math.max(...ns)
@@ -49,8 +50,8 @@ export function winnersText(gs){
 }
 // 役名の帯。ポットごとに勝者が違うときは1行ずつ(3行まで)
 export function winnersTelop(gs){
- if(gs.length===1)return [(gs[0].tie?'引き分け　':'')+(gs[0].rank||'')]
- return gs.slice(0,3).map((g,i)=>potName(i,gs.length)+'　'+who(g)+'　'+(g.rank||''))
+ if(gs.length===1)return [{pot:gs[0].tie?en('引き分け'):'',who:'',text:en(gs[0].rank||'')}]
+ return gs.slice(0,3).map((g,i)=>({pot:i?'SIDE POT'+(gs.length>2?' '+i:''):'MAIN POT',who:who(g),text:en(g.rank||'')}))
 }
 // 役を作った5枚(7枚から一番強い5枚)
 export function best5(cards){

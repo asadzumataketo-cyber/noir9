@@ -26,7 +26,7 @@ export const tierOf = role => TIER[role] ?? 0
 // 音は3つ目の組(本人 Dec 25「この音がいい」)。中身は audio/geki-*.mp3、鳴らす時刻は hot.mjs の kit3
 const KIT = 3, SOUNDS = ['bed0', 'bed1', 'charge', 'don3', 'zing', 'up0', 'up1', 'up2', 'up3', 'up4', 'puchun3', 'fall', 'roll', 'kyuins', 'fan0c', 'fan1c', 'fan2c', 'fan3c', 'fan4c']
 const NEAR = 0.016                       // 手前を舞うチップの大きさ(1mm あたり)。どの物より目に近い所に置く
-const FONTS = [['Noir Brush', 'boku', 400], ['Noir Num', 'cinzel', 900]]
+const FONTS = [['Noir A', 'noir-a', 600], ['Noir A2', 'noir-a2', 600]]   // 演出の英語の文字(type.mjs)
 const min5 = u => { u = clamp(u); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 
 // 並べる順: 同じ数字の多いもの、大きいものから。ストレートは小さい順

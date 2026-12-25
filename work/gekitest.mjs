@@ -2,10 +2,14 @@
 import assert from 'node:assert/strict'
 import {hope, HOT, REACH, reachCard, TIER, WIN} from './geki/hot.mjs'
 import {timeline} from './geki/timeline.mjs'
+import {en, WORDS} from './geki/type.mjs'
 import {names, score, deck, shuffle} from './game.mjs'
 import {equity, riverMatters} from './runout.mjs'
 // ゲームの役の名前がすべて段階に入っている
 for (const n of [...names, 'ロイヤルフラッシュ']) assert(n in TIER, n)
+// 演出に出る言葉は全部、書体に入れた字だけの英語(work/art/geki/noir-a*.woff2 は A〜Z と数字だけに絞ってある)
+for (const n of [...names, 'ロイヤルフラッシュ', '勝負', '最後の一枚', '奇跡', '勝つ見込み', '引き分け']) assert.match(en(n), /^[A-Z ]+$/, n)
+assert.equal(new Set(Object.values(WORDS)).size, Object.keys(WORDS).length)
 // 開く前の光・文字・音は、結果によらず同じ(先に漏らさない)
 for (const eq of [5, 20, 50, 80, 95]) { const A = {eq, win: false, tier: 0}
   for (const x of [{win: true, tier: 1}, {win: true, tier: 4}]) { for (let t = 0; t < REACH.open; t += 1 / 60) assert.deepEqual(HOT.hotReach.at(t, {...A, ...x}), HOT.hotReach.at(t, A)); const c = a => HOT.hotReach.cues(a).filter(c => c.t < REACH.open); assert.deepEqual(c({...A, ...x}), c(A)) } }

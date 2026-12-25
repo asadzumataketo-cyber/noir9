@@ -2,6 +2,8 @@
    書体: ロゴ Cinzel 600、英字と金額 Oswald 600、和文はヒラギノ角ゴ・Noto Sans JP。押下は 90ms で 98%、離して 150ms で戻す */
 @font-face{font-family:Cinzel;src:url(art/font-cinzel.woff2) format('woff2');font-weight:400 900;font-display:swap}
 @font-face{font-family:'Bebas Neue';src:url(art/font-bebasneue.woff2) format('woff2');font-display:swap}
+@font-face{font-family:'Noir A';src:url(art/geki/noir-a.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Noir A2';src:url(art/geki/noir-a2.woff2) format('woff2');font-weight:600;font-display:swap}
 @font-face{font-family:Oswald;src:url(art/font-oswald.woff2) format('woff2');font-weight:200 700;font-display:swap}
 :root{--n-text:#fff8ea;--n-gold:#e4c490;--n-panel:#141517;--n-line:#857055;--n-pearl:linear-gradient(172deg,#fffdf4,#eee1c7 65%,#d5b888);--n-glass:linear-gradient(#302e2cf2,#0d0f11f7);--n-ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif;--n-safe-l:max(4.2cqw,env(safe-area-inset-left));--n-safe-r:max(4.2cqw,env(safe-area-inset-right))}
 main:has(#home.studio:not([hidden])) #club,main:has(#home.studio:not([hidden])) #hall,main:has(#home.studio:not([hidden])) #dust{display:none}
@@ -54,5 +56,5 @@ main #game #actions button,main #game #next{border-radius:999px}
 main #game #actions button:active,main #game #top button:active{scale:.98;transition:scale .09s}
 main #game #top strong{font-family:Cinzel,Georgia,serif;font-weight:500;color:var(--n-gold)}
 #pot,#hero,.seat b,#blinds,#round{font-family:Oswald,var(--n-ja);font-weight:500;letter-spacing:.02em}
-#telop,#banner b{font-family:'Bebas Neue',var(--n-ja);font-weight:400;letter-spacing:.08em}
+#banner b{font-family:'Bebas Neue',var(--n-ja);font-weight:400;letter-spacing:.08em}
 dialog{background:#151516f7;border:.75px solid #76614a;color:var(--n-text);font-family:var(--n-ja)}

@@ -343,12 +343,18 @@ function gekiShowdown(g,me,old,v,base,live,peel){
    if(mine){if(!peel)gekiWin(v,g)}
    else{for(let w of gs[0]?.seats||[]){let i=seats.indexOf(w.seat);if(i<0)continue;let f=new Set(best5([...hands[i],...B]))
     for(let e of document.querySelectorAll('#board .card,.mini span'))if(f.has(e.dataset.card)&&(e.closest('#board')||node(w.seat)?.contains(e)))e.classList.add('win5')}
-    let tl=document.createElement('div'),lines=winnersTelop(gs);tl.id='telop';tl.className=lines.length>1?'multi':'';tl.textContent=lines.join('\n');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
+    telop(gs)}}
   if(phase==='POT')settleNow(me,true)
   if(phase==='END')M.classList.remove('sd-dim'),document.querySelectorAll('.win5').forEach(e=>e.classList.remove('win5'))
  },list)
  me.finish=()=>{g.skip();finishStage(me,base)};me.skip=me.finish   // 残りを飛ばして、決着だけを出す
  runStage(me,d,()=>g.kind==='reach'&&g.dir.run?T.reach+g.dir.run.t:null)   // 最後の1枚の間は、演出の時計にそのまま合わせる
+}
+// 勝った役の帯。見出し(SPLIT POT、MAIN POT など)と役の名前は英語、人の名前はそのまま
+function telop(gs){
+ let tl=document.createElement('div'),lines=winnersTelop(gs);tl.id='telop';tl.className=lines.length>1?'multi':''
+ for(let l of lines){let r=document.createElement('p');for(let [k,t] of [['small',l.pot],['span',l.who],['b',l.text]])if(t){let e=document.createElement(k);e.textContent=t;r.append(e)}tl.append(r)}
+ document.querySelector('main').append(tl);setTimeout(()=>tl.remove(),3300)
 }
 // 画面を押すと演出を飛ばす(ボタンはそのまま使える)
 document.querySelector('main').addEventListener('pointerdown',e=>{if(e.target.closest('button,a,input,dialog,#hand,#actions,#top'))return;if(stage?.skip)stage.skip();else if(geki?.busy)geki.skip()},{passive:true})
@@ -375,7 +381,7 @@ function showdown(me,old,v,base,live,peel){
    gs.forEach((g,gi)=>{for(let w of g.seats){let wi=seats.indexOf(w.seat);if(wi<0)continue
     let five=new Set(best5([...hands[wi],...v.board]));shownWin=true
     for(let e of document.querySelectorAll('#board .card,#hand .card,.mini span'))if(five.has(e.dataset.card)&&(e.closest('#board')?gi===0:e.closest(w.seat===s.me?'#hand':'.mini')&&(w.seat===s.me||node(w.seat)?.contains(e))))e.classList.add('win5')}})
-   if(shownWin){let tl=document.createElement('div'),lines=winnersTelop(gs);tl.id='telop';tl.className=lines.length>1?'multi':'';tl.textContent=lines.join('\n');M.appendChild(tl);setTimeout(()=>tl.remove(),3300)}}
+   if(shownWin)telop(gs)}
   if(phase==='POT_COLLECT'){table?.cine?.(null);settleNow(me)}
   if(phase==='END'){M.classList.remove('sd-dim','sd-hit');document.querySelectorAll('.win5').forEach(e=>e.classList.remove('win5'))}
  })

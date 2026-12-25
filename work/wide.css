@@ -111,9 +111,12 @@ main.sd-hit::after{opacity:1;background:radial-gradient(ellipse 40% 40% at 50% 4
 .seat .eq,#hero .eq{display:block;position:relative;margin-top:3px;height:1.25em;min-width:5.2em;border-radius:.7em;background:rgba(0,0,0,.6);font:600 .78em/1.25em system-ui;color:#f4e6c2;text-align:center;overflow:hidden;font-style:normal}
 .seat .eq::before,#hero .eq::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--p);background:linear-gradient(90deg,#6b5320,#b48b3c);opacity:.75;transition:width .5s;z-index:-1}
 .seat .eq.lead,#hero .eq.lead{color:#fff6d8}
-#telop{position:absolute;left:50%;top:54%;translate:-50% 0;z-index:5;padding:.25em 1.4em;font:700 min(4.4cqw,7cqh)/1.3 Georgia,serif;letter-spacing:.14em;color:#f6dc97;background:linear-gradient(90deg,rgba(0,0,0,0),rgba(0,0,0,.78) 18%,rgba(0,0,0,.78) 82%,rgba(0,0,0,0));text-shadow:0 0 12px rgba(240,190,90,.55);animation:telop 3.2s both;pointer-events:none}
-/* ポットごとに勝者が違うとき(メイン/サイド)は1行ずつ */
-#telop.multi{font-size:min(3cqw,4.6cqh);letter-spacing:.06em;white-space:pre;text-align:center;top:52%}
+#telop{position:absolute;left:50%;top:54%;translate:-50% 0;z-index:5;padding:min(1.1cqw,1.8cqh) min(7cqw,11cqh);white-space:nowrap;width:max-content;max-width:96%;box-sizing:border-box;background:linear-gradient(90deg,#0000,#f0cd82 25%,#fffaf0 50%,#f0cd82 75%,#0000) 0 0/100% 1px no-repeat,linear-gradient(90deg,#0000,#f0cd82 25%,#fffaf0 50%,#f0cd82 75%,#0000) 0 100%/100% 1px no-repeat,linear-gradient(90deg,#0000,#080604e0 20%,#080604e0 80%,#0000);animation:telop 3.2s both;pointer-events:none}
+#telop p{display:flex;align-items:baseline;justify-content:center;gap:.5em;margin:0;font:600 min(5cqw,8.6cqh)/1.25 'Noir A',Georgia,serif;letter-spacing:.015em}
+#telop b{font-weight:inherit;padding:0 .08em;color:#0000;background:linear-gradient(#fffaf0 18%,#f6dfa6 40%,#d9ab5a 55%,#ecca82 72%,#c08c3e);-webkit-background-clip:text;background-clip:text}
+#telop small{font:600 .5em/1 'Noir A2',Georgia,serif;letter-spacing:.16em;color:#e6cf9c}#telop span{font:600 .62em/1.2 system-ui,'Hiragino Sans','Noto Sans JP',sans-serif;letter-spacing:.02em;color:#f7ecd4;overflow:hidden;text-overflow:ellipsis;max-width:9em}
+/* ポットごとに勝者が違うとき(MAIN POT / SIDE POT)は1行ずつ。見出し・名前・役の名前をそろえる */
+#telop.multi{display:grid;grid-template-columns:auto auto auto;column-gap:min(2cqw,3cqh);align-items:baseline;top:49.5%;padding-block:min(.6cqw,1cqh)}#telop.multi p{display:contents;font-size:min(3.2cqw,5.4cqh)}#telop.multi p>*{font-size:min(3.2cqw,5.4cqh)}#telop.multi small{font-size:min(1.7cqw,2.9cqh)}#telop.multi span{font-size:min(2.2cqw,3.7cqh)}
 @keyframes telop{0%{opacity:0;scale:1.25}8%{opacity:1;scale:1}85%{opacity:1}100%{opacity:0}}
 .card3d #board .card.win5,.card3d #hand .card.win5,.card3d .mini span.win5,.win5{animation:win5 1.2s ease-in-out infinite alternate!important}
 @keyframes win5{from{outline:0 solid #f2c66d}to{outline:2px solid #f2c66d}}
