@@ -263,21 +263,28 @@ main.boardfelt #game #pot.felt{font-size:4.3cqh}
 #game #myname,#game #mycash,#game #now{text-shadow:0 1px 2px #000,0 0 8px #000c}
 #game #myname{font-size:clamp(10px,1.25vw,14px)}
 #game #mycash{font-size:clamp(15px,2vw,23px)}
-/* 操作ボタン: 幅を詰めて右下(親指の位置)へ。見た目は小さく、押せる高さは44px以上、ボタンの間も空ける */
-#game #actions,#game #edit,#game #next{width:min(46%,420px);height:clamp(44px,12dvh,52px);margin-left:auto;gap:max(8px,var(--gap))}
-#game .key{--cut:7px}
-#game .key strong{font-size:clamp(14px,2.1vw,22px)}
-#game .key svg{width:clamp(14px,2vw,24px)}
-#game #next{font-size:clamp(12px,1.5vw,17px)}
+/* 操作ボタン: 幅を詰めて右下(親指の位置)へ。見た目は小さく、押せる高さは44px、ボタンの間も空ける。
+   「ハンド履歴」「再参加」などの1つだけのボタンも同じ大きさで右下に置く(手札にかぶらないように) */
+#game #actions,#game #edit{width:min(36%,300px);height:34px;margin-left:auto;gap:8px}
+#game #next{position:relative;width:auto;min-width:min(19%,150px);max-width:min(34%,280px);height:34px;margin-left:auto;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1.45vw,15px)}
+#game #actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 見た目の板は34px。押せる広さは上下に5pxずつ広げて44pxにする(:after を見えない当たりにする) */
+#game .key{--cut:6px;gap:4px;min-width:0;padding:0 3px;clip-path:none;font-size:clamp(11px,1.45vw,14px);overflow:visible}
+#game .key span,#game .key strong{font-size:inherit;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game #actions .key:after,#game #edit .key:after,#game #next:after{content:'';position:absolute;inset:-5px 0;height:auto;background:none;box-shadow:none;clip-path:none}
+#game .key svg{width:clamp(11px,1.35vw,15px)}
+@media(max-width:740px){#game .key svg{display:none}}
 /* レイズの金額パネル: 後ろの卓が少し透ける */
 #game #sheet{background:linear-gradient(155deg,#28251fc4,#101315c4 45%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 /* 名前の枠: 横の席も1行ぶんの小さい枠にし、文字も一回り小さく(名前と持ちチップは読める大きさを残す) */
-main.club #game .seat:not(.compact){width:auto;min-width:11cqw;padding:.35cqh 1.4cqw;font-size:2.35cqh;line-height:1.15;background:#0b1115d9}
-main.club #game .seat:not(.compact) b{font-size:2.85cqh}
+main.club #game .seat:not(.compact){width:auto;min-width:9cqw;white-space:nowrap;padding:.35cqh 1.4cqw;font-size:2.35cqh;line-height:1.15;background:#0b1115d9}
+main.club #game .seat:not(.compact) b{display:inline;font-size:2.7cqh;margin-left:.5em}
 main.club #game .seat:not(.compact) em{font-size:2cqh}
 #game .seat.compact{font-size:2.25cqh;padding:.3cqh 1.2cqw;background:#0b1115d9}
 #game .seat.compact em{font-size:1.95cqh}
 main.club #game .seat.blank{height:4.6cqh;min-width:8cqw;padding:0}
+/* 横の席(左右の端)の名前の枠: 1行にした分、端へ寄せて上下に詰め、伏せ札とチップに重ならないようにする */
+main.club .seat:nth-child(1){--x:7%;--y:46%}main.club .seat:nth-child(2){--x:7%;--y:34.5%}main.club .seat:nth-child(7){--x:93%;--y:34.5%}main.club .seat:nth-child(8){--x:93%;--y:46%}
 /* 本人の制作計画01・DESIGN.md の新しいホーム(横画面)。色: 文字 #FFF8EA / アクセント #E4C490 / パネル #141517 / 主操作はパール / 副操作はガラス。
    書体: ロゴ Cinzel 600、英字と金額 Oswald 600、和文はヒラギノ角ゴ・Noto Sans JP。押下は 90ms で 98%、離して 150ms で戻す */
 @font-face{font-family:Cinzel;src:url(art/font-cinzel.woff2) format('woff2');font-weight:400 900;font-display:swap}
