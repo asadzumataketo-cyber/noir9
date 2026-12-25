@@ -2,7 +2,7 @@
 // 外の画像は使わず、場所から計算する模様(プロシージャル)で描く。
 //   布: ほぼつや消し、斜めから白っぽく見える起毛(sheen)、大きな擦れムラ(色とつや)、近くで見える細かい繊維のざらつき
 //   木: 引き伸ばした木目、木目の凹凸は木の層だけ、その上に厚いニス(clearcoat)。ニスの面は凹凸なしでなめらかに光り、拭き跡でつやが少し揺れる
-// 切り替え: localStorage.noirFelt = 'now'(今の色のまま、既定) / 'deep'(資料の深い緑) / 'off'(前のまま)
+// 切り替え: localStorage.noirFelt = 'deep'(資料の深い緑、本人の選択 Dec 25、既定) / 'now'(前の色のまま) / 'off'(質感なし)
 // 本人の会場(noir-club.glb)の材質名で探す: Baize = 卓の布、Walnut = 木の部分
 import * as T from 'three'
 
@@ -74,8 +74,13 @@ function rail(orig){
   metal:`metalnessFactor=mix(fwOR.y,0.,fwK);`,
  })}
 
+// 布の色(画質「中」「低」でも同じ色にそろえるため table.js が使う)。深い緑のときだけ値を返す
+export const feltLook=()=>localStorage.noirFelt||'deep'
+export const feltBase=()=>feltLook()==='deep'?new T.Color('#0B3B24').lerp(new T.Color('#072918'),.5):null   // 画質「中」: 2色の中間の1色
+export const lowTint=()=>feltLook()==='deep'?new T.Color(1.17,.52,.40):null   // 画質「低」の作った卓(明るい緑の絵)に掛けて深い緑に寄せる
+
 export function dressClub(root){
- let look=localStorage.noirFelt||'now';if(look==='off')return 0
+ let look=feltLook();if(look==='off')return 0
  let n=0,deep=look==='deep',dbg=localStorage.noirMatDebug
  root.traverse(o=>{if(!o.isMesh)return;let name=o.userData.fwFrom||o.material.name
   if(dbg&&name===dbg){o.material=new T.MeshBasicMaterial({color:0xff00ff});return}

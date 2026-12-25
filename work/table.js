@@ -25,7 +25,7 @@ import {MyGrab,settleMove} from './geki/three/mygrab.mjs'
 import {chipKind,chipMove} from './geki/moves.mjs'
 import {handChip} from './geki/three/hands.mjs'
 import {DealerHand} from './geki/three/dealer.mjs'
-import {dressClub} from './feltwood.mjs'
+import {dressClub,feltBase,lowTint} from './feltwood.mjs'
 // 卓・チップ・光源・カメラ。チップは額面ごとに InstancedMesh 1つで描く。
 export function setup(el){
  const r=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(26.42,1,.1,100)
@@ -117,6 +117,7 @@ export function setup(el){
  c.globalAlpha=.18;c.strokeStyle='#fff';for(let i=0;i<900;i++){let x=Math.random()*256,y=Math.random()*256,a=Math.random()*6.28;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*5,y+Math.sin(a)*5);c.stroke()}})
  fiber.wrapS=fiber.wrapT=T.RepeatWrapping;fiber.repeat.set(14,14)
  const feltMat=new T.MeshStandardMaterial({map:felt,bumpMap:fiber,bumpScale:.55,roughness:.95,envMapIntensity:.5})
+ {let t=lowTint();if(t)feltMat.color.copy(t)}   // 布の色を深い緑にそろえる(work/feltwood.mjs)
  let table=mesh(new T.CylinderGeometry(6.1,6.1,.1,120),feltMat,0,-.05,0);table.scale.x=SX;table.receiveShadow=true
  // 革のレール(シワ+縫い目)、内側の真鍮、外周のラッカー木材
  const leatherMap=tex(512,c=>{c.fillStyle='#141213';c.fillRect(0,0,512,128);noise(c,512,128,8,-1)
@@ -206,7 +207,7 @@ export function setup(el){
  if(level()==='high')dressClub(g.scene)   // 卓の布とニス塗りの木の質感(work/feltwood.mjs)。画質「高」だけ(軽い画質は今までの材質)。下の置き換えより先に、材質の名前で探す
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();if(n.startsWith('feltwood'))return
  if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
- if(n==='Baize'){o.material=new T.MeshStandardMaterial({color:c.multiplyScalar(1.6),roughness:.92,envMapIntensity:.4});o.receiveShadow=true;return}
+ if(n==='Baize'){o.material=new T.MeshStandardMaterial({color:feltBase()||c.multiplyScalar(1.6),roughness:.92,envMapIntensity:.4});o.receiveShadow=true;return}
  if(n==='Foil'){o.material=new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.6,envMapIntensity:.8});o.receiveShadow=true;return}
  if(hi||n==='Brushed brass'){o.material.envMapIntensity=.7;return}   // 画質「高」は本人の材質のまま
  o.material=new T.MeshLambertMaterial({color:c})})                     // 「中」は軽い材質
