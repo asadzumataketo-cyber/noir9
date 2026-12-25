@@ -127,3 +127,6 @@ main.club .seat:nth-child(1){--x:7%;--y:46%}main.club .seat:nth-child(2){--x:7%;
 #lift.on{background:#eed095;border-color:#fff0c3;color:#201708}#lift[hidden]{display:none}
 #say{position:absolute;z-index:22;translate:-25% -100%;padding:5px 14px;border-radius:14px;background:#0c0f0ee6;border:1px solid #ac925977;color:#f6e8c8;font:600 clamp(12px,1.6vw,18px)/1.4 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
 #game{touch-action:none}
+/* 端の席の枠(table.js が beside を付ける): 「CALL」などを枠の横に出す */
+#game .seat.beside em{position:absolute!important;left:100%!important;right:auto!important;top:50%!important;bottom:auto!important;margin:0 0 0 .35em!important;transform:translateY(-50%)!important;translate:none!important;white-space:nowrap}
+#game .seat.beside.r em{left:auto!important;right:100%!important;margin:0 .35em 0 0!important}

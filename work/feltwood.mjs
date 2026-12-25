@@ -6,6 +6,7 @@
 // 本人の会場(noir-club.glb)の材質名で探す: Baize = 卓の布、Walnut = 木の部分
 import * as T from 'three'
 import {LOOK} from './look.mjs'
+import {A} from './spots.mjs'
 
 const NOISE=`
 float fwH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -40,7 +41,7 @@ function felt(base,deep){
  return inject(m,{
   head:`uniform vec3 fwA;uniform vec3 fwB;`,
   // 大きな擦れムラ(資料の Scale 4 に当たる大きさ)。色を2色の間で動かす
-  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);${LOOK?'{float e=length(vec2(fwP.x/7.97,(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.42,.60,smoothstep(.0,1.02,e));}':''}`,
+  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);${LOOK?'{float e=length(vec2(fwP.x/'+A.toFixed(2)+',(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.42,.60,smoothstep(.0,1.02,e));}':''}`,
   // つやのムラ: 0.82〜0.95
   rough:`roughnessFactor=mix(.82,.95,fwF(fwP*.55+vec3(5.),4));`,
   // 細かい繊維: 近くだけ(遠いと細かすぎてちらつくので消す)
@@ -61,7 +62,7 @@ function wood(base){
  })}
 
 // 卓の縁(本人の会場では壁と同じ Onyx の材質)。卓のまわりの輪の部分だけをニス塗りの木にし、壁などは今の黒のまま
-const RING={a:7.97,b:5.25,in:.955,out:1.32,top:1.2}   // 卓の布の楕円(spots.mjs の A,B)に対する比で、縁の範囲
+const RING={a:A,b:5.25,in:.955,out:1.32,top:1.2}   // 卓の布の楕円(spots.mjs の A,B)に対する比で、縁の範囲
 function rail(orig){
  let m=new T.MeshPhysicalMaterial({name:'feltwood-rail',color:0xffffff,roughness:.42,metalness:0,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.9})
  let oc=orig.color.clone(),or=orig.roughness??.28,om=orig.metalness??.18

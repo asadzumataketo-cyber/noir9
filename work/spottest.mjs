@@ -1,5 +1,5 @@
 // 卓の置き場所の重なり試験: 手札・持ちチップ・賭けチップ・ポット・場の札・ボタン・ALL IN の印・捨て札が、
-// 2人・6人・9人のどの席の組み合わせでも、全員が賭けた場面・オールインが複数の場面・大きな持ち点でも重ならないこと。
+// 2人〜9人のどの席の組み合わせでも、全員が賭けた場面・オールインが複数の場面・大きな持ち点でも重ならないこと。
 // 実行: node work/spottest.mjs
 import {tableSpots,columnsAt,maxHeight,R,PUCK,MARK,A,B,CARD} from './spots.mjs'
 import {columns} from './chips.mjs'
@@ -18,7 +18,7 @@ function scene(seatsUsed,o){
  const put=(owner,kind,sh)=>shapes.push({...sh,owner,kind})
  sp.board.forEach((b,i)=>put('board','board',{...b,w:b.w+M,d:b.d+M}))
  put('muck','muck',{x:sp.muck.x,z:sp.muck.z,yaw:.3,w:CARD.w+M,d:CARD.d+M})
- const pile=(owner,kind,f,n)=>{if(n<=0)return;let t=maxHeight(kind,n,h=>columns(n,h)),cols=columns(n,t);ok(t*0.046<=(kind==='P'?1.4:1.1)||n>2e6,'高すぎる山 '+owner+kind+' '+t);for(let p of columnsAt(kind,f,cols.length))put(owner,kind,{c:true,x:p.x,z:p.z,r:R+M/2})}
+ const pile=(owner,kind,f,n)=>{if(n<=0)return;let t=maxHeight(kind,n,h=>columns(n,h),f.per),cols=columns(n,t);ok(t*0.046<=(kind==='P'?1.4:1.1)||n>2e6,'高すぎる山 '+owner+kind+' '+t);for(let p of columnsAt(kind,f,cols.length))put(owner,kind,{c:true,x:p.x,z:p.z,r:R+M/2})}
  for(let p of s.seats){let q=sp.seats[p.seat]
   put(p.seat,'hand',{...q.hand,w:q.hand.w+M,d:q.hand.d+M})
   pile(p.seat,'S',q.stack,p.cash);pile(p.seat,'B',q.bet,p.bet)
@@ -33,7 +33,7 @@ function scene(seatsUsed,o){
  // 卓のふちの内側
  for(let a of shapes){let pts=a.c?[{x:a.x,z:a.z}]:corners(a);for(let p of pts)ok(Math.hypot(p.x/A,p.z/B)<(a.c?1.09:1.06),`${o.name} はみ出し ${a.owner}${a.kind}`)}
 }
-const combos=[[0,4],[0,1,2,3,4,5],[0,1,2,3,4,5,6,7,8],[3,4],[2,3,4,5,6,7],[5,6,7,8,0,1,2,3,4]]
+const combos=[[0,4],[0,1,2,3,4,5],[0,1,2,3,4,5,6,7,8],[3,4],[2,3,4,5,6,7],[5,6,7,8,0,1,2,3,4],[0,8],[0,2,6],[0,3,4,5],[0,1,4,5,8],[0,1,3,4,5,6,8],[0,1,2,3,4,5,6,7]]
 const cases=[
  {name:'普通',cash:i=>1000+i*170,bet:i=>i%3?40:0,pot:300,allin:()=>false},
  {name:'全員が賭けた',cash:i=>2000+i*333,bet:i=>[20,40,120,120,360,360,980,980,980][i],pot:4000,allin:()=>false},
