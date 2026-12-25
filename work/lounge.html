@@ -41,8 +41,10 @@ dialog h2{position:sticky;top:0;z-index:2;margin:0 -20px 8px;padding:0 20px;heig
 dialog p{margin:6px 0 4px}.pick button{min-height:48px;padding:4px 10px}.pick .on,.dyes .on{border-color:#ecca82;background:linear-gradient(#1c4a34,#0d2a1d)}input{border-color:#d9ab5a80;border-radius:6px;min-height:44px}
 button:focus-visible,.pick:focus-visible{outline:2px solid #f3d795;outline-offset:1px}
 @media(max-width:740px){header button{padding:0 9px;font-size:12.5px}#stations button{padding:0 10px}#tabs button{padding:0 7px;font-size:12px}}
+.mk{font:500 11px var(--n-ja);color:#d8c08a;margin-left:6px}.pick .mk{font-style:normal}
+#wait{position:fixed;left:32%;top:50%;translate:-50% -50%;min-width:180px}#wait:disabled{opacity:1;background:none;border-color:#0000;color:#f0dcb4;text-shadow:0 1px 4px #000}
 </style>
-<canvas id="view"></canvas>
+<canvas id="view"></canvas><button id="wait" hidden></button>
 <header><h1><b>LOUNGE</b><small>ラウンジ<span id="count"></span></small></h1><span id="who"></span><button id="account">アカウント</button><button id="camreset">視点を戻す</button><button id="play" class="gold">ホームへ</button></header>
 <div id="offline" hidden>お試しモード: 装備は保存されません</div>
 <nav id="stations"></nav>
