@@ -1,7 +1,7 @@
 // ラウンジの画面: アカウント(ゲスト登録・引き継ぎ)、アイテム一覧、試着・装備・取り消し・初期装備、展示エリアの切り替え。
 // 所有と装備の確定はサーバー(/api)が決める。ここでの試着は画面の中だけで、保存されない。
 import * as T from 'three'
-import { LoungeScene, STATIONS } from './scene.js'
+import { LoungeScene, STATIONS, WIDE } from './scene.js'
 import { Extras } from './avatar.js'
 import { RigAvatar } from './rig-avatar.js'
 import { loadRig, maskOf, MASKS, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
@@ -52,13 +52,13 @@ const again = (f, n) => f().catch(e => { if (!n) throw e; return new Promise(r =
 async function seat() {
   const w = $('wait'); w.hidden = false; w.disabled = true; w.textContent = '席を用意しています'
   try {
-    const [rig, chair] = await Promise.all([again(() => loadRig('avatars/', false), 2), again(() => load('avatars/armchair.glb'), 2)])
+    const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + '.glb'), 2))])
     chairStyle(chair)
-    const ga = new RigAvatar(rig, { pos: [0, 0, 0], rotY: 0, scale: 1 }, loadGlb)
+    const ga = new RigAvatar(rig, { pos: [0, 0, 0], rotY: 0, scale: 1 }, loadGlb, { suit, jacket })
     scene.turn.add(chair, ga.root); avatar = ga
     if (me) wear(current()); else if (catalog) wear(saved)
     w.hidden = true
-    if (scene.turn.visible) { scene.cam = [STATIONS.closet.top, STATIONS.closet.bot]; scene.yaw = -.5; scene.go(scene.station) }   // 部屋の全景から、ゆっくり寄る
+    if (scene.turn.visible) { scene.cam = [...WIDE]; scene.yaw = -.5; scene.go(scene.station) }   // 部屋の全景から、ゆっくり寄る
   } catch (e) { console.warn('人物を読めませんでした', e); w.disabled = false; w.textContent = 'もう一度読み込む' }
 }
 $('wait').onclick = seat; seat()
