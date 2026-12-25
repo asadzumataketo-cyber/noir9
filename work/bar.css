@@ -90,3 +90,26 @@ main.boardfelt #game #pot.felt{font-size:4.3cqh}
 
 /* ディーラーの札(比べる案2・3): 名前の枠とは色を変え、金の地に黒い字 */
 #dealerTag{position:absolute;translate:-50% -50%;padding:.35cqh 1.4cqw;border-radius:2cqh;background:linear-gradient(#e8c983,#b98d43);color:#1a1209;font:700 2.5cqh/1.15 system-ui,sans-serif;letter-spacing:.12em;box-shadow:0 2px 6px #0008;pointer-events:none;white-space:nowrap}
+
+/* 本人 Dec 25「したの部分透過させたいな」「チェックとかのボタンがデカすぎる」「各プレイヤーの表示もでかい」
+   下の帯: 黒い帯をやめ、下へ向けて少しだけ暗くするだけにする(卓が帯の下まで見える)。文字は影で読めるようにする */
+#game #bar{background:linear-gradient(180deg,transparent,#05070a59 45%,#05070aa6);border-top:0;box-shadow:none}
+#game #bar .avatar{height:min(calc(var(--bar) - 22px),46px);background:#1d1914cc}
+#game #myname,#game #mycash,#game #now{text-shadow:0 1px 2px #000,0 0 8px #000c}
+#game #myname{font-size:clamp(10px,1.25vw,14px)}
+#game #mycash{font-size:clamp(15px,2vw,23px)}
+/* 操作ボタン: 幅を詰めて右下(親指の位置)へ。見た目は小さく、押せる高さは44px以上、ボタンの間も空ける */
+#game #actions,#game #edit,#game #next{width:min(46%,420px);height:clamp(44px,12dvh,52px);margin-left:auto;gap:max(8px,var(--gap))}
+#game .key{--cut:7px}
+#game .key strong{font-size:clamp(14px,2.1vw,22px)}
+#game .key svg{width:clamp(14px,2vw,24px)}
+#game #next{font-size:clamp(12px,1.5vw,17px)}
+/* レイズの金額パネル: 後ろの卓が少し透ける */
+#game #sheet{background:linear-gradient(155deg,#28251fc4,#101315c4 45%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* 名前の枠: 横の席も1行ぶんの小さい枠にし、文字も一回り小さく(名前と持ちチップは読める大きさを残す) */
+main.club #game .seat:not(.compact){width:auto;min-width:11cqw;padding:.35cqh 1.4cqw;font-size:2.35cqh;line-height:1.15;background:#0b1115d9}
+main.club #game .seat:not(.compact) b{font-size:2.85cqh}
+main.club #game .seat:not(.compact) em{font-size:2cqh}
+#game .seat.compact{font-size:2.25cqh;padding:.3cqh 1.2cqw;background:#0b1115d9}
+#game .seat.compact em{font-size:1.95cqh}
+main.club #game .seat.blank{height:4.6cqh;min-width:8cqw;padding:0}
