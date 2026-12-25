@@ -202,7 +202,7 @@ export function setup(el){
  main.classList.add('club')   // 名前の枠の並びは、会場があってもなくても座った目線用
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset('noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
- dressClub(g.scene)   // 卓の布とニス塗りの木の質感(work/feltwood.mjs)。下の置き換えより先に、材質の名前で探す
+ if(level()==='high')dressClub(g.scene)   // 卓の布とニス塗りの木の質感(work/feltwood.mjs)。画質「高」だけ(軽い画質は今までの材質)。下の置き換えより先に、材質の名前で探す
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();if(n.startsWith('feltwood'))return
  if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
  if(n==='Baize'){o.material=new T.MeshStandardMaterial({color:c.multiplyScalar(1.6),roughness:.92,envMapIntensity:.4});o.receiveShadow=true;return}
