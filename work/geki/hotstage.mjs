@@ -41,13 +41,13 @@ const CSS = `.hot{position:absolute;inset:0;overflow:hidden;pointer-events:none;
 .hot .count b{display:inline-block;font-weight:900;color:transparent;background:linear-gradient(#fffef2,#ffe08a 38%,#d98f1f 58%,#fff0b0 78%,#b06a12);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #3a1a04) drop-shadow(0 0 8px #ff9a1ecc)}
 .hot .gauge{left:0;right:0;display:grid;justify-items:center;gap:7px;color:#f7ecd4;font:600 14px/1 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 8px #000}.hot .gauge i{display:flex;gap:7px}.hot .gauge s{width:44px;height:9px;border-radius:5px;background:#1b1a18;border:1px solid #6b5630;transform:skewX(-18deg)}.hot .gauge em{font-style:normal;font:900 26px/1 "Noir Num",serif;margin-left:6px}`
 export class HotStage {
-  constructor(box, {bottom = () => 0, top = () => 0} = {}) {
+  constructor(box, {bottom = () => 0, top = () => 0, clear = null} = {}) {
     if (!document.getElementById('hot-css')) { const s = document.createElement('style'); s.id = 'hot-css'; s.textContent = CSS; document.head.append(s) }
     const el = (c, p = this.root) => { const e = document.createElement('div'); e.className = c; p.append(e); return e }
     this.root = document.createElement('div'); this.root.className = 'hot'; this.root.setAttribute('aria-hidden', 'true'); box.append(this.root)
     this.aura = COLORS.map(c => { const e = el(c === 'rainbow' ? 'full rb' : 'full aura'); e.style.setProperty('--c', c); return e }); this.black = el('full black'); this.cut = el('cut'); this.word = el('word'); this.gauge = el('gauge'); this.name = el('name'); this.shine = el('name shine'); this.count = el('count'); this.count.innerHTML = '<b></b>'; this.flash = el('full flash')
     this.gauge.innerHTML = '<div>勝つ見込み<em></em></div><i>' + COLORS.map(() => '<s></s>').join('') + '</i>'; this.lamps = [...this.gauge.querySelectorAll('s')]; this.pct = this.gauge.querySelector('em')
-    this.bottom = bottom; this.top = top; this.art = {}; this.shown = {}; this.ready = Promise.all([document.fonts.load('80px "Noir Brush"', '勝負'), document.fonts.load('900 40px "Noir Num"', '0')]).catch(() => {})
+    this.bottom = bottom; this.top = top; this.clear = clear; this.art = {}; this.shown = {}; this.ready = Promise.all([document.fonts.load('80px "Noir Brush"', '勝負'), document.fonts.load('900 40px "Noir Num"', '0')]).catch(() => {})
   }
   pic(key, make) { return this.art[key] ||= make() }
   // 先に作っておくと、演出の途中で引っかからない
@@ -65,7 +65,7 @@ export class HotStage {
         const s = Math.min(h * 1.3 / wd.height, W * 0.86 / wd.width), ws = clamp((u - 0.1) / 0.13), k = lerp(2.3, 1, out3(ws)) + 0.05 * u; this.put(this.word, c.text, wd)
         this.show(this.word, Math.min(1, ws * 2) * (1 - go), `translate3d(${W / 2 - wd.width / 2 + lerp(14, -14, u) - W * 0.7 * go ** 2 + jx}px,${mid - wd.height / 2 - 2 + jy}px,0) rotate(-4deg) scale(${s * k})`)
       } else { this.show(this.cut, 0); this.show(this.word, 0) } }
-    { const g = n.gauge || 0; if (g) { this.pct.textContent = Math.round(n.eq) + '%'; this.pct.style.color = n.lit < 0 ? '#f7ecd4' : n.lit === 4 ? '#fff' : COLORS[n.lit]; this.lamps.forEach((e, i) => { const on = i <= n.lit; if (e._n !== on) { e._n = on; e.style.background = !on ? '' : i === 4 ? `linear-gradient(90deg,${RB.join()})` : COLORS[i]; e.style.boxShadow = on ? `0 0 14px 2px ${i === 4 ? '#ffffff' : COLORS[i]}` : '' } }); this.gauge.style.top = this.top() + (W > H * 1.4 ? 12 : 76) + 'px' } this.show(this.gauge, g) }
+    { const g = n.gauge || 0; if (g) { this.pct.textContent = Math.round(n.eq) + '%'; this.pct.style.color = n.lit < 0 ? '#f7ecd4' : n.lit === 4 ? '#fff' : COLORS[n.lit]; this.lamps.forEach((e, i) => { const on = i <= n.lit; if (e._n !== on) { e._n = on; e.style.background = !on ? '' : i === 4 ? `linear-gradient(90deg,${RB.join()})` : COLORS[i]; e.style.boxShadow = on ? `0 0 14px 2px ${i === 4 ? '#ffffff' : COLORS[i]}` : '' } }); if (!this.gaugeOn) { this.gaugeOn = true; this.gauge.style.top = Math.max(this.top() + (W > H * 1.4 ? 12 : 76), this.clear?.(W) || 0) + 'px' } } else this.gaugeOn = false; this.show(this.gauge, g) }   // clear(幅): 名前の枠の下の端。重ならない所に出す
     { const m = n.name; if (m && m.u > 0 && role) { // 役名: 奥からではなく手前から、どんと落ちてくる
       const tone = n.level === 4 ? 'rainbow' : 'gold', art = this.pic('w' + role + tone, () => brush(role, 190, tone)), out = smooth(1 - m.left / 0.35), s = Math.min(W * 0.9 / art.width, H * (big ? 0.44 : 0.4) / art.height), k = lerp(3.1, 1, out3(m.u / 0.17)) * (1 + 0.035 * Math.exp(-Math.max(0, m.u - 0.17) * 9) * Math.sin(m.u * 60)) + 0.025 * m.u, y = H * (big ? 0.6 : 0.4)
       const tf = `translate3d(${W / 2 - art.width / 2 + jx}px,${y - art.height / 2 + jy}px,0) scale(${s * k})`, o = clamp(m.u / 0.07) * (1 - out)
