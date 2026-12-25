@@ -41,7 +41,11 @@ export function render(name, sr, seed) {
   }
 }
 // 「激アツ」版のために作った音(sound/make.py)。ファイルで渡す: use(name, [AudioBuffer])。数字は大きさ
-export const MADE = {rumble: 0.33, don: 1.25, heart2: 0.6, zing: 0.55, up0: 0.38, up1: 0.42, up2: 0.48, up3: 0.55, up4: 0.65, jingle: 0.8, fan2x: 0.95, fan3x: 1, fan4x: 1.05, roll: 0.75, charge: 0.7, fall: 0.6, jara: 0.35}
+export const MADE = {rumble: 0.33, don: 1.25, heart2: 0.6, zing: 0.55, up0: 0.38, up1: 0.42, up2: 0.48, up3: 0.55, up4: 0.65, jingle: 0.8, fan2x: 0.95, fan3x: 1, fan4x: 1.05, roll: 0.75, charge: 0.7, fall: 0.6, jara: 0.35,
+  kyuin: 0.6, puchun: 0.7, don2: 1.15, rumble2: 0.32, jara2: 0.5, fan2b: 1, fan3b: 1.1, fan4b: 1.2,
+  bed0: 0.4, bed1: 0.42, puchun3: 0.7, don3: 1.6, kyuins: 0.6, fan0c: 0.85, fan1c: 0.9, fan2c: 0.95, fan3c: 1, fan4c: 1}
+// 土台と曲は1つだけ鳴らす。次が始まるか、プチュンで切れる
+const ONE = new Set(['bed0', 'bed1', 'fan0c', 'fan1c', 'fan2c', 'fan3c', 'fan4c']), CUTS = new Set([...ONE, 'puchun3'])   // 2段目は2組目の音
 export const LEVELS_OF = () => LEVEL
 export const VOICES = {chip: 7, felt: 6, tick: 6, flick: 5, slap: 5, snap: 5, boom: 1, shimmer: 1, step: 1, swish: 1, slam: 2, crash: 1, riser: 1, heart: 1, coin: 2, fan1: 1, fan2: 1}
 const LEVEL = {chip: 0.75, felt: 0.8, tick: 0.55, flick: 0.35, slap: 0.45, snap: 0.6, boom: 0.8, shimmer: 0.5, step: 0.6, swish: 0.7, slam: 0.85, crash: 0.6, riser: 0.6, heart: 0.55, coin: 0.5, fan1: 1.5, fan2: 1.6}
@@ -75,13 +79,14 @@ export class Synth {
   play(name, {v = 1, pan = 0, delay = 0, rate = 1} = {}) {
     const c = this.ctx, t = c.currentTime + delay, list = this.bank[name]
     if (!list || v < 0.004 || this.live >= MAX_VOICES || this.live >= MAX_VOICES * 0.75 && v < 0.12 || Math.abs(t - (this.last[name] ?? -9)) < COOL[name]) return false
-    this.last[name] = t
+    this.last[name] = t; if (CUTS.has(name)) this.hush(t, name === 'puchun3' ? 0.01 : 0.12)
     // 同じ録音が続かないように順に回す
     const k = this.turn[name] = ((this.turn[name] ?? 0) + 1 + (this.r() * (list.length - 1) | 0)) % list.length
     const s = c.createBufferSource(), g = c.createGain(); s.buffer = list[k]; s.playbackRate.value = rate * (LONG.has(name) ? 1 : 0.97 + this.r() * 0.06); g.gain.value = LEVEL[name] * v ** 0.8
     let end = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); end = p }
-    s.connect(g); end.connect(this.bus); this.live++; s.onended = () => { this.live--; end.disconnect() }; s.start(t, this.lead.get(list[k]) || 0); if (LONG.has(name)) { this.longs.push(s); if (this.longs.length > 8) this.longs.shift() } return true
+    s.connect(g); end.connect(this.bus); this.live++; s.onended = () => { this.live--; end.disconnect() }; s.start(t, this.lead.get(list[k]) || 0); if (ONE.has(name)) this.one = {s, g}; if (LONG.has(name)) { this.longs.push(s); if (this.longs.length > 8) this.longs.shift() } return true
   }
+  hush(t, sec) { const o = this.one; if (!o) return; this.one = null; o.g.gain.setTargetAtTime(0, t, sec / 3); try { o.s.stop(t + sec * 2) } catch {} }
   // 布をこする音。速さ mm/s に合わせて大きさと高さをなめらかに変える(0 で静か)
   slide(kind, speed) {
     const n = clamp(speed / 1800), t = this.ctx.currentTime, card = kind === 'card'

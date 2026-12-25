@@ -2,9 +2,12 @@
 // 置き場所: NOIR-Nine の対戦相手(noir-guests.glb の Guest 01〜08)と同じ位置・向き。椅子は会場のもの。
 // 卓用の軽い版(_lod、1人約8,300三角形)。画質「低」とシンプルモードでは作らず、今の人物のまま。
 // 動き: 配られたら Peek、チェック Check、コール・ベット・レイズ・オールイン Bet、フォールド Fold、決着で勝ち Win・負け Lose。ほかは Idle。
+// 手で掴んで投げる動き(本人 Dec 25「いいね」): 賭けるときはチップを掴んで放る(多いときは手で押す)、降りるときは札を掴んで捨てる。
+//   中身は geki/three/hands.mjs。重いとき・画質「低」・シンプルモードでは使わず、今までの Bet と Fold の動きにする(ready が false)
 // 描き直しは動きの間だけ続ける(待機中は止めて電池を減らさない)。影は落とさない(動くたびに影を描き直すと重いため)
 import * as T from 'three'
 import { loadRig, createRig, DYES, CLUB_SCALE } from './noir-rig.mjs'
+import { TableHands } from '../geki/three/hands.mjs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // 1人は約22個の部品(同じ絵の素材)でできていて、そのままだと1人22回の描画になる。
@@ -71,10 +74,24 @@ function lift(root) {
     o.material = b
   })
 }
-export function tableRigs({ scene, base, K }) {
+export function tableRigs({ scene, base, K, light = () => false }) {
   let data = null, loading = null, rigs = [], on = false, busyUntil = 0, prev = { no: null, labels: {}, phase: null }
   const tmpP = new T.Vector3(), tmpQ = new T.Quaternion()
-  function load() { return loading ??= loadRig(base, true).then(d => { data = d; return d }) }
+  let hands = null, wait = new Map()
+  const usable = () => !!hands && on && !light() && (typeof localStorage === 'undefined' || localStorage.noirHands !== '0')
+  function load() { return loading ??= loadRig(base, true).then(d => { data = d; setTimeout(() => { try { hands = new TableHands({ anim: d.anim, unit: CLUB_SCALE * K }) } catch (e) { console.warn('NOIR hands', e) } }, 300); return d }) }
+  // k 番目の人が、手で掴む動きを始める。始められないとき(人物がいない・動作中・重い)は null。呼んだ側は今までの動きにする
+  function hand(k, o, now = performance.now()) {
+    const r = rigs[k]; if (!usable() || !r?.p.root.visible || r.act && (now - r.act.t0) / 1000 < r.act.release + .05) return null
+    put(r); const before = r.act ? hands.now(rigOf(r)) : null; let a = null
+    try { r.act = null; a = hands.start(rigOf(r), o, now) } catch (e) { console.warn('NOIR hand', e) }
+    if (!a) return null
+    a.before = before; r.act = a; wait.delete(k); if (r.p.now !== 'Idle') r.p.play('Idle', .2)
+    busyUntil = Math.max(busyUntil, now + a.dur * 1000 + 300); kick(); return a
+  }
+  const rigOf = r => ({ root: r.p.root, bones: r.p.bones })
+  // mixer は、手で書きかえた骨を自分では戻さない。次のコマの前に、mixer が書いた値へ戻しておく
+  const put = r => { if (r.keep) { for (const [b, q] of r.keep) b.quaternion.copy(q); r.keep = null } }
   // k: 名前の枠の番号(1〜8)。guest: その席の Guest 0n の節(位置と向きを借りる)
   function ensure(k, guest, look) {
     if (!data || !guest) return null
@@ -101,8 +118,9 @@ export function tableRigs({ scene, base, K }) {
   }
   function cue(k, clip, delay = 0) {
     const r = rigs[k]; if (!r?.p.root.visible) return
+    const left = () => r.act ? r.act.t0 + r.act.dur * 1000 - performance.now() : 0   // 手の動きの途中なら、終わってから
     const len = { Peek: 2, Check: 1.2, Bet: 1.6, Fold: 1.3, Win: 2.3, Lose: 2.5 }[clip] || 1
-    const go = () => { if (!r.p.root.visible) return; r.p.play(clip); busyUntil = Math.max(busyUntil, performance.now() + len * 1000 + 400); kick() }
+    const go = () => { if (!r.p.root.visible) return; if (left() > 0) return void setTimeout(go, left() + 30); r.p.play(clip); busyUntil = Math.max(busyUntil, performance.now() + len * 1000 + 400); kick() }
     delay ? setTimeout(go, delay) : go()
   }
   let kick = () => {}
@@ -112,11 +130,16 @@ export function tableRigs({ scene, base, K }) {
     // 名前の枠を顔に重ねないため: k 番目の席の人物(出ていなければ null)
     rigOf(k) { const r = rigs[k]; return on && r && r.p.root.visible ? r.p.root : null },
     load,
+    hand,
+    get hands() { return usable() },
+    actOf(k, kind) { const a = rigs[k]?.act; return a && a.kind === kind ? a : null },
+    // 賭けた人のうち、チップを手で掴まなかった人は、今までの動きにする(table.js がチップを並べたあとに呼ぶ)
+    flush() { for (const [k, clip] of wait) cue(k, clip); wait.clear() },
     onKick(fn) { kick = fn },
     // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
     enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v },
     // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
-    update(s, guests) {
+    update(s, guests, spotOf, muck) {
       if (!on || !data || !s?.seats || s.me == null) return
       const seen = new Set(), looks = spread(s)
       for (const p of s.seats) {
@@ -131,8 +154,8 @@ export function tableRigs({ scene, base, K }) {
         if (fresh) { if (prev.no != null && !p.fold) cue(k, 'Peek', 1200 + k * 90); continue }
         if (old === p.label || !p.label) continue
         if (p.label === 'CHECK') cue(k, 'Check')
-        else if (p.label === 'FOLD') cue(k, 'Fold')
-        else if (/^(CALL|BET|RAISE|ALL IN)/.test(p.label)) cue(k, 'Bet')
+        else if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && Math.atan2(h.x, h.z); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
+        else if (/^(CALL|BET|RAISE|ALL IN)/.test(p.label)) wait.set(k, 'Bet')
       }
       if (s.phase === 'end' && prev.phase !== 'end' && !fresh) {
         const won = new Set((s.pots || []).filter(x => !x.refund).flatMap(x => x.winners || []))
@@ -141,9 +164,12 @@ export function tableRigs({ scene, base, K }) {
       prev.no = s.no; prev.phase = s.phase
     },
     // 毎コマ: 動きの間だけ true を返して描き直しを続ける
-    step(dt) {
+    step(dt, now = performance.now()) {
       if (!on || !data) return false
-      for (const r of rigs) if (r?.p.root.visible) r.p.mixer.update(dt)
+      for (const r of rigs) if (r?.p.root.visible) {
+        put(r); r.p.mixer.update(dt); if (!r.act) continue
+        r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null }
+      }
       return performance.now() < busyUntil
     },
     // 試験用: 各席の腰と右手の位置(卓面 y=0、卓の中心が原点)

@@ -9,11 +9,12 @@ const min5 = u => { u = clamp(u); return u ** 3 * (10 - 15 * u + 6 * u * u) }
 export const LIFT = 0.13, TOSS_GAP = 0.1, TOSS_MAX = 6, HIGH = 0.5
 const mm = p => ({x: p.x / U, y: p.y / U, z: p.z / U})
 // チップ1枚。from, to は {x,y,z}(卓の単位、y はチップの底)。ry は置いたときの向き。返すのは {dur, at(秒, 入れ物)}。入れ物は {x,y,z,qx,qy,qz,qw}
-export function chipMove(kind, from, to, ry, seed, i = 0) {
+// high は放る高さ(手から放るときは、手を離した高さに合わせる)
+export function chipMove(kind, from, to, ry, seed, i = 0, high = HIGH) {
   const a = mm(from), b = mm(to), r = rng(seed), h = CHIP.H / 2, out = o => { o.x *= U; o.y = o.y * U - h * U; o.z *= U; return o }
   const rest = o => { tilt(o, 0, 0, ry); o.x = to.x; o.y = to.y; o.z = to.z; return o }
   if (kind === 'toss') {                                      // つまみ上げて、放る。1枚ずつ少し遅れて出る
-    const t0 = i * TOSS_GAP, p = planToss({from: a, to: b, seed, floor: b.y, high: HIGH}), s = p.sample(0, 0, pose()), e = p.sample(0, p.dur, pose()), yaw0 = 2 * Math.atan2(e.qy, e.qw), fix = ((ry - yaw0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI
+    const t0 = i * TOSS_GAP, p = planToss({from: a, to: b, seed, floor: b.y, high}), s = p.sample(0, 0, pose()), e = p.sample(0, p.dur, pose()), yaw0 = 2 * Math.atan2(e.qy, e.qw), fix = ((ry - yaw0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI
     return {kind, dur: t0 + LIFT + p.dur, land: t0 + LIFT + p.marks.land1, at(t, o) {
       t -= t0; if (t >= LIFT + p.dur) return rest(o)
       if (t < LIFT) { const u = smooth(t / LIFT), l = Math.hypot(s.qy, s.qw) || 1, w = lerp(s.qw / l, s.qw, u), y = lerp(s.qy / l, s.qy, u), x = s.qx * u, z = s.qz * u, n = Math.hypot(x, y, z, w); o.qx = x / n; o.qy = y / n; o.qz = z / n; o.qw = w / n; o.x = a.x;   // 平らな向きから、放る瞬間の傾きへ

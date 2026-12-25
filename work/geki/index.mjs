@@ -10,7 +10,7 @@ import {asset} from '../mobile.mjs'
 import {bus, sfxAt} from '../audio.mjs'
 import {EffectDirector, effectDur} from './director.mjs'
 import {HotStage} from './hotstage.mjs'
-import {MADE, Synth} from './synth.mjs'
+import {Synth} from './synth.mjs'
 import {REACH, reachCard, TIER, WIN} from './hot.mjs'
 import {planSqueeze} from './core/flip.mjs'
 import {clamp, lerp, smooth} from './core/math.mjs'
@@ -23,6 +23,8 @@ import {confetti, rainPlan} from './three/hotfx.mjs'
 import {timeline} from './timeline.mjs'
 export {REACH, TIER, timeline, WIN}
 export const tierOf = role => TIER[role] ?? 0
+// 音は3つ目の組(本人 Dec 25「この音がいい」)。中身は audio/geki-*.mp3、鳴らす時刻は hot.mjs の kit3
+const KIT = 3, SOUNDS = ['bed0', 'bed1', 'charge', 'don3', 'zing', 'up0', 'up1', 'up2', 'up3', 'up4', 'puchun3', 'fall', 'roll', 'kyuins', 'fan0c', 'fan1c', 'fan2c', 'fan3c', 'fan4c']
 const NEAR = 0.016                       // 手前を舞うチップの大きさ(1mm あたり)。どの物より目に近い所に置く
 const FONTS = [['Noir Brush', 'boku', 400], ['Noir Num', 'cinzel', 900]]
 const min5 = u => { u = clamp(u); return u ** 3 * (10 - 15 * u + 6 * u * u) }
@@ -61,17 +63,23 @@ export class Geki {
     this.blank = new T.DataTexture(new Uint8Array([246, 241, 231, 255]), 1, 1); this.blank.colorSpace = T.SRGBColorSpace; this.blank.needsUpdate = true
     this.river = new BendCard({back, face: this.blank, edge: 0xf3e6cc, finish: size}); this.river.mesh.material.forEach((m, i) => { m.emissiveMap = m.map; if (i === 2) m.emissiveIntensity = 0 }); this.slot = new T.Group(); this.slot.add(this.river.mesh); this.slot.visible = false; this.t.scene.add(this.slot); this.pose = cardPose()
     this.ok = true; this.t.compile?.()
+    // 音は、最初のタップのあと、演出が始まる前に読んでおく(最初のオールインから全部の音が鳴るように)
+    const early = () => { if (this.sounds()) for (const e of ['pointerdown', 'touchend', 'keydown']) document.removeEventListener(e, later) }, later = () => setTimeout(early, 0)
+    for (const e of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(e, later, {passive: true}); early()
   }
   // 音は今の効果音と同じ通り道(音量・消音の設定がそのまま効く)。ファイルは最初に使う前に読んでおく
   sounds() {
     const b = bus(); if (!b || this.synth) return this.synth
     this.synth = new Synth(b.ctx, b.out, 51, ['step', 'coin', 'snap'])
-    for (const n in MADE) fetch(asset(`audio/geki-${n}.mp3`)).then(r => r.arrayBuffer()).then(a => new Promise((ok, ng) => b.ctx.decodeAudioData(a, ok, ng))).then(a => this.synth.use(n, [a])).catch(() => {})
+    // 読めない時は1回だけ読み直す。待たせず、届いた音から使う(届かない音は計算で作った音か無音のまま。演出は止まらない)
+    const get = n => fetch(asset(`audio/geki-${n}.mp3`)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(a => new Promise((ok, ng) => b.ctx.decodeAudioData(a, ok, ng))).then(a => { this.synth.use(n, [a]); this.heard = (this.heard || 0) + 1 })
+    for (const n of SOUNDS) get(n).catch(() => new Promise(ok => setTimeout(ok, 1500)).then(() => get(n))).catch(() => {})
     return this.synth
   }
   sound(n, v, rate = 1, clip) { if (clip) { sfxAt(n, 0, v); return } if (bus()?.ctx.state === 'running') this.sounds()?.play(n, {v, rate}) }
   get busy() { return this.dir.busy }
   play(kind, name, args) {
+    args = {kit: KIT, ...args}
     this.sounds(); this.dir.level = this.soft() ? 'soft' : 'full'; this.kind = kind; this.role = args.role || ''; this.amount = args.amount || 0; this.five = order(args.five || []); this.args = args; this.last = 0; this.len = effectDur(name, args)
     this.main.classList.add('geki'); const p = this.dir.play(name, args).then(r => { if (this.args === args) this.clear(); return r }); this.t.kick(); return p
   }

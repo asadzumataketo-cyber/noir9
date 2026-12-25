@@ -6,6 +6,7 @@ import {sfxAt,dealMode} from './audio.mjs'
 // 装備スキンの受け取り口(カード動作)。spin: フォールドの回転 rad/s(通常 6、ブーメラン 22)、curve: カーブ強度(通常 0、ブーメラン 3.5)
 export const cardSkin={spin:6,curve:0}
 import {muckMove} from './geki/moves.mjs'
+import {foldHold} from './geki/three/hands.mjs'
 import {handPeek} from './geki/peekhand.mjs'
 // spot(k): 名前の枠 k 番目の人の伏せた手札を置く卓の上の位置(NOIR-Club で対戦相手が座っている時だけ。なければ名前の枠の所に浮かべる)
 export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
@@ -87,7 +88,10 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // NOIR-Club: 消える札(フォールド・ハンドの終わり)はディーラーの方へ回りながら滑らせ、速さを落として止めてから消す
  if(club&&!simple&&p.o.visible&&p.id!=='enemy'){gone.push({p,t:now+(p.id==='board'?120:0),from:p.o.position.clone(),ry:p.o.rotation.z,rx:p.o.rotation.x,sx:p.o.scale.x});continue}
  scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- for(let g of toss.values()){g.sort((a,b)=>a.i-b.i);let n=gone.filter(x=>x.mv).length>>1,s=1+Math.floor(now)%9973,mv=muckMove(g.map(p=>({x:p.o.position.x,z:Math.min(p.o.position.z,EDGE_Z),yaw:p.id==='hand'?0:p.o.rotation.z})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,t:now,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}))}
+ for(let g of toss.values()){g.sort((a,b)=>a.i-b.i);let n=gone.filter(x=>x.mv).length>>1,s=1+Math.floor(now)%9973,act=g[0].id==='hand'?null:hooks.fold?.(+g[0].id.slice(4)+1);
+ if(act&&(act.cards||now-act.t0>400))act=null   // その人が札を掴む動きを始めたところなら、手に付いていく
+ if(act){act.cards=1;let h=foldHold(act,g.map(p=>({p:p.o.position.clone(),q:p.o.quaternion.clone()}))),r0=act.rel.p,mv=muckMove(g.map((p,i)=>({x:r0.x,z:r0.z,yaw:h.yaw})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,hold:h,act,t:act.t0+act.release*1000,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}));continue}
+ let mv=muckMove(g.map(p=>({x:p.o.position.x,z:Math.min(p.o.position.z,EDGE_Z),yaw:p.id==='hand'?0:p.o.rotation.z})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,t:now,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}))}
  request(spot?3300:1700)   // 配札は1枚ずつずらすので、最後の1枚が置かれるまで描き続ける
  }
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
@@ -97,7 +101,10 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  const MUCK=hooks.muck?new T.Vector3(hooks.muck.x,.012,hooks.muck.z):new T.Vector3(-.5,.012,-3.3)   // 捨て札置き場(spots.mjs と同じ)
  // 札を捨てる(本人が選んだ Claude 版): はじいて低く飛び、フェルトをすべって止まる。フォールドした札は次のハンドまで置いておく
  const mk={},qf=new T.Quaternion(0,1,0,0),qm=new T.Quaternion(),vm=new T.Vector3()
- function muckStep3(g,now){let {p}=g,t=(now-g.t)/1000,w=Math.min(1,t/.16);w=w*w*(3-2*w)
+ function muckStep3(g,now){let {p}=g,t=(now-g.t)/1000,w=Math.min(1,t/.16);
+ if(t<0||g.hold&&!g.off){g.hold.at(g.i,(now-g.act.t0)/1000,g.from,g.q0);if(t>=0)g.off=true
+  else{p.o.position.copy(g.from);p.o.quaternion.copy(g.q0);p.o.visible=true;p.halo.visible=false;p.shadow.visible=true;p.shadow.position.set(g.from.x+.03+g.from.y*.25,.013,g.from.z+.05+g.from.y*.35);p.shadow.rotation.set(-Math.PI/2,0,g.hold.yaw);return true}}
+w=w*w*(3-2*w)
  if(t>g.mv.dur+.15&&p.no!==main.dataset.hand){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}
  g.mv.at(g.i,Math.min(t,g.mv.dur),mk);p.o.position.copy(g.from).lerp(vm.set(mk.x,mk.y+.016,mk.z),w);p.o.quaternion.copy(g.q0).slerp(qm.set(mk.qx,mk.qy,mk.qz,mk.qw).multiply(qf),w);let s=g.sx+(.78-g.sx)*w;p.o.scale.set(s,s,s);p.o.visible=true
  p.halo.visible=false;p.shadow.visible=t>.16;p.shadow.position.set(p.o.position.x+.02,.013,p.o.position.z+.03);p.shadow.rotation.set(-Math.PI/2,0,Math.atan2(2*(p.o.quaternion.w*p.o.quaternion.y+p.o.quaternion.x*p.o.quaternion.z),1-2*(p.o.quaternion.y**2+p.o.quaternion.x**2)));p.shadow.scale.set(s,s,1)
@@ -140,8 +147,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
  items.sort((a,b)=>a.p.id==='board'||b.p.id==='board'?a.p.i-b.p.i:a.p.i-b.p.i||b.a-a.a)
  let base=now+(items.some(q=>q.p.id!=='board')?380:120)
- items.forEach((q,j)=>{let at=base+j*(q.p.id==='board'?110:GAP);q.p.start=at;q.p.deal=true;q.p.dx=q.t.x
- hooks.flick?.(at-now-60,q.t.x)
+ items.forEach((q,j)=>{let at=base+j*(q.p.id==='board'?110:GAP);q.p.start=at;q.p.at=at;q.p.deal=true;q.p.dx=q.t.x
+ q.p.o0=hooks.flick?.(at-now,q.t.x,q.t.z,q.p.id==='board'?110:GAP,at)||null;if(!q.p.o0)hooks.flick?.(at-now-60,q.t.x)   // o0: ディーラーの手から離れる場所
  sfxAt('deal',(at-now)/1000,.55+((j*7)%5)*.03,Math.max(-.6,Math.min(.6,q.t.x/8)),.94+((j*3)%5)*.03)})
  request(base-now+items.length*GAP+FLY+1700)
  }
@@ -171,11 +178,13 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  if(!b.width)continue
  let t0=p.start,F=null
  // 配る元: NOIR-Club ではディーラーの右手(NOIR-Nine の DealArm の指先)、それ以外は従来どおり右奥
- let ox=spot?.67:.9,oy=spot?.59:0,oz=spot?-4.42:-4.1
+ let ox=p.o0?p.o0.x:spot?.67:.9,oy=spot?.59:0,oz=p.o0?p.o0.z:spot?-4.42:-4.1
  if(p.deal&&!p.flip){
  // 1枚目の動き: 手元を離れたカードが回りながら低く卓の上を滑り、速さを落として止まる
  let u1=(now-p.start)/FLY
- if(u1<0){o.visible=shadow.visible=false;continue}
+ if(u1<0){o.visible=shadow.visible=false
+ if(p.o0&&hooks.palm?.(p.at,now,cv)){o.visible=true;o.position.set(cv.x,cv.y+.012,cv.z);o.rotation.set(Math.PI/2,0,0);o.scale.set(.78,.78,.78)}   // 離すまでは、伏せたまま手の下にある
+ continue}
  let tx,tz,ty,yaw,sz
  if(on){yaw=Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
  else if(hand){let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2;tx=x*1.1;tz=EDGE_Z-.35*i;ty=.01+.004*i;yaw=0;sz=.8}

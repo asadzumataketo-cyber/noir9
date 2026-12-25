@@ -294,7 +294,7 @@ function receive(v){
 // 「激アツ」版の演出(work/geki)。3Dの卓で、シンプルモードでも画質「低」でもない時だけ使う。それ以外は今までの演出
 let geki=null
 const hot=()=>geki?.ok&&!simple&&table?.spot?.(4)?geki:null
-function gekiSetup(){if(geki||!table?.fx)return;try{table.fx(t=>geki=new Geki(t,document.querySelector('main'),{soft:()=>!!opts.soft||matchMedia('(prefers-reduced-motion: reduce)').matches}))}catch(e){geki=null}}
+function gekiSetup(){if(geki||!table?.fx)return;try{table.fx(t=>window.__geki=geki=new Geki(t,document.querySelector('main'),{soft:()=>!!opts.soft||matchMedia('(prefers-reduced-motion: reduce)').matches}))}catch(e){geki=null}}
 // 自分が勝ったときの演出。役の5枚・役名・受け取った枚数を渡す
 function gekiWin(v,g=hot()){
  let me=v.seats.find(p=>p.seat===v.me);if(!g||!me?.won||!potResults(v).some(w=>w.seats.some(p=>p.seat===v.me)))return false
@@ -309,7 +309,7 @@ function gekiShowdown(g,me,old,v,base,live,peel){
  // 自分が入っていないハンドでは、いちばん有利な人の見込みを使う
  let e4=peel?equity(hands,B.slice(0,4)):null,T=timeline({n,reach:peel,mine,tier}),list=[[0,'DECLARE',''],[T.hand,'HAND',''],[T.board,'BOARD',''],...(n<3?[[T.turn,'TURN','']]:[]),...(peel?[[T.reach,'REACH','']]:[]),[T.river,'RIVER',''],[T.decide,'DECIDE',''],[T.pot,'POT',''],[T.end,'END','']]
  let d=new ShowdownDirector(phase=>{
-  if(phase==='DECLARE'){draw(hidden);M.classList.add('sd-dim');muffle(true);sfx('all-in');g.allin()}
+  if(phase==='DECLARE'){draw(hidden);M.classList.add('sd-dim');muffle(true);sfxAt('all-in',0,.55);g.allin()}
   if(phase==='HAND')step(old.board)
   if(phase==='BOARD'&&n<4)step(B.slice(0,n<3?3:4))
   if(phase==='TURN')step(B.slice(0,4))
@@ -369,7 +369,7 @@ const myRank=v=>{let me=v.seats.find(p=>p.seat===v.me),b=v.seen||v.board;return 
 function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　・　'))}
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
- let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v)}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
+ let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat))}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  gekiSetup();

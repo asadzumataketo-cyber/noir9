@@ -34,12 +34,18 @@ function applyGains() {
   sfxGain.gain.setTargetAtTime(sfxOn() ? prefs.sfxVol : 0, t, 0.02)
 }
 
+// 出口。声と演出の音が重なって振り切れる時だけ、頭を丸める(0.9 までは何も変えない)
+function guard(from) {
+  const half = ctx.createGain(), w = ctx.createWaveShaper(); half.gain.value = 0.5
+  w.curve = Float32Array.from({length: 4097}, (_, i) => { const x = i / 1024 - 2, a = Math.abs(x); return a < 0.9 ? x : Math.sign(x) * (0.9 + 0.09 * Math.tanh((a - 0.9) / 0.09)) })
+  from.connect(half); half.connect(w); w.connect(ctx.destination)
+}
 function unlock() {
   if (unlocked) { ctx?.resume?.(); return }
   try {
     const AC = window.AudioContext || window.webkitAudioContext
     ctx = new AC({latencyHint: 'interactive'})
-    master = ctx.createGain(); master.connect(ctx.destination)
+    master = ctx.createGain(); guard(master)
     bgmGain = ctx.createGain(); bgmGain.gain.value = 0
     bgmLow = ctx.createBiquadFilter(); bgmLow.type = 'lowpass'; bgmLow.frequency.value = 20000; bgmGain.connect(bgmLow); bgmLow.connect(master)
     sfxGain = ctx.createGain(); sfxGain.connect(master)
@@ -137,24 +143,25 @@ export function heartbeat(delay = 0) {
 const check = () => { sfx('check'); sfx('check', 0.15) } // 卓を2回叩く(0.15秒間隔)
 
 // 複数人卓: 前の状態と今の状態を比べて鳴らす
-export function fromMulti(old, v) {
+// lag(席): その人が手で掴んで投げる間の遅れ(秒)。チップが着く頃・札を離す頃に鳴らす
+export function fromMulti(old, v, lag = () => 0) {
   if (!v) return
   const fresh = !old || old.no !== v.no || old.id !== v.id
   if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); if (!dealMode.perCard) sfx('deal', 0.45) } return }
   if ((v.board?.length || 0) > (old.board?.length || 0)) sfx('turn')
   // 1回の更新で鳴らすのは一番強い動作だけ(オールインはベット音と重ねない)
   const rank = {'ALL IN': 5, RAISE: 4, BET: 4, CALL: 3, CHECK: 2, FOLD: 1}
-  let best = null
+  let best = null, late = 0
   for (const p of v.seats || []) {
     const q = old.seats?.find(x => x.seat === p.seat)
     if (!q || q.label === p.label || !rank[p.label]) continue
-    if (!best || rank[p.label] > rank[best]) best = p.label
+    if (!best || rank[p.label] > rank[best]) { best = p.label; late = lag(p.seat) || 0 }
   }
   if (best === 'ALL IN') sfx('all-in')
-  else if (best === 'RAISE' || best === 'BET') sfx('bet')
-  else if (best === 'CALL') sfx('call')
+  else if (best === 'RAISE' || best === 'BET') sfx('bet', late)
+  else if (best === 'CALL') sfx('call', late)
   else if (best === 'CHECK') check()
-  else if (best === 'FOLD') sfx('fold')
+  else if (best === 'FOLD') sfx('fold', late * 0.8)
   if (v.phase === 'end' && old.phase !== 'end') {
     const me = v.seats?.find(p => p.seat === v.me)
     if (me?.won > 0) sfx('win', 0.3); else sfx('chip', 0.3)
