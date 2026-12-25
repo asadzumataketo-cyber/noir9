@@ -2,6 +2,7 @@ import {react,roomAngle} from './hall'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {score} from './game.mjs'
+import {decide} from './place.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
 import {riverMatters,equity,best5,potResults,winnersText,winnersTelop} from './runout.mjs'
 import {ShowdownDirector} from './showdown.mjs'
@@ -63,6 +64,7 @@ function connect(message){
  }
  c.onclose=()=>{
  if(c!==socket||leaving)return
+ if(placing){placing.sent=false;sheet(false)}table?.place?.(null)   // 置きかけのチップは手元へ戻す(つながり直しても、勝手に賭けない)
  if(sessionStorage.seat){
  txt('status','通信が途切れました。再接続中…');txt('msg','再接続中…')
  setTimeout(()=>{if(c===socket&&!leaving)connect({cmd:'resume',token:sessionStorage.seat})},1800)
@@ -214,8 +216,30 @@ let acted=-1,sheetOn=false
 const key=(id,label,num)=>{$(id).querySelector('span').innerHTML=esc(label)+(num!=null?' <strong>'+fmt(num)+'</strong>':'')}
 const once=f=>()=>{if(!s?.limits||acted===s.seq)return;acted=s.seq;haptic();f()}
 $('fold').onclick=once(()=>{sheet(false);send('fold')});$('call').onclick=once(()=>{sheet(false);send('call')})
-function sheet(on){
- sheetOn=on;$('sheet').hidden=$('edit').hidden=!on;$('actions').hidden=on||!s?.limits
+// 指でチップを掴んで前に置くと、ここに金額が出る。賭けになるのは「決定」(send2)を押した時だけ。戻る・時間切れ・通信が切れた時は、チップが手元に戻る
+let placing=null
+const mayGrab=()=>!!s?.limits&&socket?.readyState===1&&acted!==s.seq&&s.phase==='play'&&s.turn===s.me&&!stage&&!held&&!geki?.busy&&!modal.open
+const back=(keep)=>{if(!placing)return false;placing=null;table?.place?.(null,{keep});return true}
+function put(total,exact,pulled){
+ let me=s.seats.find(p=>p.seat===s.me),d=decide(s.limits,me?.bet||0,total),{call,min}=s.limits
+ if(pulled&&total<(call?(me?.bet||0)+call:min))d=null   // 手前へ引いて足りなくなったら、やめたことにする
+ if(!d){let was=placing;back()||table.place(null);if(was||sheetOn)sheet(false);if(!pulled)say('今は上乗せできません');return}
+ placing={cmd:d.cmd};table.place(d.amount,{exact:d.amount===total?exact:null});if(d.why)say(d.why+' '+fmt(d.amount)+' に合わせました')
+ haptic();sheet(true,d)
+}
+let sayT;function say(t){let e=$('say')||document.createElement('div');e.id='say';e.textContent=t;document.querySelector('main').append(e);{let [x,y]=table.betAt();e.style.left=x+'px';e.style.top=y+'px'}clearTimeout(sayT);sayT=setTimeout(()=>e.remove(),2200)}
+// コールの分を前に置いた時の確かめ。金額は決まっているので、つまみは出さない
+function callBar(amount){
+ let me=s.seats.find(p=>p.seat===s.me),more=amount-(me?.bet||0),until=performance.now()+300,all=more===me.cash
+ sheetOn=true;$('sheet').hidden=true;$('edit').hidden=false;$('actions').hidden=true
+ $('now').innerHTML='<span class="sum">追加 '+fmt(more)+'<br>残り '+fmt(me.cash-more)+'</span>';$('now').className='sum'
+ $('send2').className='key '+(all?'danger':'gold');key('send2',(all?'オールインでコール':'コール')+'　'+fmt(more))
+ $('send2').onclick=()=>{if(performance.now()<until||!s?.limits||acted===s.seq||!placing)return;acted=s.seq;haptic();placing.sent=true;send('call');sheet(false);$('actions').hidden=true}
+}
+function sheet(on,start){
+ if(on&&start?.cmd==='call')return callBar(start.amount)
+ if(!on&&!placing?.sent)back()
+ sheetOn=on;$('sheet').classList.toggle('placed',!!(on&&placing));$('sheet').hidden=$('edit').hidden=!on;$('actions').hidden=on||!s?.limits
  if(!on&&$('now').className==='sum'){$('now').className=s?.limits?'mine':'';txt('now',s?.limits?'あなたの番':'')}
  if(!on||!s?.limits)return
  let {min,max,call}=s.limits,me=s.seats.find(p=>p.seat===s.me),posted=me?.bet||0,bb=s.t?.bb||20,step=Math.max(1,Math.round(bb/2)),pre=!s.board.length,high=posted+call
@@ -229,7 +253,7 @@ function sheet(on){
  for(let [label,cost] of choices){let b=document.createElement('button');cost=Math.round(cost);b.textContent=label;b.dataset.cost=cost;b.disabled=label!=='ALL IN'&&(cost<min||cost>max);b.onclick=()=>update(Math.min(cost,max));box.append(b)}
  let r=$('slide');r.disabled=max===min
  function update(n,drag){
-  amount=clamp(n);armed=false
+  amount=clamp(n);armed=false;if(placing&&!placing.sent&&table.placed?.()!==amount){placing.cmd='raise';table.place(amount)}   // 置いたあとに金額を変えたら、前のチップも同じ額にする
   txt('amt',fmt(amount));txt('sum','追加 '+fmt(amount-posted)+'　／　残り '+fmt(max-amount));$('now').innerHTML='<span class="sum">追加 '+fmt(amount-posted)+'<br>残り '+fmt(max-amount)+'</span>';$('now').className='sum'
   if(!drag)r.value=max===min?1000:1000*Math.sqrt((amount-min)/(max-min))
   r.style.setProperty('--pos',r.value/10+'%')
@@ -242,9 +266,9 @@ function sheet(on){
  $('send2').onclick=()=>{
   if(performance.now()<until||!s?.limits||acted===s.seq)return
   if(amount===max&&!armed){armed=true;key('send2','全額を確定　'+fmt(max));until=performance.now()+350;haptic();return}
-  acted=s.seq;haptic(amount===max?'heavy':'light');send('raise',amount);sheet(false);$('actions').hidden=true
+  acted=s.seq;haptic(amount===max?'heavy':'light');if(placing)placing.sent=true;send('raise',amount);sheet(false);$('actions').hidden=true
  }
- update(pre?Math.max(min,2.5*base):Math.max(min,high+pot*.5))
+ update(start?start.amount:pre?Math.max(min,2.5*base):Math.max(min,high+pot*.5))
 }
 $('raise').onclick=()=>{if(s?.limits&&acted!==s.seq)sheet(true)}
 $('back2').onclick=()=>sheet(false)
@@ -372,7 +396,9 @@ function draw(v){
  let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat))}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
- gekiSetup();
+ gekiSetup();table.grab?.({may:mayGrab,put})
+ // 自分の番が終わった・状況が変わった: 置きかけのチップは、届いた状態の並びに合わせる(勝手に賭けにはしない)
+ let moved=!v.limits||old?.seq!==v.seq||old?.no!==v.no||old?.id!==v.id,undo=placing&&moved;if(undo)back(true);else if(moved)table.place?.(null)
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
  let wins=potResults(v),winner=wins[0]?.seats[0]
  $('seats').replaceChildren()
@@ -397,7 +423,7 @@ function draw(v){
  else if(me.fold&&!old.seats.find(p=>p.seat===v.me)?.fold&&!simple&&document.querySelector('main').classList.contains('club'))$('hand').replaceChildren()
  // 席ごとの残高と今回の拠出を卓へ渡す(残高だけが変わる再参加・離席も拾う)
  let chipKey=v.phase+v.pot+v.seats.map(p=>p.seat+':'+p.cash+':'+p.bet+':'+p.fold).join()
- if(!old||fresh||old.chipKey!==chipKey||newEnd)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
+ if(!old||fresh||old.chipKey!==chipKey||newEnd||undo)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
  // 相手の番には、その席の方へカメラを少しだけ寄せる(シンプルモードでは動かさない)
  table.focus?.(!simple&&v.phase==='play'&&v.turn>=0&&v.turn!==v.me?v.turn:null)
  v.chipKey=chipKey
