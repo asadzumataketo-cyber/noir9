@@ -27,6 +27,7 @@ export const PUCK=.4,MARK=.5
 export const MUCK={x:0,z:-2.95}   // ディーラーの前、ポットの奥
 // 置き場所の比率(楕円のふちを1とした、中央からの距離)
 const F={hand:.82,stack:.83,bet:.59,button:.66}
+export const HERO_BET={x:+(globalThis.localStorage?.noirHeroBetX??1.4),z:+(globalThis.localStorage?.noirHeroBetZ??3.0)}
 
 const ell=(x,z)=>Math.hypot(x/A,z/B)
 // 自分から見て k 番目の席の、卓のふちの点(楕円上)
@@ -47,7 +48,8 @@ export function seatSpots(k){
  let hand=at(E,F.hand),yaw=Math.atan2(hand.x,hand.z)
  // 持っているチップ: 手札の左に並べる。手札と山の間を少し空ける
  let stack=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+R+.08)
- let bet=at(E,F.bet)
+ // 自分の賭けは手札の右前に置く(真ん前だと POT の表示と自分の手札に隠れるため)
+ let bet=k?at(E,F.bet):{x:HERO_BET.x,z:HERO_BET.z}
  let button=add(at(E,F.button),k===6?f0.tan:tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)。6番目の席だけは、隣の5番目の山と重ならないよう反対側
  let allin=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+MARK+.08)   // オールインした人は持ちチップが0なので、その場所に置く   // 賭けの山(横は最大3本)の右
  return {k,hand:{...hand,yaw,w:CARD.w+CARD.gap,d:CARD.d},stack:{...stack,tan,rad},bet:{...bet,tan,rad},button,allin,muck:{...MUCK}}
