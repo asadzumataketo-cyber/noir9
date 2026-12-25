@@ -17,7 +17,15 @@
 // columnsAt(kind, frame, cols) は、チップの山の並びを {x,z} の配列で返す(kind は 'S' 持ち、'B' 賭け、'P' ポット)。
 
 // 3Dの人物が座る位置(NOIR-Club の単位)。自分から見て k 番目の席は GUEST_AT[9-k]
-export const GUEST_AT=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]],K_CLUB=6.1/1.92
+export const K_CLUB=6.1/1.92,GUEST_OLD=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]]
+// ディーラーと両どなりの席の間(本人 Dec 26「ディーラーとプレイヤーの距離もっと遠ざけて欲しい」)。
+// 席は1つの楕円(半径 3.43 × 2.48)の上に並ぶ。数字はディーラーの位置からの角度(度)で、両どなり→手前の順。右と左は同じ
+// 0=前の並び、1=少し離す、2=しっかり離す。比べるための切り替え localStorage.noirSeats
+export const SEAT_GAP=+(globalThis.localStorage?.noirSeats??globalThis.process?.env?.NOIR_SEATS??2)
+const TURN_AT={1:[26,62,101,139.7],2:[34,66,102,139.7]}[SEAT_GAP]
+export const GUEST_AT=TURN_AT?[null,...[3,2,1,0].map(i=>[1,TURN_AT[i]]),...[0,1,2,3].map(i=>[-1,TURN_AT[i]])].map(g=>g&&[g[0]*3.43*Math.sin(g[1]*Math.PI/180),-2.48*Math.cos(g[1]*Math.PI/180)]):GUEST_OLD
+// その場所に座った人の向き(Y軸の角度)。卓の中央と、楕円のまっすぐ内側の、ちょうど間を向く(元の8人と同じ決め方)
+export const facing=([x,z])=>(Math.atan2(-x,-z)+Math.atan2(-x/11.76,-z/6.15))/2
 const SX=1.52
 export const A=6.1*SX*.86,B=6.1*.86            // 卓のふちの楕円(半径)
 export const R=.255,GAP=.54                      // チップの半径と、山どうしの間隔
@@ -44,13 +52,13 @@ export function seatSpots(k){
  let E=edge(k),f0=frame(E),{rad}=f0
  // 持ちチップは自分(画面の手前)から遠い側に置く: 左半分の席(1〜4)と自分は持ち主の左、右半分の席(5〜8)は持ち主の右。
  // こうすると右どなりの席のチップが自分の右手の前に来ず、相手のものと分かる
- let side=k>=6?-1:1,tan={x:f0.tan.x*side,z:f0.tan.z*side}
+ let side=k>=(SEAT_GAP?5:6)?-1:1,tan={x:f0.tan.x*side,z:f0.tan.z*side}
  let hand=at(E,F.hand),yaw=Math.atan2(hand.x,hand.z)
  // 持っているチップ: 手札の左に並べる。手札と山の間を少し空ける
  let stack=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+R+.08)
  // 自分の賭けは手札の右前に置く(真ん前だと POT の表示と自分の手札に隠れるため)
  let bet=k?at(E,F.bet):{x:HERO_BET.x,z:HERO_BET.z}
- let button=add(at(E,F.button),k===6?f0.tan:tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)。6番目の席だけは、隣の5番目の山と重ならないよう反対側
+ let button=add(at(E,F.button),k===6&&!SEAT_GAP?f0.tan:tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)。前の並びの6番目の席だけは、隣の5番目の山と重ならないよう反対側
  let allin=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+MARK+.08)   // オールインした人は持ちチップが0なので、その場所に置く   // 賭けの山(横は最大3本)の右
  return {k,hand:{...hand,yaw,w:CARD.w+CARD.gap,d:CARD.d},stack:{...stack,tan,rad},bet:{...bet,tan,rad},button,allin,muck:{...MUCK}}
 }

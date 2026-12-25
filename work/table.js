@@ -11,7 +11,8 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 // 卓は本人の NOIR-Club の楕円(横5.84m×奥3.84m)に合わせて横長。会場が読めない時の自前の卓も同じ形
 const SX=1.52,SEAT_R=8.3
 // NOIR-Nine の対戦相手 Guest 01〜08 の立ち位置と、卓の上の置き場所(手札・チップ・ポット・場の札・ボタン)は spots.mjs にまとめた
-import {GUEST_AT,K_CLUB,tableSpots,seatSpots,columnsAt,maxHeight,boardSpots,MUCK} from './spots.mjs'
+import {GUEST_AT,SEAT_GAP,K_CLUB,tableSpots,seatSpots,columnsAt,maxHeight,boardSpots,MUCK} from './spots.mjs'
+import {moveGuest,moveChairs} from './seats.mjs'
 const BOARD_AT=boardSpots()
 const DLOOK=+(localStorage.noirDealerLook??1)   // ディーラーの見た目。本人の選択で 1(白い上着と金の仮面、札なし)。0 今まで、2 札だけ、3 両方は比べる用に残す
 const HAND={k:+(localStorage.noirHandK||.8),out:+(localStorage.noirHandOut||.16),back:+(localStorage.noirHandBack||-.06)}   // 自分の手の大きさ・左右の開き・手前への引き(NOIR-Club の単位)
@@ -208,6 +209,7 @@ export function setup(el){
  main.classList.add('club')   // 名前の枠の並びは、会場があってもなくても座った目線用
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset('noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
+ g.scene.userData.chairs=moveChairs(g.scene)   // 椅子を spots.mjs の並びへ(work/seats.mjs)
  if(level()==='high')dressClub(g.scene)   // 卓の布とニス塗りの木の質感(work/feltwood.mjs)。画質「高」だけ(軽い画質は今までの材質)。下の置き換えより先に、材質の名前で探す
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();if(n.startsWith('feltwood'))return;o.userData.fwFrom=n
  if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
@@ -249,7 +251,7 @@ export function setup(el){
  // Guest 01 は右手前、番号順に右奥→左奥→左手前。名前の枠の k 番目(左手前が1)は Guest (9-k)
  new GLTFLoader().load(asset('noir-guests.glb'),d=>{let s=d.scene;guests=[]
  for(let n=1;n<9;n++){let g=s.getObjectByName('Guest_0'+n)||s.getObjectByName('Guest 0'+n);   // three.js は名前の空白を _ に変える
- if(g)guests[9-n]=g}
+ if(g){moveGuest(g,n);guests[9-n]=g}}
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
  s.scale.setScalar(K);s.position.set(0,-1.103*K,0);guestRoot=s;scene.add(s);showGuests(last);lowSwap();draw()
  if(rigWanted())rigsT.load().then(()=>{if(!rigWanted())return;rigsT.enable(true);hideGuestMeshes(true);rigsT.update(last,guests,handAt,MUCK);draw()},e=>console.warn('NOIR rig',e))},undefined,()=>{})
@@ -409,7 +411,9 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let hs=headSpots(),barTop=(document.getElementById('top')?.getBoundingClientRect().bottom||0)-box.top+4
  dealerTag(box,barTop)
  for(let k=1;k<9;k++){let e=kids[k-1],h=hs[k];if(!e)continue
- if(!h||h.x<0||h.x>box.width+box.left){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact');continue}
+ if(!h||h.x<0||h.x>box.width+box.left){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')
+ if(!h&&SEAT_GAP&&k>=3&&k<=6){let g=GUEST_AT[9-k],[x]=screen(new T.Vector3(g[0]*K_CLUB,1.9,g[1]*K_CLUB)),w=e.offsetWidth;e.style.setProperty('--x',(Math.max(w/2+6,Math.min(box.width-w/2-6,x-box.left))/box.width*100).toFixed(2)+'%')}   // 空いている席の枠も、椅子の場所に合わせる
+ continue}
  e.classList.add('compact')   // 頭の上の狭い所に収まるよう、名前とチップを1行に
  let w=e.offsetWidth,ht=e.offsetHeight+(e.querySelector('em')?.offsetHeight||0)*.9,x=Math.max(w/2+6,Math.min(box.width-w/2-6,h.x-box.left))
  let bottom=h.top-box.top-3,top=Math.max(barTop,bottom-ht),cy=top+e.offsetHeight/2

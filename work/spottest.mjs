@@ -1,5 +1,5 @@
 // 卓の置き場所の重なり試験: 手札・持ちチップ・賭けチップ・ポット・場の札・ボタン・ALL IN の印・捨て札が、
-// 2人・6人・9人のどの席の組み合わせでも、全員が賭けた場面・オールインが複数の場面・大きな持ち点でも重ならないこと。
+// 2人〜9人のどの席の組み合わせでも、全員が賭けた場面・オールインが複数の場面・大きな持ち点でも重ならないこと。
 // 実行: node work/spottest.mjs
 import {tableSpots,columnsAt,maxHeight,R,PUCK,MARK,A,B,CARD} from './spots.mjs'
 import {columns} from './chips.mjs'
@@ -33,7 +33,7 @@ function scene(seatsUsed,o){
  // 卓のふちの内側
  for(let a of shapes){let pts=a.c?[{x:a.x,z:a.z}]:corners(a);for(let p of pts)ok(Math.hypot(p.x/A,p.z/B)<(a.c?1.09:1.06),`${o.name} はみ出し ${a.owner}${a.kind}`)}
 }
-const combos=[[0,4],[0,1,2,3,4,5],[0,1,2,3,4,5,6,7,8],[3,4],[2,3,4,5,6,7],[5,6,7,8,0,1,2,3,4]]
+const combos=[[0,4],[0,1,2,3,4,5],[0,1,2,3,4,5,6,7,8],[3,4],[2,3,4,5,6,7],[5,6,7,8,0,1,2,3,4],[0,8],[0,2,6],[0,3,4,5],[0,1,4,5,8],[0,1,3,4,5,6,8],[0,1,2,3,4,5,6,7]]
 const cases=[
  {name:'普通',cash:i=>1000+i*170,bet:i=>i%3?40:0,pot:300,allin:()=>false},
  {name:'全員が賭けた',cash:i=>2000+i*333,bet:i=>[20,40,120,120,360,360,980,980,980][i],pot:4000,allin:()=>false},

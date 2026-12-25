@@ -4,11 +4,11 @@ import path from 'node:path'
 import {createRequire} from 'node:module'
 const here = path.dirname(new URL(import.meta.url).pathname), mods = path.resolve(process.argv[2] || here + '/node_modules'), tmp = fs.mkdtempSync('/tmp/handtest-')
 createRequire(mods + '/x.js')('esbuild').buildSync({stdin: {contents: `export * from '${here}/geki/three/hands.mjs'; export * from '${here}/geki/moves.mjs'; export * from '${here}/spots.mjs'; export * as T from 'three'; export {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'`, resolveDir: here}, bundle: true, format: 'esm', outfile: tmp + '/b.mjs', nodePaths: [mods]})
-const {TableHands, HAND, RELEASE, handChip, foldHold, muckMove, seatSpots, GUEST_AT, K_CLUB, MUCK, T, GLTFLoader} = await import(tmp + '/b.mjs')
+const {TableHands, HAND, RELEASE, handChip, foldHold, muckMove, seatSpots, GUEST_AT, facing, K_CLUB, MUCK, T, GLTFLoader} = await import(tmp + '/b.mjs')
 const b = fs.readFileSync(here + '/avatars/anim.glb'), anim = await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''), K = K_CLUB, unit = 1.103 / 0.744 * K, H = new TableHands({anim, unit})
-let bad = 0; const ok = (v, m) => { if (!v) { bad++; console.log('不合格', m) } }, TURN = [0, -0.9397, -0.766, -0.5, -0.17365, 0.17365, 0.5, 0.766, 0.9397], stat = {miss: 0, jump: 0, chip: 0, lean: 0, ms: 0, n: 0, prep: 0}
+let bad = 0; const ok = (v, m) => { if (!v) { bad++; console.log('不合格', m) } }, stat = {miss: 0, jump: 0, chip: 0, lean: 0, ms: 0, n: 0, prep: 0}
 function person(k) {
-  const g = 9 - k, y = TURN[g], root = new T.Object3D(); root.position.set(GUEST_AT[g][0] * K, -1.103 * K, GUEST_AT[g][1] * K); root.quaternion.set(0, y, 0, Math.sqrt(1 - y * y)); root.translateZ(0.24 * K)
+  const g = 9 - k, y = Math.sin(facing(GUEST_AT[g]) / 2), root = new T.Object3D(); root.position.set(GUEST_AT[g][0] * K, -1.103 * K, GUEST_AT[g][1] * K); root.quaternion.set(0, y, 0, Math.sqrt(1 - y * y)); root.translateZ(0.24 * K)
   const sc = anim.scene.clone(true), bones = {}; sc.traverse(o => { if (o.name.startsWith('mixamorig')) bones[o.name] = o }); H.th.rest(0); for (const n of H.th.names) bones['mixamorig' + n].quaternion.copy(H.th.b[n].quaternion)
   const keep = H.bones({bones}); return {rig: {root, bones}, sc, back: () => { for (const [o, q] of keep) o.quaternion.copy(q) }, keep}
 }
