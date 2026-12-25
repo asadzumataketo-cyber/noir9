@@ -12,11 +12,11 @@ bet(1, 60, 'BET'); fold(2); bet(3, 60, 'CALL'); bet(4, 2990, 'RAISE'); fold(5); 
 S.forEach((p, i) => { S[i] = {...p, bet: 0, label: p.fold ? 'FOLD' : ''} }); push({board: [...base.board, '7♣'], turn: 3}); S.forEach((p, i) => { if (!p.fold && i) S[i] = {...p, label: 'CHECK'} }); push({board: [...base.board, '7♣'], turn: 0})
 const b = await chromium.launch({executablePath: exe, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']}), mime = {html: 'text/html', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2', glb: 'model/gltf-binary', jpg: 'image/jpeg', webmanifest: 'application/json', json: 'application/json', png: 'image/png', js: 'text/javascript'}
 async function run(on, gap) {
-  const pg = await b.newPage({viewport: {width: 844, height: 390}}), errs = []; pg.on('pageerror', e => errs.push(e.message)); let sock; const sent = []
+  const pg = await b.newPage({viewport: {width: 844, height: 390}}), errs = []; pg.setDefaultTimeout(120000); pg.on('pageerror', e => errs.push(e.message)); let sock; const sent = []
   await pg.routeWebSocket(/\/play$/, ws => { sock = ws; ws.onMessage(m => { sent.push(String(m).slice(0, 80)); if (sent.length === 1) { ws.send(JSON.stringify({token: 'x'})); ws.send(JSON.stringify(steps[0])) } }) })
   await pg.route('http://noir.test/**', r => { let u = decodeURIComponent(new URL(r.request().url()).pathname); if (u === '/') u = '/Lobby.html'; const f = dir + u; if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return r.fulfill({status: 404, body: ''}); r.fulfill({status: 200, contentType: mime[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f)}) })
-  await pg.clock.install(); await pg.addInitScript(on => { localStorage.noirQuality = 'mid'; localStorage.noirHands = on ? '1' : '0'; window.__nr = 1 }, on)
-  await pg.goto('http://noir.test/'); await pg.click('#quick'); await pg.waitForSelector('#game:not([hidden])'); await pg.waitForFunction(on => window.__noirRigs?.loaded && (!on || window.__noirRigs.hands), on, {timeout: 40000}); await pg.clock.pauseAt(await pg.evaluate(() => Date.now() + 800))
+  await pg.clock.install(); await pg.addInitScript(on => { localStorage.noirQuality = 'mid'; localStorage.noirHands = on ? '1' : '0'; /* 絵は塗らない(動きと順番だけを見る。画面カードの無い機械でも終わるように) */ for (const n of ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[n] = () => {} }, on)
+  await pg.goto('http://noir.test/'); await pg.click('#quick'); await pg.waitForSelector('#game:not([hidden])'); await pg.waitForFunction(on => window.__noirRigs?.loaded && (!on || window.__noirRigs.hands), on, {timeout: 120000}); await pg.clock.pauseAt(await pg.evaluate(() => Date.now() + 800))
   const go = async (ms, d = 50) => { for (let i = 0; i < ms; i += d) await pg.clock.fastForward(d) }, look = () => pg.evaluate(() => {
     // 卓の上のチップ(額面と場所)と、表の絵が付いた札
     const chips = [], faces = [], S = __noirScene; S.updateMatrixWorld(true)
@@ -29,7 +29,7 @@ async function run(on, gap) {
   await go(3500); const end = await look(); await pg.close(); return {end, seen, errs, acts, sent}
 }
 let bad = 0; const ok = (v, m) => { if (!v) { bad++; console.log('不合格', m) } }, key = r => r.end.chips.map(c => c.split(',').slice(1).join()).sort().join('|')
-const [A, B, C] = await Promise.all([run(false, 300), run(true, 300), run(true, 1500)])
+const A = await run(false, 300), B = await run(true, 300), C = await run(true, 1500)   // 1つずつ(並べると、遅い機械では始まる前に時間切れになる)
 ok(A.acts === 0 && B.acts > 5 && C.acts > 3, `手の動きの数 ${A.acts} ${B.acts} ${C.acts}`); ok(key(A) === key(B), '速く送ると、チップの並びが変わる'); ok(key(A) === key(C), 'チップの並びが変わる'); ok(A.end.chips.length > 20, 'チップがない')
 // 表の絵が付いた札は、自分の2枚と場の札だけ
 for (const r of [A, B, C]) { ok(!r.errs.length, r.errs.slice(0, 2).join()); ok(r.seen.every((n, i) => n <= 2 + (i >= steps.length - 3 ? 4 : 3)), '相手の札の表が見える ' + r.seen) }

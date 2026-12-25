@@ -14,19 +14,19 @@ const end = {...play, phase: 'end', ms: 11500, seq: 13, board: BOARD, pots: [{si
 const mime = {html: 'text/html', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2', glb: 'model/gltf-binary', jpg: 'image/jpeg', webmanifest: 'application/json', json: 'application/json', png: 'image/png', js: 'text/javascript'}
 let bad = 0; const ok = (v, m) => { if (!v) { bad++; console.log('不合格', m) } }, b = await chromium.launch({executablePath: exe, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required']})
 async function open({files = 'ok', fake = true, set = {}} = {}) {
-  const pg = await b.newPage({viewport: {width: 844, height: 390}}), errs = [], get = []; pg.on('pageerror', e => errs.push(e.message)); let sock
+  const pg = await b.newPage({viewport: {width: 844, height: 390}}), errs = [], get = []; pg.setDefaultTimeout(120000); pg.on('pageerror', e => errs.push(e.message)); let sock
   await pg.routeWebSocket(/\/play$/, ws => { sock = ws; let first = true; ws.onMessage(() => { if (first) { first = false; ws.send(JSON.stringify({token: 'x'})); ws.send(JSON.stringify(play)) } }) })
   await pg.route('http://noir.test/**', r => { let u = decodeURIComponent(new URL(r.request().url()).pathname); if (u === '/') u = '/Lobby.html'; if (/geki-/.test(u) && u.endsWith('.mp3')) { get.push(u); if (files === 'none') return r.abort(); if (files === 'hang') return; if (files === 'once' && get.filter(x => x === u).length === 1) return r.fulfill({status: 503, body: ''}) }
     const f = dir + u; if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return r.fulfill({status: 404, body: ''}); r.fulfill({status: 200, contentType: mime[f.split('.').pop()] || 'application/octet-stream', body: fs.readFileSync(f)}) })
   if (fake) await pg.clock.install()
   await pg.addInitScript(({set, fake}) => {
-    Object.assign(localStorage, {noirQuality: 'mid', noirBgm: '0', noirFx: '{}', noirHands: '0', ...set}); window.__nr = 1; window.__play = []; window.__name = new WeakMap()
+    Object.assign(localStorage, {noirQuality: 'mid', noirBgm: '0', noirFx: '{}', noirHands: '0', ...set}); /* 絵は塗らない(動きと順番だけを見る。画面カードの無い機械でも終わるように) */ for (const n of ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced']) WebGL2RenderingContext.prototype[n] = () => {}; window.__play = []; window.__name = new WeakMap()
     // どの音が、いつ、どの大きさで鳴ったか
     const S = AudioBufferSourceNode.prototype, start = S.start, link = AudioNode.prototype.connect, next = new WeakMap(); AudioNode.prototype.connect = function (to, ...a) { next.set(this, to); if (to === this.context.destination && !this.context.length) { const c = this.context; (window.__an ||= []).push(link.call(this, Object.assign(c.createAnalyser(), {fftSize: 32768}))) } return link.call(this, to, ...a) }
     if (fake) { const base = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime'); Object.defineProperty(BaseAudioContext.prototype, 'currentTime', {get() { return this.length ? base.get.call(this) : performance.now() / 1000 }}) }
     S.start = function (t = 0, o) { if (!this.buffer) return; const g = next.get(this); __play.push({t: fake ? t * 1000 : performance.now(), sec: +this.buffer.duration.toFixed(4), n: this.buffer.length, v: g?.gain ? +g.gain.value.toFixed(4) : 1}); if (fake) { setTimeout(() => this.onended?.(), this.buffer.duration * 1000); return start.call(this, 0, o) } return start.call(this, t, o) }
   }, {set, fake})
-  await pg.goto('http://noir.test/'); await pg.mouse.click(5, 5); await pg.click('#quick'); await pg.waitForSelector('#game:not([hidden])'); await pg.waitForFunction(() => document.querySelector('main').classList.contains('club'), null, {timeout: 40000}); await pg.mouse.click(3, 200)
+  await pg.goto('http://noir.test/'); await pg.mouse.click(5, 5); await pg.click('#quick'); await pg.waitForSelector('#game:not([hidden])'); await pg.waitForFunction(() => document.querySelector('main').classList.contains('club'), null, {timeout: 120000}); await pg.mouse.click(3, 200)
   for (let i = 0; i < 80 && !(await pg.evaluate(() => window.__geki?.ok && (window.__geki.heard || 0) >= (window.__want ?? 19))); i++) { if (files !== 'ok' && i > 25) break; if (fake) await pg.clock.fastForward(100); await new Promise(r => setTimeout(r, 100)) }
   return {pg, errs, get, send: s => sock.send(JSON.stringify(s)), heard: await pg.evaluate(() => window.__geki?.heard || 0)}
 }
