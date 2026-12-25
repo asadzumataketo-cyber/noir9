@@ -233,8 +233,10 @@ export function setup(el){
  // ディーラーの光(work/look.mjs)。相手と同じ灯り・照り返し・影にそろえる。形にしわが無いので、上着にゆるいしわの凹凸を足す
  function dealerLight(s,mask){s.updateMatrixWorld(true);let b=new T.Box3().setFromObject(mask),z=(b.min.z+b.max.z)/2-.35,k=Math.max(3,b.min.y/.386),seen=new Map()
  s.traverse(o=>{if(!o.isMesh)return;let m0=o.material,inMask=false;for(let p=o;p;p=p.parent)if(p===mask)inMask=true
- let key=m0.uuid+inMask,hiM=seen.get(key);if(!hiM){hiM=m0.clone();hiM.name=m0.name;let c=m0.color,ivory=c.r>.7&&c.g>.7&&c.b>.6&&!inMask,dark=c.r+c.g+c.b<.2;person(hiM,{at:[z,k],cloth:ivory?.35:0,fold:ivory?.05:0,gain:ivory?.42:dark?.3:inMask?.5:.8});seen.set(key,hiM)}
- o.userData.lk={hi:hiM,mid:m0};if(level()==='high')o.material=hiM})}
+ let pale=inMask&&m0.metalness<.5&&m0.color.r>.7&&m0.color.g>.7&&m0.color.b>.6;   // 仮面の面: 象牙色だと灯りの下で白く見えるので、つや消しの金にする(本人の選択「金の仮面」)
+ let key=m0.uuid+inMask,hiM=seen.get(key);if(!hiM){hiM=m0.clone();if(pale){hiM.color.setRGB(.70,.43,.13);hiM.roughness=.42;hiM.metalness=.55}hiM.name=m0.name;let c=m0.color,ivory=c.r>.7&&c.g>.7&&c.b>.6&&!inMask,dark=c.r+c.g+c.b<.2;person(hiM,{at:[z,k],cloth:ivory?.35:0,fold:ivory?.05:0,gain:ivory?.42:dark?.3:inMask?.5:.8});seen.set(key,hiM);if(pale){let m=m0.clone();m.color.copy(hiM.color);m.roughness=.42;m.metalness=.55;seen.set(key+'m',m)}}
+ let midM=seen.get(key+'m')||m0;
+ o.userData.lk={hi:hiM,mid:midM};o.material=level()==='high'?hiM:midM})}
  // 本人の NOIR-Dealer: NOIR-Host.blend の置き方のまま、卓の奥(中心から2.31)の床に立たせる。仮面は顔を向ける動きに使う
  if(dealer){scene.remove(dealer);dealer=null}
  new GLTFLoader().load(asset('noir-dealer.glb'),d=>{let s=d.scene,mask=s.getObjectByName('Mask');if(!mask)return
