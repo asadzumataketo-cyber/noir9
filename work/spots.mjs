@@ -20,9 +20,9 @@
 export const K_CLUB=6.1/1.92,GUEST_OLD=[null,[2.19,1.91],[3.35,.43],[2.94,-1.25],[1.16,-2.34],[-1.16,-2.34],[-2.94,-1.25],[-3.35,.43],[-2.19,1.91]]
 // ディーラーと両どなりの席の間(本人 Dec 26「ディーラーとプレイヤーの距離もっと遠ざけて欲しい」)。
 // 席は1つの楕円(半径 3.43 × 2.48)の上に並ぶ。数字はディーラーの位置からの角度(度)で、両どなり→手前の順。右と左は同じ
-// 0=前の並び、1=少し離す、2=しっかり離す。比べるための切り替え localStorage.noirSeats
-export const SEAT_GAP=+(globalThis.localStorage?.noirSeats??globalThis.process?.env?.NOIR_SEATS??2)
-const TURN_AT={1:[26,62,101,139.7],2:[34,66,102,139.7]}[SEAT_GAP]
+// 0=前の並び、1=少し離す、2=しっかり離す、3=もっと離す(本人 Dec 26「もっとはなしてもいい」)。比べるための切り替え localStorage.noirSeats
+export const SEAT_GAP=+(globalThis.localStorage?.noirSeats??globalThis.process?.env?.NOIR_SEATS??3)
+const TURN_AT={1:[26,62,101,139.7],2:[34,66,102,139.7],3:[44,72.4,107.5,140.9]}[SEAT_GAP]
 export const GUEST_AT=TURN_AT?[null,...[3,2,1,0].map(i=>[1,TURN_AT[i]]),...[0,1,2,3].map(i=>[-1,TURN_AT[i]])].map(g=>g&&[g[0]*3.43*Math.sin(g[1]*Math.PI/180),-2.48*Math.cos(g[1]*Math.PI/180)]):GUEST_OLD
 // その場所に座った人の向き(Y軸の角度)。卓の中央と、楕円のまっすぐ内側の、ちょうど間を向く(元の8人と同じ決め方)
 export const facing=([x,z])=>(Math.atan2(-x,-z)+Math.atan2(-x/11.76,-z/6.15))/2
@@ -34,7 +34,8 @@ export const BOARD={w:.95,d:.95*88/63,gap:1.0,z:1.0}   // 少し手前に置き�
 export const PUCK=.4,MARK=.5
 export const MUCK={x:0,z:-2.95}   // ディーラーの前、ポットの奥
 // 置き場所の比率(楕円のふちを1とした、中央からの距離)
-const F={hand:.82,stack:.83,bet:.59,button:.66}
+const WIDE=SEAT_GAP===3   // いちばん離した並びは席どうしが近いので、山は横2本ずつにして細く高く積む
+const NEAR={hand:.82,stack:.83,bet:.59,button:.66,g:.08,b:.1},FAR=WIDE?{hand:.847,stack:.837,bet:.605,button:.692,g:.051,b:.15}:NEAR   // g: 手札と持ちチップのすき間、b: 賭けと D の印のすき間
 export const HERO_BET={x:+(globalThis.localStorage?.noirHeroBetX??1.4),z:+(globalThis.localStorage?.noirHeroBetZ??3.0)}
 
 const ell=(x,z)=>Math.hypot(x/A,z/B)
@@ -49,18 +50,18 @@ const add=(p,v,s)=>({x:p.x+v.x*s,z:p.z+v.z*s})
 function frame(p){let l=Math.hypot(p.x,p.z)||1,rad={x:-p.x/l,z:-p.z/l};return {rad,tan:{x:rad.z,z:-rad.x}}}   // tan: 中央を向いて座る人の左
 
 export function seatSpots(k){
- let E=edge(k),f0=frame(E),{rad}=f0
+ let E=edge(k),f0=frame(E),{rad}=f0,F=k?FAR:NEAR   // 自分の手元は、どの並びでも同じ
  // 持ちチップは自分(画面の手前)から遠い側に置く: 左半分の席(1〜4)と自分は持ち主の左、右半分の席(5〜8)は持ち主の右。
  // こうすると右どなりの席のチップが自分の右手の前に来ず、相手のものと分かる
  let side=k>=(SEAT_GAP?5:6)?-1:1,tan={x:f0.tan.x*side,z:f0.tan.z*side}
  let hand=at(E,F.hand),yaw=Math.atan2(hand.x,hand.z)
  // 持っているチップ: 手札の左に並べる。手札と山の間を少し空ける
- let stack=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+R+.08)
+ let stack=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+R+F.g)
  // 自分の賭けは手札の右前に置く(真ん前だと POT の表示と自分の手札に隠れるため)
  let bet=k?at(E,F.bet):{x:HERO_BET.x,z:HERO_BET.z}
- let button=add(at(E,F.button),k===6&&!SEAT_GAP?f0.tan:tan,GAP+R+PUCK+.1)   // 持ちチップの前(中央側)。前の並びの6番目の席だけは、隣の5番目の山と重ならないよう反対側
+ let button=add(at(E,F.button),k===6&&!SEAT_GAP?f0.tan:tan,(WIDE&&k?GAP/2:GAP)+R+PUCK+F.b)   // 持ちチップの前(中央側)。前の並びの6番目の席だけは、隣の5番目の山と重ならないよう反対側
  let allin=add(at(E,F.stack),tan,(CARD.w+CARD.gap)/2+MARK+.08)   // オールインした人は持ちチップが0なので、その場所に置く   // 賭けの山(横は最大3本)の右
- return {k,hand:{...hand,yaw,w:CARD.w+CARD.gap,d:CARD.d},stack:{...stack,tan,rad},bet:{...bet,tan,rad},button,allin,muck:{...MUCK}}
+ return {k,hand:{...hand,yaw,w:CARD.w+CARD.gap,d:CARD.d},stack:{...stack,tan,rad,per:WIDE&&k?2:0},bet:{...bet,tan,rad,per:WIDE&&k?2:0},button,allin,muck:{...MUCK}}
 }
 export const POT={x:0,z:-1.75,tan:{x:1,z:0},rad:{x:0,z:1}}
 export function boardSpots(){return [0,1,2,3,4].map(i=>({x:(i-2)*BOARD.gap,z:BOARD.z,yaw:0,w:BOARD.w,d:BOARD.d}))}
@@ -75,13 +76,13 @@ export function tableSpots(s){
 // 賭け: 3本ずつ、2列目は中央側へ半分ずらす。ポット: 6本ずつ、2列目は手前(場の札の側)。収まらないときは山を高くする
 const ROW={S:3,B:3,P:6},TALL={S:8,B:8,P:10},ROWS={S:3,B:2,P:2}
 export const tallest=(kind,count)=>{let t=TALL[kind];return t}
-export function maxHeight(kind,n,cols){
+export function maxHeight(kind,n,cols,per){
  // 列が置き場所に収まりきらないときだけ、山を高くする
- let t=TALL[kind];while(cols(t).length>ROW[kind]*ROWS[kind]&&cols(t+2).length<cols(t).length&&t<40)t+=2
+ let t=TALL[kind];while(cols(t).length>(per||ROW[kind])*ROWS[kind]&&cols(t+2).length<cols(t).length&&t<40)t+=2
  return t
 }
 export function columnsAt(kind,f,count){
- let per=Math.max(ROW[kind],Math.ceil(count/ROWS[kind])),out=[]   // 額面が多くて収まらないときは1列を長くする
+ let per=Math.max(f.per||ROW[kind],Math.ceil(count/ROWS[kind])),out=[]   // 額面が多くて収まらないときは1列を長くする
  // 持ち: 列は持ち主の左へ伸ばし(手札から離れる向き)、2列目からはふち側
  // 賭け: 中心を賭けの位置にそろえ、2列目は中央側。ポット: 中心をそろえ、2列目は奥
  let dir=kind==='S'?-1:1

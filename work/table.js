@@ -403,6 +403,8 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  let hb3=new T.Box3().setFromObject(dealer.userData.mask),c=hb3.getCenter(new T.Vector3()),[x]=screen(c),[,top]=screen(c.clone().setY(hb3.max.y))
  let h=e.offsetHeight,y=Math.max(barTop+h/2,top-box.top-4-h/2);e.style.left=((x-box.left)/box.width*100).toFixed(2)+'%';e.style.top=(y/box.height*100).toFixed(2)+'%'}
  setInterval(()=>{if(!document.hidden&&last?.seats)placeNames()},600)   // 会場や人物が後から読み込まれても、名前の枠と POT を合わせ直す
+ // 画面の横の切り欠き(iPhone)がある時の幅。無ければ 0
+ let notchE=null;function notch(){if(!notchE){notchE=document.createElement('i');notchE.style.cssText='position:fixed;visibility:hidden;padding-left:'+(localStorage.noirInset?+localStorage.noirInset+'px':'env(safe-area-inset-left)');document.body.appendChild(notchE)}return parseFloat(getComputedStyle(notchE).paddingLeft)||0}
  function placeNames(){let kids=document.getElementById('seats')?.children,box=(kids?.[0]?.offsetParent||el).getBoundingClientRect(),on=clubOn&&level()!=='low'&&!!kids&&box?.width
  if(kids)for(let e of kids){if(!on){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')}}
  let pot=document.getElementById('pot');if(pot){if(on&&last?.seats){let b=BOARD_AT[2],[,py]=screen(new T.Vector3(0,0,b.z+b.d/2+.05)),pb=(pot.offsetParent||el).getBoundingClientRect();pot.style.top=((py-pb.top)/pb.height*100).toFixed(1)+'%';pot.classList.add('felt')}else{pot.style.removeProperty('top');pot.classList.remove('felt')}}
@@ -413,6 +415,10 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  for(let k=1;k<9;k++){let e=kids[k-1],h=hs[k];if(!e)continue
  if(!h||h.x<0||h.x>box.width+box.left){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')
  if(!h&&SEAT_GAP&&k>=3&&k<=6){let g=GUEST_AT[9-k],[x]=screen(new T.Vector3(g[0]*K_CLUB,1.9,g[1]*K_CLUB)),w=e.offsetWidth;e.style.setProperty('--x',(Math.max(w/2+6,Math.min(box.width-w/2-6,x-box.left))/box.width*100).toFixed(2)+'%')}   // 空いている席の枠も、椅子の場所に合わせる
+ // 横の席(1・2と7・8)の人は画面の外にいて、枠だけが端に出る。もっと離した並びでは、奥の人の服にかからないよう、その席の札のすぐ上(2・7)と横(1・8)へ下げる
+ if(SEAT_GAP===3&&(k<3||k>6)&&box.width>box.height){let q=seatSpots(k).hand,[,y]=screen(new T.Vector3(q.x,0,q.z)),w=e.offsetWidth,ht=e.offsetHeight,near=k===1||k===8,side=notch(),x=near?w/2+3:w/2+(side?50:16),at=y-box.top-(near?0:ht*1.65)
+ if(near&&side)at=Math.max(at,box.height/2+65+ht/2)   // iPhone の横の黒い切り欠き(画面の縦のまん中)に、名前を隠さない
+ e.style.setProperty('--x',((k<3?x:box.width-x)/box.width*100).toFixed(2)+'%');e.style.setProperty('--y',(Math.min(box.height*.72,at)/box.height*100).toFixed(2)+'%')}
  continue}
  e.classList.add('compact')   // 頭の上の狭い所に収まるよう、名前とチップを1行に
  let w=e.offsetWidth,ht=e.offsetHeight+(e.querySelector('em')?.offsetHeight||0)*.9,x=Math.max(w/2+6,Math.min(box.width-w/2-6,h.x-box.left))
@@ -469,7 +475,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  {let kids=[...($('seats')?.children||[])],dirs=[null];for(let e of kids){let b=e.getBoundingClientRect(),p=b.width?ground(b.left+b.width/2,b.top+b.height/2):null,[cx]=screen(new T.Vector3(0,0,0))
  let a=p&&p.z<6?Math.atan2(p.x,p.z):b.width?Math.PI+(b.left+b.width/2-cx)/el.clientWidth*2.4:null;dirs.push(a)}placeChairs(dirs)}
  // 置き場所は spots.mjs の決まった場所(本物の卓と同じ並び)。画面の文字の位置には左右されないので、番が変わっても動かない
- let sp=tableSpots(s),V=(p,y=0)=>new T.Vector3(p.x,y,p.z),fr=(p,kind)=>({pos:V(p),rad:V(p.rad),tan:V(p.tan),kind})
+ let sp=tableSpots(s),V=(p,y=0)=>new T.Vector3(p.x,y,p.z),fr=(p,kind)=>({pos:V(p),rad:V(p.rad),tan:V(p.tan),kind,per:p.per})
  a.P=fr(sp.pot,'P');a.spots=sp
  for(let p of s.seats){let q=sp.seats[p.seat];if(!q)continue
  a['S'+p.seat]=fr(q.stack,'S');a['H'+p.seat]=V(q.hand);a['A'+p.seat]=V(q.allin)
@@ -511,7 +517,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  // 新しい動き(work/geki/moves.mjs)に使う、動く前のチップの場所。上の段から順に渡す
  const real=animate&&clubOn&&level()!=='low',was3={},from3=(s0,k,i,n)=>{let a=was3[s0]||(was3[s0]=[...chips.values()].filter(c=>c.id.split(':')[0]===s0).map(c=>c.cur||c.to).sort((p,q)=>q.y-p.y));if(!a.length)return null;let m=Math.min(n,a.length),j=i%m;return a[chipKind(k,n)==='push'?m-1-j:j]}
  for(let [k,n] of Object.entries(amt)){
- let f=an[k];if(!f||n<=0)continue;let cols=f.kind?colsOf(k,n,maxHeight(f.kind,n,h=>colsOf(k,n,h))):columns(n,max(k)),grow=n>(money[k]||0),at=f.kind?columnsAt(f.kind,{x:f.pos.x,z:f.pos.z,tan:f.tan,rad:f.rad},cols.length):null
+ let f=an[k];if(!f||n<=0)continue;let cols=f.kind?colsOf(k,n,maxHeight(f.kind,n,h=>colsOf(k,n,h),f.per)):columns(n,max(k)),grow=n>(money[k]||0),at=f.kind?columnsAt(f.kind,{x:f.pos.x,z:f.pos.z,tan:f.tan,rad:f.rad,per:f.per},cols.length):null
  let fresh3=0;if(real)cols.forEach(col=>{for(let j=0;j<col.h;j++)if(!chips.has(k+':'+col.d+':'+(col.first+j)))fresh3++})
  // 賭けるチップを、その人が自分の手で掴んで放る(多いときは手で押す)。先に「どこから・何枚」を集めて、人物に頼む
  let act=null,list3=[];if(real&&k[0]==='B'&&s.seats&&fresh3&&rigsT.hands){let kk=((+k.slice(1)-s.me)%9+9)%9;if(kk){let i=0,kind=chipKind(k,fresh3)

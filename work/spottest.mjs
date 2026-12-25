@@ -18,7 +18,7 @@ function scene(seatsUsed,o){
  const put=(owner,kind,sh)=>shapes.push({...sh,owner,kind})
  sp.board.forEach((b,i)=>put('board','board',{...b,w:b.w+M,d:b.d+M}))
  put('muck','muck',{x:sp.muck.x,z:sp.muck.z,yaw:.3,w:CARD.w+M,d:CARD.d+M})
- const pile=(owner,kind,f,n)=>{if(n<=0)return;let t=maxHeight(kind,n,h=>columns(n,h)),cols=columns(n,t);ok(t*0.046<=(kind==='P'?1.4:1.1)||n>2e6,'高すぎる山 '+owner+kind+' '+t);for(let p of columnsAt(kind,f,cols.length))put(owner,kind,{c:true,x:p.x,z:p.z,r:R+M/2})}
+ const pile=(owner,kind,f,n)=>{if(n<=0)return;let t=maxHeight(kind,n,h=>columns(n,h),f.per),cols=columns(n,t);ok(t*0.046<=(kind==='P'?1.4:1.1)||n>2e6,'高すぎる山 '+owner+kind+' '+t);for(let p of columnsAt(kind,f,cols.length))put(owner,kind,{c:true,x:p.x,z:p.z,r:R+M/2})}
  for(let p of s.seats){let q=sp.seats[p.seat]
   put(p.seat,'hand',{...q.hand,w:q.hand.w+M,d:q.hand.d+M})
   pile(p.seat,'S',q.stack,p.cash);pile(p.seat,'B',q.bet,p.bet)
