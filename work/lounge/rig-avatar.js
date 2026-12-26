@@ -63,7 +63,9 @@ export class RigAvatar extends Extras {
     this.dye()
   }
   // 布の色と質感(work/lounge/fabric.js)。仮面・襟・金具・手袋もここで作り直す
-  dye() { dress(this.rig.root, this.kind || 'wool', DYES[this.settings.dye || 0] || this.outfitLook.base || '#141214', this.cloth === 'tank') }
+  dye() { dress(this.rig.root, this.kind || 'wool', DYES[this.settings.dye || 0] || this.outfitLook.base || '#141214', this.cloth === 'tank', this.gear) }
+  // 手袋と袖口の色(シーズンの報酬)
+  setGear(g = {}) { this.gear = g; this.dye() }
   setHat(look = null) {
     this.hatLook = look
     const token = this.hatToken = (this.hatToken || 0) + 1

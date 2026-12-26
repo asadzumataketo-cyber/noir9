@@ -1,6 +1,7 @@
 // ラウンジの品物(カード・チップ・卓の布)。絵はゲームで使っているもの(art/)をそのまま貼るので、見た目は卓と同じ。
 import * as T from 'three'
 import { FELT, METAL } from './fabric.js'
+import { backArt, chipEdge, cloth } from '../season/gear.mjs'
 
 const loader = new T.TextureLoader(), cache = new Map()
 const tex = (url, rep) => { if (!cache.has(url)) { const t = loader.load(url); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; cache.set(url, t) } return cache.get(url) }
@@ -10,12 +11,24 @@ export class StillLife {
   constructor(group, base = '') {
     this.g = group; this.base = base; this.made = false; this.flipT = 1
   }
-  show(cards, chips, table) {
-    if (this.made) return; this.made = true
+  // eq: いまの装備(試着も)。カード裏、チップの縁、布の報酬を、卓と同じ絵と色で見せる
+  show(eq = {}) {
+    if (!this.made) this.make()
+    const b = this.cards[0].material[0], u = backArt(eq); b.map = tex(u || this.base + 'art/cards/back.webp')
+    const c = cloth(eq)?.[1] || '#07301f'; if (c !== this.feltColor) { this.feltColor = c; this.felt.material = FELT(c) }
+    if (this.edge !== (eq.chips || '')) { this.edge = eq.chips || ''; for (const [m, url, part] of this.chipMats) this.rim(m, url, part, eq) }
+  }
+  rim(m, url, part, eq) {
+    const k = url + eq.chips, plain = tex(url)
+    if (cache.has(k)) { m.map = cache.get(k); return }
+    const t = loader.load(url, () => chipEdge(t, part, () => { cache.set(k, t); if (this.edge === eq.chips) m.map = t }, eq)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; m.map = plain
+  }
+  make() {
+    this.made = true; this.chipMats = []
     const g = this.g, add = (m, p = [0, 0, 0], r = [0, 0, 0]) => { m.position.set(...p); m.rotation.set(...r); m.castShadow = m.receiveShadow = true; g.add(m); return m }
     const lathe = (pts, m) => new T.Mesh(new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), 128), m), arc = (cx, cy, r, a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r] })
     // 盆: 布、金の細い線、革の丸い縁、真鍮の輪
-    add(new T.Mesh(new T.CircleGeometry(.152, 96), FELT('#07301f')), [0, 0, 0], [-Math.PI / 2, 0, 0])
+    this.felt = add(new T.Mesh(new T.CircleGeometry(.152, 96), FELT(this.feltColor = '#07301f')), [0, 0, 0], [-Math.PI / 2, 0, 0])
     const line = add(new T.Mesh(new T.RingGeometry(.1285, .1300, 128), METAL('#c9a052', .4)), [0, .0002, 0], [-Math.PI / 2, 0, 0]); line.castShadow = false
     add(lathe([[.146, -.004], ...arc(.163, .001, .0145, Math.PI, 0, 20), [.177, -.02]].reverse(), new T.MeshPhysicalMaterial({ color: '#160b06', roughness: .38, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide })))
     add(lathe(arc(.1775, -.004, .0035, -Math.PI / 2, Math.PI * 1.5, 20), METAL('#c08a3e', .25)))
@@ -26,6 +39,7 @@ export class StillLife {
     const side = new T.LatheGeometry([[R - b, 0], [R, b], [R, H - b], [R - b, H]].map(([x, y]) => new T.Vector2(x, y)), 64), top = new T.CircleGeometry(R - b, 64)
     const pile = (d, n, x, z) => {
       const tm = new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-' + d + '-top-hd.webp'), roughness: .5, sheen: .15 }), rm = new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-' + d + '-rim-hd.webp'), roughness: .55 })
+      this.chipMats.push([tm, this.base + 'art/chip-' + d + '-top-hd.webp', 'top'], [rm, this.base + 'art/chip-' + d + '-rim-hd.webp', 'rim'])
       for (let i = 0; i < n; i++) {
         const k = Math.sin(i * 12.9 + d) * 43758.5, f = k - Math.floor(k), c = new T.Group(), s = new T.Mesh(side, rm), t = new T.Mesh(top, tm)
         t.rotation.x = -Math.PI / 2; t.position.y = H; s.castShadow = s.receiveShadow = t.receiveShadow = true; c.add(s, t); c.position.set(x + (f - .5) * .0011, i * (H + .00004), z + (((f * 7) % 1) - .5) * .0011); c.rotation.y = f * 6.28; c.userData.kind = 'chips'; g.add(c)
@@ -33,7 +47,7 @@ export class StillLife {
       return n * H
     }
     pile(1000, 11, -.062, -.034); pile(500, 8, -.020, -.058); pile(100, 14, .024, -.050); pile(25000, 4, -.092, .008)
-    const lean = add(new T.Group(), [.066, .0168, -.0325]); lean.userData.kind = 'chips'; { const s = new T.Mesh(side, new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-5000-rim-hd.webp'), roughness: .55 })), t = new T.Mesh(top, new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-5000-top-hd.webp'), roughness: .5 })); t.rotation.x = -Math.PI / 2; t.position.y = H; s.castShadow = true; lean.add(s, t); lean.rotation.set(1.12, .25, -.25) }
+    const lean = add(new T.Group(), [.066, .0168, -.0325]); lean.userData.kind = 'chips'; { const s = new T.Mesh(side, new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-5000-rim-hd.webp'), roughness: .55 })), t = new T.Mesh(top, new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-5000-top-hd.webp'), roughness: .5 })); t.rotation.x = -Math.PI / 2; t.position.y = H; s.castShadow = true; this.chipMats.push([t.material, this.base + 'art/chip-5000-top-hd.webp', 'top'], [s.material, this.base + 'art/chip-5000-rim-hd.webp', 'rim']); lean.add(s, t); lean.rotation.set(1.12, .25, -.25) }
     // 札: 角の丸い、厚みのある紙。わずかに反らせる
     const card = (face, x, y, z, ry) => {
       const w = .063, h = .088, r = .0032, sh = new T.Shape(); sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0); sh.lineTo(w / 2, h / 2 - r); sh.absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2); sh.lineTo(-w / 2 + r, h / 2); sh.absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI); sh.lineTo(-w / 2, -h / 2 + r); sh.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5)

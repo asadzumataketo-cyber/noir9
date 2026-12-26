@@ -1,6 +1,7 @@
 // ラウンジの人物と椅子の質感。本人の NOIR9-Rig は色が単色の1枚絵なので、材質の名前ごとに、布・ベルベット・革・金属・磁器として作り直す。
 // 織り目・しわ・革のしぼは、着席の元の形の位置(m)から計算するので、絵の読み込みは増えず、動いても模様がずれない。
 import * as T from 'three'
+import { armColor } from '../season/gear.mjs'
 
 // 台帳の色は画面で見る色なので、灯りの下で同じ濃さに見えるよう、布は少し沈め、灯りの赤みを引く
 const deep = c => { const x = new T.Color(c); return new T.Color(x.r * .62, x.g * .68, x.b * .78) }
@@ -83,12 +84,22 @@ export function clothKind(id = '', look = {}) {
   return 'wool'
 }
 // 人物の部品すべてを、作り直した質感に替える
-export function dress(root, cloth, color, tank) {
+// gear: 手袋と袖口の報酬。左右で違う手袋もある(色は卓と同じ season/gear.mjs)
+const hex = c => { const x = new T.Color(c); return `vec3(${[x.r, x.g, x.b].map(v => v.toFixed(4))})` }
+function gearPart(n, g, hand) {
+  if (n === 'Kidskin' && hand) {
+    const [l, r] = ['L', 'R'].map(s => armColor(n, s, g)); if (!l && !r) return
+    return once('Kidskin' + l + r, () => shade(P('#ffffff', { roughness: .5, clearcoat: .1, clearcoatRoughness: .5 }), 'glove' + l + r, { color: `diffuseColor.rgb*=(vB.x>0.?${hex(l || '#0f1013')}:${hex(r || '#0f1013')})*(.78+.44*fN(vB*vec3(26.,19.,26.)));`, normal: `{float h=fN(vB*340.)*.6+fN(vB*620.)*.4;normal=fBump(normal,-vViewPosition,h,.0011*fFade(520.));}` }))
+  }
+  const c = n === 'Cotton' && armColor(n, 'R', g); if (!c) return
+  return once('Cotton' + c, () => shade(P('#d9d2c4', { roughness: .9 }), 'shirt' + c, { color: `if(vB.z>.2)diffuseColor.rgb=${hex(c)};` }))
+}
+export function dress(root, cloth, color, tank, gear = {}) {
   const kind = tank ? 'cotton' : cloth, dye = once('Dye_' + kind + color, () => CLOTH[kind](color))
   root.traverse(o => {
     if (!o.isMesh) return
     const n = o.userData.mat ??= o.material.name
-    const m = n.startsWith('Dye') ? dye : PART[n] && once(n, PART[n]); if (m) o.material = m
+    const m = n.startsWith('Dye') ? dye : gearPart(n, gear, o.parent?.name === 'Hands') || PART[n] && once(n, PART[n]); if (m) o.material = m
   })
 }
 export function chairStyle(root) {

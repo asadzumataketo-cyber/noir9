@@ -18,28 +18,34 @@ const esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const LS = localStorage, srv = server(), base = srv.app ? '' : '/'
 const RAR = { COMMON: '#8d8f94', RARE: '#4f86d9', EPIC: '#9a63d6', LEGENDARY: '#d4ad62', MYTHIC: '#c9413e' }
 
-// 展示エリアごとに出す一覧(カテゴリー)。TEMP は絵や形がまだ仮のもので、ふだんは並べない(持ち物の記録はそのまま残る)。
+// 展示エリアごとに出す一覧(カテゴリー)。絵や形がまだ仮の物は並べない(本人の決定 2026-12-26。持ち物の記録はそのまま残る)。
+// 並べられる物が1つもない欄は、欄ごと出さない。物ができて real() が真になれば、欄も自動で出る。
 // 並べて確かめたいときは、住所に ?temp=1 を付けるか localStorage.noirTemp='1'
 const TEMP = new URLSearchParams(location.search).get('temp') === '1' || LS.noirTemp === '1'
 const PANELS = {
   avatar: [['avatars', '仮面']],
-  closet: [['outfits', '衣装'], ['_custom', '布の色'], ['eyewear', 'サングラス', 1], ['watches', '時計', 1], ['rings', '指輪', 1]],
+  closet: [['outfits', '衣装'], ['_custom', '布の色'], ['gloves,cuffs', '手袋と袖口'], ['eyewear', 'サングラス'], ['watches', '時計'], ['rings', '指輪']],
   crown: [['hats', '王冠']],
-  table: [['cards,chips,tables', 'カードとチップ'], ['frames', 'フレーム', 1], ['nameplates', '名札', 1], ['backgrounds', '背景', 1], ['titles', '称号', 1]],
-  stage: [['emotes', 'エモート'], ['winfx', '勝利の演出', 1], ['allinfx', 'オールイン', 1]],
+  table: [['cards,chips,tables', 'カードとチップ'], ['frames', 'フレーム'], ['nameplates', '名札'], ['backgrounds', '背景'], ['titles', '称号']],
+  stage: [['emotes', 'エモート'], ['winfx', '勝利の光'], ['allinfx', 'オールイン']],
 }
-for (const k in PANELS) PANELS[k] = PANELS[k].filter(t => TEMP || !t[2])
 // 並べてよい物か: 本物の形と質感で見せられるもの。衣装は、いまの3つの型(タキシード・立ち襟・タンク)で名前どおりに見えるものだけ
 const OUTFIT_OK = new Set(['suit', 'tux', 'jacket']), OUTFIT_NG = new Set(['outfits.knit-blazer', 'outfits.marble-suit'])
-const real = it => it.look?.pic ? !!me?.inventory.includes(it.id) :   // シーズンと古参の報酬は、持っている人にだけ並べる
-   it.id === 'cards.classic-4' ? false : it.category === 'avatars' ? true :   // 4色の札は卓でまだ使えないので出さない
+const real = it => it.look?.pic || it.id === 'titles.founder' ? !!me?.inventory.includes(it.id) :   // シーズンと古参の報酬は、持っている人にだけ並べる
+   it.id === 'cards.classic-4' || it.starter && (it.slot === 'winfx' || it.slot === 'allinfx') ? false : it.category === 'avatars' ? true :   // 4色の札は卓でまだ使えないので出さない。元からの光は「付けない」で戻せる
    it.category === 'outfits' ? OUTFIT_OK.has(it.look.cut) && !OUTFIT_NG.has(it.id) : it.art === 'game'
+// 仮の物でも、いま着けている物は、外したり替えたりできるように本人にだけ並べる。替えて装備すると一覧から消える
+const worn = it => !it.starter && saved[it.slot] === it.id
+const shown = c => {
+  const cs = c.split(','), all = catalog.items.filter(i => cs.includes(i.category)), l = all.filter(i => TEMP || real(i) || worn(i))
+  return l.length && l.every(worn) && !OPTIONAL.has(l[0].slot) ? all.filter(i => worn(i) || i.starter) : l   // 外せない部位は、元の物に戻せるように最初の物も出す
+}
 // 実物を撮った小さな画像(作り方は noir9/home/tools/thumbs.cjs)
 const pic = n => base + 'art/home/lg-' + n + '.webp'
 const thumb = it => it.look?.pic ? base + 'art/season/' + it.look.pic + '.webp' : it.category === 'avatars' ? pic('mask-' + maskOf(it.look)) : it.category === 'emotes' ? base + it.thumbnail : real(it) ? pic(it.id.split('.')[1]) : null
 const DYE_NAMES = ['そのまま', '黒', '炭', '紺', '深緑', '焦茶', 'ワイン', '生成り', '金茶']
 const RAR_JA = { COMMON: 'コモン', RARE: 'レア', EPIC: 'エピック', LEGENDARY: 'レジェンド', MYTHIC: 'ミシック' }
-const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring'])
+const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring', 'gloves', 'cuffs', 'winfx', 'allinfx', 'background', 'title'])
 
 let catalog = null, byId = new Map(), me = null, offline = false, token = LS.noirToken || null
 let saved = {}, trial = {}, tab = null, avatarSettings = null
@@ -111,35 +117,40 @@ function wear(eq) {
   avatar.setBody(avatarSettings || {}, av)
   avatar.setOutfit(L(eq.outfit), eq.outfit)
   avatar.setHat(eq.hat ? L(eq.hat) : null); avatar.setEyewear(eq.eyewear ? L(eq.eyewear) : null)
-  avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null)
+  avatar.setGear({ gloves: eq.gloves, cuffs: eq.cuffs }); avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null)
   showcase(eq)
 }
 // カードとチップと卓の布(開いたときに作る)
-function showcase(eq) { if (STATIONS[scene.station].item) still.show(byId.get(eq.cards), byId.get(eq.chips), byId.get(eq.table)) }
+function showcase(eq) { if (STATIONS[scene.station].item) still.show(eq) }
 
 // --- 一覧 ---
 function openStation(key) {
   scene.go(key)
   for (const b of $('stations').children) b.classList.toggle('on', b.dataset.k === key)
-  const tabs = PANELS[key]; tab = tabs[0][0]
+  tab = null; list(); showcase(current())
+}
+// 欄: 並べられる物がある欄だけ
+function tabBar() {
+  const tabs = PANELS[scene.station].filter(([c]) => c === '_custom' || shown(c).length); if (!tabs.some(([c]) => c === tab)) tab = tabs[0][0]
+  $('tabs').hidden = tabs.length < 2
   $('tabs').innerHTML = tabs.map(([c, n]) => '<button data-c="' + c + '"' + (c === tab ? ' class="on"' : '') + '>' + n + '</button>').join('')
-  list(); showcase(current())
 }
 const current = () => ({ ...saved, ...trial })
 const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
 const tile = (cls, attr, img, name, extra = '') => '<button class="item' + cls + '" ' + attr + '><span class="ph">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' : extra) + '</span><b>' + esc(name) + '</b></button>'
 function list() {
   const box = $('items'); box.onclick = null   // 「布の色」の操作を外してから一覧を出す
-  $('tabs').hidden = PANELS[scene.station].length < 2
+  tabBar()
   if (tab === '_custom') return custom(box)
   const owned = new Set(me?.inventory || []), eq = current(), isOn = it => it.slot === 'emote' ? (eq.emotes || []).includes(it.id) : eq[it.slot] === it.id
-  let items = catalog.items.filter(i => tab.split(',').includes(i.category) && (TEMP || real(i)))
+  let items = shown(tab)
   // 仮面は4種。名前が違っても見た目が同じものは1つにまとめ、着けているもの、持っているものの順で代表にする
   if (tab === 'avatars' && !TEMP) items = MASKS.map(m => { const l = items.filter(i => maskOf(i.look) === m); return l.find(isOn) || l.find(i => owned.has(i.id)) || l[0] }).filter(Boolean)
   box.className = tab === 'avatars' && !TEMP ? 'big' : ''
-  box.innerHTML = (OPTIONAL.has(items[0]?.slot) ? tile(eq[items[0].slot] ? '' : ' on', 'data-none="' + items[0].slot + '"', null, '付けない', '<i class="none"></i>') : '') + items.map(it => {
+  const none = s => OPTIONAL.has(s) ? tile(eq[s] && items.some(i => eq[s] === i.id) ? '' : ' on', 'data-none="' + s + '"', null, s === 'gloves' ? '元の手袋' : s === 'cuffs' ? '元の袖口' : '付けない', '<i class="none"></i>') : ''
+  box.innerHTML = items.map((it, n) => {
     const own = owned.has(it.id), t = thumb(it)
-    return tile((isOn(it) ? ' on' : '') + (own ? '' : ' locked'), 'data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '"', t, tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, '<i class="sw" style="background:' + swatch(it) + '"></i>').replace('</span><b>', (own ? '' : LOCK) + '</span><b>')
+    return (items[n - 1]?.slot === it.slot ? '' : none(it.slot)) + tile((isOn(it) ? ' on' : '') + (own ? '' : ' locked'), 'data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '"', t, tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, it.slot === 'title' ? '<i class="ttl">' + esc(it.name) + '</i>' : '<i class="sw" style="background:' + swatch(it) + '"></i>').replace('</span><b>', (own ? '' : LOCK) + '</span><b>')
   }).join('')
   updateBar()
 }
@@ -149,7 +160,7 @@ $('items').addEventListener('click', e => {
   if (b.dataset.none) { trial[b.dataset.none] = null; wear(current()); return list() }
   const it = byId.get(b.dataset.id); if (!it) return
   if (it.slot === 'emote') { avatar.play(it.look.anim); stickerPop(it); return toggleEmote(it) }
-  if (it.slot === 'winfx' || it.slot === 'allinfx') fx.play(it.look, RAR[it.rarity])
+  if ((it.slot === 'winfx' || it.slot === 'allinfx') && !it.look.pic) fx.play(it.look, RAR[it.rarity])
   trial[it.slot] = it.id; wear(current()); list()
 })
 function toggleEmote(it) {
@@ -158,7 +169,7 @@ function toggleEmote(it) {
   if (i >= 0) cur.splice(i, 1); else { if (cur.length >= 4) cur.shift(); cur.push(it.id) }
   trial.emotes = cur; list()
 }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.c; for (const x of $('tabs').children) x.classList.toggle('on', x === b); list() })
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.c; list() })
 $('stations').innerHTML = Object.entries(STATIONS).map(([k, s]) => '<button data-k="' + k + '"' + (k === 'avatar' ? ' class="on"' : '') + '>' + s.label + '</button>').join('')
 $('stations').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openStation(b.dataset.k) })
 
@@ -194,7 +205,7 @@ $('save').onclick = async () => {
 $('reset').onclick = () => {
   // 初期装備: 初期配布のアイテムに戻す(試着の状態になるので、装備するで確定)
   const st = catalog.starters
-  trial = { avatar: saved.avatar, outfit: st.outfit[0], hair: st.hair[0], hat: null, eyewear: null, watch: null, ring: null }
+  trial = { avatar: saved.avatar, outfit: st.outfit[0], hair: st.hair[0], hat: null, eyewear: null, watch: null, ring: null, gloves: null, cuffs: null }
   for (const it of catalog.items) if (it.starter && ['frame', 'chips', 'cards', 'table', 'nameplate', 'title', 'background', 'winfx', 'allinfx', 'shoes'].includes(it.slot) && !trial[it.slot]) trial[it.slot] = it.id
   wear(current()); list()
 }
