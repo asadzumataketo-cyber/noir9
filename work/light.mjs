@@ -12,7 +12,7 @@ export function putAt(o, i, m) {
 // 書き終わったあと。変わった所だけを送る。変わっていれば true
 export function sendAt(o, n) {
   const d = o.userData, a = o.instanceMatrix, count = o.count !== n; o.count = n
-  if (!light.on) { d.lo = d.hi = undefined; a.clearUpdateRanges(); a.needsUpdate = true; light.sends++; return true }
+  if (!light.on) { d.lo = d.hi = undefined; a.clearUpdateRanges(); a.addUpdateRange(0, a.array.length); a.needsUpdate = true; light.sends++; return true }
   if (d.lo === undefined) return count
   if (a.updateRanges.length > 6) { a.clearUpdateRanges(); a.addUpdateRange(0, a.array.length) } else a.addUpdateRange(d.lo * 16, (d.hi - d.lo + 1) * 16)
   d.lo = d.hi = undefined; a.needsUpdate = true; light.sends++; return true
