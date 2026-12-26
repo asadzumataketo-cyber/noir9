@@ -1,6 +1,7 @@
 // シーズン(ROYAL NOIR)の画面: 50段階の飾り棚、課題、受け取り、パスの確認。
 // 段階・正解・受け取り・購入はサーバー(/api/season)が決める。ここは見せるだけ。ふだんは動かず、触ったときだけ描き直す。
 import { initMobile, server } from '../mobile.mjs'
+import { buyPass, canBuy, restore, resume } from '../shop/client.mjs'
 import { seasonView, seasonToken as token, keepGear } from './link.mjs'
 initMobile()
 const $ = id => document.getElementById(id), LS = localStorage, srv = server(), base = srv.app ? '' : '/'
@@ -136,11 +137,24 @@ $('founder').onclick = founder
 
 // ── パスの確認。押す前に、値段・もらえる物・返金を1画面で見せる ──
 function buy() {
-  const p = S.rewards.filter(r => r.track === 'plus'), now = p.filter(r => r.level <= me.level).length, on_ = S.sale.on && !me.premium
+  const p = S.rewards.filter(r => r.track === 'plus'), now = p.filter(r => r.level <= me.level).length, on_ = S.sale.on && !me.premium && !!S.me
   $('buy').innerHTML = `<div class="bx"><div class="g">${p.map(r => `<span><img src="${img(r)}" alt=""><b>${esc(short(r))}</b></span>`).join('')}</div><div class="t"><div class="hd"><b class="en">ROYAL NOIR</b><small>シーズン1のパス</small></div><p class="pr">${S.sale.price}<small>円(税込)　1回だけの支払い</small></p>
 <dl><dt>更新</dt><dd>自動の更新はありません</dd><dt>もらえる物</dt><dd>今すぐ${now}個、これから${p.length - now}個</dd><dt>期限</dt><dd>月が変わっても、残りを進められます</dd><dt>変わらない物</dt><dd>札、ランク、進む速さ、もらえるチップ</dd><dt>販売</dt><dd>${md(S.season.end - 1)} 23:59まで</dd><dt>返金</dt><dd>Appleへの申し込みになります</dd></dl>
 <div class="bt"><button class="red p" ${on_ ? '' : 'disabled'}>${me.premium ? '購入済み' : on_ ? S.sale.price + '円で買う' : '販売前です'}</button><button class="line x">今はやめる</button><button class="rs"><u>前に買った物を戻す</u></button></div></div></div>`
-  open_('buy'); on('buy', '.p', () => toast('購入はアプリ版でできます')); on('buy', '.rs', () => toast('アプリ版で戻せます'))
+  open_('buy'); on('buy', '.p', b => pay(b)); on('buy', '.rs', async b => { b.disabled = true; const r = await restore(); b.disabled = false; r.ok ? opened('前に買った物を戻しました') : toast(r.error) })
+}
+async function pay(b, birth) {
+  if (!canBuy()) return toast('購入はアプリ版でできます')
+  b.disabled = true; const r = await buyPass(birth).catch(e => ({ error: e.message })); if (b.isConnected) b.disabled = false
+  if (r.need) return birthday(); if (r.cancel) return
+  if (r.wait) return toast('確認中です。数分で反映されます'); if (r.error) return toast(r.error); opened('パスが開きました')
+}
+async function opened(msg) { close_('buy'); toast(msg); S = await seasonView(); me = S.me; draw(); if (me.fresh.length) got(me.fresh, () => api('season/seen', {}).catch(() => {})) }
+// 生まれた年と月(年齢ごとの上限のため、1回だけ)
+function birthday() {
+  const y = new Date().getFullYear(), op = (a, f) => a.map(v => `<option value="${v}">${f(v)}</option>`).join('')
+  $('info').innerHTML = `<div class="bx one"><div class="t"><p>はじめて買う前に、1回だけ聞きます</p><h2>生まれた年と月</h2><div class="sel"><select id="by"><option value="">年</option>${op(Array.from({ length: 100 }, (_, i) => y - i), v => v + '年')}</select><select id="bm"><option value="">月</option>${op(Array.from({ length: 12 }, (_, i) => i + 1), v => v + '月')}</select></div><p>1か月に使える上限を決めるためだけに使います。16歳未満は5,000円、16歳と17歳は20,000円までです。18歳未満の方は、保護者の方と一緒に決めてください。</p><div class="bt"><button class="line x">やめる</button><button class="red ok">決める</button></div></div></div>`
+  open_('info'); on('info', '.ok', b => { const v = $('by').value, m = $('bm').value; if (!v || !m) return toast('年と月を選んでください'); const s = v + '-' + String(m).padStart(2, '0'); close_('info'); pay($('buy').querySelector('.p') || b, s) })
 }
 
 // まだアカウントがない人: 進みを残す場所を作ってから始める(勝手には作らない)
@@ -153,6 +167,7 @@ async function start() {
   try {
     S = await seasonView(); skew = S.now - Date.now(); if (!S.season) { $('msg').textContent = '開催中のシーズンはありません'; return }
     me = S.me || { level: 0, open: 4, paid: [], carry: 0, premium: false, clears: {}, owned: [], fresh: [] }; draw(); toNow(); $('msg').hidden = true
+    if (canBuy()) resume().then(x => x && opened('買ったパスが届きました'))   // 前に途中で切れた購入
     if (me.fresh?.length) got(me.fresh, () => api('season/seen', {}).catch(() => {}))
   } catch (e) { $('msg').innerHTML = `<div>${esc(e.message)}<br><button class="line" style="margin-top:12px">もう一度読み込む</button></div>`; $('msg').querySelector('button').onclick = () => location.reload() }
 }

@@ -10,6 +10,7 @@ import { StillLife, FxPreview } from './props.js'
 import { chairStyle } from './fabric.js'
 import { initMobile, server, renderScale, level } from '../mobile.mjs'
 import { keepGear } from '../season/link.mjs'
+import { apple, canApple, leave } from '../shop/client.mjs'
 
 initMobile()
 const $ = id => document.getElementById(id)
@@ -207,10 +208,22 @@ function accountDialog() {
   if (offline) return dialog('<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x">閉じる</button>').querySelector('#x').onclick = () => $('modal').close()
   const d = dialog('<h2>アカウント</h2><p>名前: <b>' + esc(me.name) + '</b>　所持アイテム ' + me.inventory.length + ' 種</p>' +
     '<p>別の端末で同じアカウントを使うときは、引き継ぎコードを作って、もう一方の端末のラウンジで入力します(10分間・1回だけ有効)。</p>' +
-    '<button id="mk">引き継ぎコードを作る</button><p id="code"></p><div class="row"><input id="in" maxlength="8" placeholder="コードを入力" autocomplete="off"><button id="go">この端末で使う</button></div><button id="x">閉じる</button>')
+    '<button id="mk">引き継ぎコードを作る</button><p id="code"></p><div class="row"><input id="in" maxlength="8" placeholder="コードを入力" autocomplete="off"><button id="go">この端末で使う</button></div>' +
+    (canApple() ? '<div class="row"><button id="apl"> Apple で守る</button><button id="apb">前のアカウントに戻る</button></div>' : '') + '<div class="row"><button id="bye">退会する</button><button id="x">閉じる</button></div>')
+  if (canApple()) {
+    d.querySelector('#apl').onclick = async () => { const r = await apple('link'); toast(r.linked ? '端末をなくしても、Apple でサインインすれば戻せます' : r.other ? 'この Apple は、別のアカウントとつながっています。「前のアカウントに戻る」を押すと、そちらに切り替わります' : r.error || 'やめました') }
+    d.querySelector('#apb').onclick = async () => { const r = await apple('login'); r.token ? location.reload() : toast(r.error || 'やめました') }
+  }
+  d.querySelector('#bye').onclick = byeDialog
   d.querySelector('#x').onclick = () => d.close()
   d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '引き継ぎコード: <b class="big">' + esc(r.code) + '</b>' } catch (e) { toast(e.message) } }
   d.querySelector('#go').onclick = () => redeem(d.querySelector('#in').value.trim())
+}
+// 退会: 何が消えるかを見せてから
+function byeDialog() {
+  const d = dialog('<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号が消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="yes">すべて消して退会する</button><button id="x" class="gold">やめる</button>')
+  d.querySelector('#x').onclick = () => d.close()
+  d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); location.href = srv.app ? 'index.html' : '/' } catch (e) { toast(e.message); b.target.disabled = false } }
 }
 async function redeem(code) {
   try {

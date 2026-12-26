@@ -15,6 +15,8 @@ import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 import {Store,WALLET} from './store/store.mjs'
 import {createApi} from './api.mjs'
 import {Book,trialKey} from './season/book.mjs'
+import {Shop,BUNDLE} from './shop/shop.mjs'
+import {AppleId} from './shop/apple.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))],['/season',readFileSync(join(__dirname,'Season.html'))]]}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','season')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/season/'+f,readFileSync(join(__dirname,'art','season',f))])}catch{return []}})(),   // シーズンの報酬の絵と、着けた時の柄
@@ -48,7 +50,7 @@ const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers[
 let api=null
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
- if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,book}))(req,res,path)
+ if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,book,shop}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  // 公開トーナメントの一覧と詳細(無料・賞金なし)。アプリ版からも読めるよう、許可した送り元には CORS を返す
  if(path==='/tournaments'||path.startsWith('/tournaments/')){
@@ -75,6 +77,8 @@ const bots=new BotPool(botPool(catalog))
 const store=process.env.DATABASE_URL?new Store(process.env.DATABASE_URL,catalog):null
 // シーズン1。始める月は環境変数 NOIR_S1(例 2027-02)。決まるまで本番には何も出ない。お試し用(staging)では毎月、同じ中身で動く(NOIR_S1=trial でも同じ)
 const S1=process.env.NOIR_S1||'',book=new Book({store,catalog,first:S1,rolling:S1==='trial'||!S1&&/staging/.test(process.env.RENDER_EXTERNAL_HOSTNAME||''),sale:process.env.NOIR_S1_SALE==='1'})
+// 買い物・返金・Apple でサインイン・退会。試験の購入(TestFlight と審査)は NOIR_IAP_SANDBOX=1 の所だけで使える
+const shop=store?new Shop({store,book,apple:new AppleId({aud:BUNDLE}),sandbox:process.env.NOIR_IAP_SANDBOX==='1'}):null
 // 進みに数える対戦: 公開の卓とBOT卓で、自分で1回以上操作した対戦(時間切れだけの席は数えない)。友達の卓と大会は、仲間どうしで回数を稼げるので数えない
 const countHand=(p,id,at,n=0)=>book.hand(p.sk,id,at).catch(e=>{if(n<3)setTimeout(()=>countHand(p,id,at,n+1),4000*(n+1)).unref();else console.warn('NOIR season hand',e.message)})
 if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{

@@ -185,4 +185,16 @@ alter table players add column if not exists member_no bigint unique;
 update players p set member_no=n.no from (select id,row_number() over(order by created_at,id) no from players) n where p.id=n.id and p.member_no is null;
 insert into counters(name,value) select 'member_no',coalesce(max(member_no),0) from players on conflict(name) do nothing;
 `],
+  // 買い物の値段と返金の順番、生まれた年と月(上限のため1回だけ聞く)、Apple とのつながり(番号はハッシュだけ)
+  ['004_shop_identity', `
+alter table purchases add column if not exists price int not null default 0;
+alter table purchases add column if not exists noticed_at timestamptz;
+create table if not exists buyer_births (player_id bigint primary key references players(id), birth text not null, created_at timestamptz not null default now());
+create table if not exists player_identities (
+  provider text not null, subject text not null,
+  player_id bigint not null references players(id),
+  created_at timestamptz not null default now(),
+  primary key (provider, subject), unique (provider, player_id)
+);
+`],
 ]

@@ -10,12 +10,14 @@
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
 //   GET  /api/season             シーズンの段階・課題の一覧・報酬(正解は送らない)。/api/season/q?id=M18 は出題1問
 //   POST /api/season/answer {id,choice} | wear {item,off} | seen
+//   POST /api/shop/ready {birth?} | shop/purchase {jws} | apple/link・apple/login {token,nonce} | account/delete {confirm}
+//   POST /api/apple/notifications Apple からの返金の知らせ(署名を確かめる。合言葉は要らない)
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
 import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
 
 // 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
-const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120 }, OTHER = 60, WINDOW = 60000
+const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10 }, OTHER = 60, WINDOW = 60000
 const hits = new Map()
 export function limited(ip, path, now = Date.now()) {
   const max = LIMITS[path] || OTHER, key = (LIMITS[path] ? path : '*') + ' ' + ip
@@ -32,7 +34,7 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin, book = null }) {
+export function createApi({ store, catalog, allowOrigin, book = null, shop = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
@@ -67,7 +69,7 @@ export function createApi({ store, catalog, allowOrigin, book = null }) {
     if (!store) return send(503, { error: 'アカウントの保存先が設定されていません', offline: true })
     let body = {}
     if (req.method === 'POST') {
-      try { body = await readJson(req) } catch { return send(400, { error: 'JSON が不正' }) }
+      try { body = await readJson(req, /^\/api\/(shop\/purchase|apple\/)/.test(path) ? 32768 : 4096) } catch { return send(400, { error: 'JSON が不正' }) }
     } else if (req.method !== 'GET') return send(405, { error: 'method' })
     try {
       if (path === '/api/register' && req.method === 'POST') {
@@ -79,6 +81,8 @@ export function createApi({ store, catalog, allowOrigin, book = null }) {
         if (!r) return send(400, { error: 'コードが違うか、期限が切れています' })
         return send(200, { token: r.token, me: await store.me(await store.auth(r.token)) })
       }
+      if (shop && req.method === 'POST' && path === '/api/apple/notifications') { try { return send(200, await shop.notice(body.signedPayload)) } catch (e) { console.warn('NOIR apple notice', e.message); return send(400, { error: 'signature' }) } }
+      if (shop?.apple && req.method === 'POST' && path === '/api/apple/login') { const r = await shop.login(body.token, body.nonce); return send(r.error ? 400 : 200, r) }
       const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
       const user = await store.auth(auth)
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
@@ -93,6 +97,10 @@ export function createApi({ store, catalog, allowOrigin, book = null }) {
         const r = await store.setAvatar(user, body.settings)
         return r.ok ? send(200, await store.me(user)) : send(400, { error: r.error })
       }
+      if (shop && req.method === 'POST') {
+        const r = path === '/api/shop/ready' ? await shop.ready(user, body.birth) : path === '/api/shop/purchase' ? await shop.record(user, body.jws) : path === '/api/apple/link' ? await shop.link(user, body.token, body.nonce) : path === '/api/account/delete' ? body.confirm === '退会する' ? await shop.leave(user) : { error: '確認の言葉が違います' } : null
+        if (r) return send(r.error ? 400 : 200, r)
+      }
       if (path === '/api/transfer' && req.method === 'POST') return send(200, await store.transferCode(user))
       return send(404, { error: 'not found' })
     } catch (e) {
@@ -102,10 +110,10 @@ export function createApi({ store, catalog, allowOrigin, book = null }) {
   }
 }
 
-function readJson(req) {
+function readJson(req, max = 4096) {
   return new Promise((ok, bad) => {
     let size = 0, chunks = []
-    req.on('data', c => { size += c.length; if (size > 4096) { bad(new Error('large')); req.destroy() } else chunks.push(c) })
+    req.on('data', c => { size += c.length; if (size > max) { bad(new Error('large')); req.destroy() } else chunks.push(c) })
     req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}) } catch (e) { bad(e) } })
     req.on('error', bad)
   })
