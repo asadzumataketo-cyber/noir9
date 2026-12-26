@@ -33,6 +33,8 @@ export const SLOTS = {
   chips:      { shared: false, label: 'チップスキン' },
   cards:      { shared: false, label: 'カードスキン' },
   table:      { shared: false, label: 'テーブルスキン' },
+  gloves:     { shared: false, label: '手袋' },
+  cuffs:      { shared: false, label: '袖口' },
 }
 // エモートは「装備」ではなく持っている中から最大4つを選んで使う
 export const EMOTE_SLOTS = 4
@@ -57,6 +59,8 @@ export const CATEGORIES = {
   rings:       { slot: 'ring',       target: 10, dir: 'accessories', label: '指輪' },
   shoes:       { slot: 'shoes',      target: 10, dir: 'shoes',       label: '靴' },
   hats:        { slot: 'hat',        target: 12, dir: 'accessories', label: '帽子' },
+  gloves:      { slot: 'gloves',     target: 2,  dir: null,          label: '手袋' },
+  cuffs:       { slot: 'cuffs',      target: 1,  dir: null,          label: '袖口' },
 }
 
 // 入手方法。bot=true の方法で手に入るものだけ BOT が装備できる
@@ -69,6 +73,7 @@ export const OBTAIN = {
   ranking:     { bot: false, label: 'ランキング報酬' },
   achievement: { bot: false, label: '実績' },
   event:       { bot: false, label: 'イベント' },
+  founder:     { bot: false, label: '古参' },
 }
 
 // アバターの共通骨格。衣装・髪型・小物はこの骨格に合わせて作る

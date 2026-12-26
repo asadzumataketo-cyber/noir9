@@ -1,4 +1,6 @@
 import {react,roomAngle} from './hall'
+import {seasonView} from './season/link.mjs'
+import {winLight} from './season/gear.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {score} from './game.mjs'
@@ -55,7 +57,7 @@ function connect(message){
  let c=new WebSocket(server().ws+'/play')
  socket?.close();socket=c
  // ラウンジでアカウントを作っていれば、その名前と装備で座る(合言葉は端末だけが持つ)
- c.onopen=()=>c.send(JSON.stringify(message.cmd!=='resume'&&localStorage.noirToken?{...message,auth:localStorage.noirToken}:message))
+ c.onopen=()=>c.send(JSON.stringify(message.cmd!=='resume'&&(localStorage.noirToken||localStorage.noirTrial)?{...message,auth:localStorage.noirToken||localStorage.noirTrial}:message))
  c.onmessage=e=>{
  if(socket!==c||leaving)return
  let d=JSON.parse(e.data)
@@ -94,6 +96,10 @@ $('emote').onclick=()=>{if($('stkbar'))return closeStk();if(!s?.emotes?.length)r
  d.onclick=ev=>{const b=ev.target.closest('[data-e]');if(!b)return;if(socket?.readyState===1)socket.send(JSON.stringify({cmd:'emote',id:b.dataset.e}));closeStk()}
  document.body.append(d);addEventListener('pointerdown',outStk,true)}
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
+// シーズンの入口。開催中だけ出す。届いた報酬があれば赤い点だけで知らせ、画面は勝手に開かない
+$('season').onclick=()=>{location.href=window.NOIR_SERVER?'season.html':'/season'}
+async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;$('season').hidden=false;$('season').firstChild.textContent='シーズン1'+(v.me?'　Lv.'+v.me.level:'');$('season').classList.toggle('new',!!v.me?.fresh.length)}catch{}}
+loadSeason()
 $('create').onclick=()=>connect({cmd:'create'})
 // トーナメント(無料・賞金なし。順位だけを競う)。一覧に出す公開トーナメントと、招待コードだけで入る招待トーナメント。
 const PRESETS=[['turbo','ターボ','20,000点・5分ごとにブラインドが上がる'],['hyper','ハイパーターボ','10,000点・3分ごと・短時間で決着'],['standard','スタンダード','30,000点・10分ごと・6レベルごとに5分休憩'],['deep','ディープスタック','50,000点・12分ごと・5レベルごとに5分休憩']]
@@ -485,6 +491,7 @@ function draw(v){
  if(title){$('banner').firstChild.textContent=title;$('hand').animate([{filter:'none'},{filter:'drop-shadow(0 0 14px gold)',scale:1.08},{filter:'none'}],1900);[392,494,587,784].forEach((n,i)=>note(n,i*.12,.55))}
  }
  if(newEnd){
+ if(me.won&&!simple&&wins.some(w=>w.seats.some(p=>p.seat===v.me)))setTimeout(()=>winLight($('hand'),$('game')),350)   // 勝った時の光(シーズンの報酬を着けた人だけ)
  historyLog.unshift('HAND '+v.no+'　'+v.board.join(' ')+'\n'+v.seats.filter(p=>p.active).map(p=>p.name+'　'+(p.fold?'FOLD':p.cards?.join(' ')||'非公開')+' '+(p.rank||'')+(p.won?'　+'+p.won:'')).join('\n')+'\n'+v.pots.map((p,i)=>(p.refund?'返却':i?'サイド '+i:'メイン')+' '+p.size+' → '+p.winners.join('・')).join('\n')+'\n'+v.logs.join('\n'));historyLog.length=Math.min(20,historyLog.length)
  if(v.shown);else if(on('cutin')&&hot()&&me.won&&wins.some(w=>w.seats.some(p=>p.seat===v.me)))fxTimer=setTimeout(()=>{if(s?.no===v.no&&s.id===v.id&&s.phase==='end')gekiWin(v)},role?450:150)
  else if(role){

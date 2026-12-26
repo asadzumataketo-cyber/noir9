@@ -1,7 +1,11 @@
 // シーズンの計算(保存先に触らない純粋な部分)。1課題 = 1段階 = 100 XP、50段階。3回遊ぶと、まだの課題が小さい番号から1つ埋まる。
 import { MISSIONS } from './missions.mjs'
-import { REWARDS } from './rewards.mjs'
+import { REWARDS, CHIPS } from './rewards.mjs'
 export const LEVELS = MISSIONS.length, HANDS_PER_LEVEL = 3
+// 進める段階の上限(案。本人の返事待ち): 初日に4段階、そのあと1日に2段階ずつ開く。来なかった日の分はたまるので、毎日来なくてよい。24日目に50段階まで開く。
+// 上限をなくす時は OPEN を [LEVELS, 0] にする
+export const OPEN = [4, 2]
+export const openLevels = (season, now) => !season || season.state === 'soon' ? 0 : Math.min(LEVELS, OPEN[0] + OPEN[1] * Math.max(0, Math.floor((now - season.start) / 864e5)))
 const JST = 9 * 3600e3
 
 // 月の区切り(日本時間)。id は 'YYYY-MM'。始まりを含み、終わりを含まない
@@ -18,14 +22,17 @@ export function seasonAt(now, { first = null, rolling = false } = {}) {
 // 課題の進みを動かせるか。月末で終わり。買った人だけは、終わったあとも課題で続けられる(遊んだ回は数えない)
 export const mayAnswer = (season, premium) => !!season && (season.state === 'open' || season.state === 'ended' && !!premium)
 
-// 遊んだ1回を足す。clears は済んだ課題の id の集まり。戻り値 { carry, clear } clear = 埋まった課題の id(なければ null)
-export function addHand(clears, carry) {
-  if (clears.size >= LEVELS) return { carry: 0, clear: null }
-  if (++carry < HANDS_PER_LEVEL) return { carry, clear: null }
-  return { carry: 0, clear: MISSIONS.find(m => !clears.has(m.id)).id }
+// 遊んだ1回を足す。clears は済んだ課題(id → 済ませ方)
+export const addHand = (clears, carry) => clears.size + Math.floor(carry / HANDS_PER_LEVEL) >= LEVELS ? carry : carry + 1
+// たまった回数を、開いている段階まで使う。上限で止まっている間も、遊んだ分はなくならない。clears に書き足し、残りの回数を返す
+export function spend(clears, carry, open) {
+  while (carry >= HANDS_PER_LEVEL && clears.size < Math.min(open, LEVELS)) { carry -= HANDS_PER_LEVEL; clears.set(MISSIONS.find(m => !clears.has(m.id)).id, 'hands') }
+  return clears.size >= LEVELS ? 0 : carry
 }
 // その段階までに受け取れる報酬(完成している物だけ)
 export const due = (level, premium) => REWARDS.filter(r => r.ready && r.level <= level && (r.track === 'free' || premium))
+// 受け取れる保有チップ。期間中に届いた段階の分だけ(月が終わったあと、パスを買った人だけが続けられる段階では配らない)
+export const dueChips = (level, season) => season?.state === 'open' ? CHIPS.filter(c => c.level <= level) : []
 
 // 選択肢の並び: 人と課題で決まる(開き直しても同じ)。戻り値は opts の番号の並び
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0 }

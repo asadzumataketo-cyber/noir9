@@ -23,3 +23,6 @@ export const REWARDS = [
   [50, 'free', 'cards.s1-crown', 'カード裏・S1王冠', 'me', true],
   [50, 'plus', 'tables.s1-royal', '卓一式・Royal Noir', 'me', true],
 ].map(([level, track, item, name, see, ready]) => ({ key: track + '-' + level, level, track, item, name, see, ready }))
+// 保有チップ: 4段階ごとに12回(本人の希望 2026-12-26)。量を変えるのはこの1行だけ。
+// だれでも同じ量で、パスを買っても増えない(買った物で大会に出られる額を増やさないため)。
+export const CHIPS = [5e4, 5e4, 10e4, 10e4, 15e4, 15e4, 20e4, 20e4, 25e4, 30e4, 35e4, 50e4].map((chips, i) => ({ key: 'chips-' + (i + 1) * 4, level: (i + 1) * 4, chips }))

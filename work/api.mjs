@@ -8,11 +8,14 @@
 //   GET  /api/wallet             保有チップ(ゲーム内通貨)の残高
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
+//   GET  /api/season             シーズンの段階・課題の一覧・報酬(正解は送らない)。/api/season/q?id=M18 は出題1問
+//   POST /api/season/answer {id,choice} | wear {item,off} | seen
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
 import { starterKit } from './cosmetics/catalog.mjs'
+import { trialKey } from './season/book.mjs'
 
 // 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
-const LIMITS = { '/api/register': 10, '/api/redeem': 10 }, OTHER = 60, WINDOW = 60000
+const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120 }, OTHER = 60, WINDOW = 60000
 const hits = new Map()
 export function limited(ip, path, now = Date.now()) {
   const max = LIMITS[path] || OTHER, key = (LIMITS[path] ? path : '*') + ' ' + ip
@@ -29,13 +32,28 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin }) {
+export function createApi({ store, catalog, allowOrigin, book = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
       ({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look })),
     starters: starterKit(catalog).choose,
   })
+  // シーズン。保存先のないお試し用では、端末ごとの合言葉(trial.…)で動く
+  async function season(req, path, send) {
+    try {
+      const body = req.method === 'POST' ? await readJson(req).catch(() => null) : {}; if (!body) return send(400, { error: 'JSON が不正' })
+      const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), key = store ? null : trialKey(token)
+      const user = store ? token && await store.auth(token) : book.trial && key ? { id: key } : null
+      if (path === '/api/season' && req.method === 'GET') return send(200, await book.view(user?.id))
+      if (!book.season()) return send(404, { error: '開催中のシーズンはありません' })
+      if (!user) return send(401, { error: 'アカウントを作ると始められます' })
+      if (path === '/api/season/q' && req.method === 'GET') { const q = book.ask(new URL(req.url, 'http://x').searchParams.get('id'), user.id); return q ? send(200, q) : send(404, { error: '課題が見つかりません' }) }
+      if (req.method !== 'POST') return send(405, { error: 'method' })
+      const r = path === '/api/season/answer' ? await book.answer(user.id, String(body.id), body.choice) : path === '/api/season/wear' ? await book.wear(user, String(body.item), body.off === true) : path === '/api/season/seen' ? { me: await book.seen(user.id) } : null
+      return r ? send(r.error ? 400 : 200, r) : send(404, { error: 'not found' })
+    } catch (e) { console.warn('NOIR season', path, e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
+  }
   return async function handle(req, res, path) {
     const origin = req.headers.origin
     const head = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -45,6 +63,7 @@ export function createApi({ store, catalog, allowOrigin }) {
     if (origin && !allowOrigin(origin, req)) return send(403, { error: 'origin' })
     if (limited(clientIp(req), path)) return send(429, { error: '少し時間をおいてください' })
     if (path === '/api/catalog' && req.method === 'GET') return send(200, publicItems)
+    if (book && path.startsWith('/api/season')) return season(req, path, send)
     if (!store) return send(503, { error: 'アカウントの保存先が設定されていません', offline: true })
     let body = {}
     if (req.method === 'POST') {
