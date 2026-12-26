@@ -6,6 +6,7 @@
 //   POST /api/equip {change}     装備の変更(試着はブラウザ内だけで、確定したときにここへ送る)
 //   POST /api/avatar {settings}  顔・肌・髪色・体型など
 //   GET  /api/wallet             保有チップ(ゲーム内通貨)の残高
+//   GET・POST /api/tourneys      NOIR 9 が開く大会の予定(運営のアカウント players.is_admin だけ。official.mjs)
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
@@ -29,7 +30,7 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin }) {
+export function createApi({ store, catalog, allowOrigin, official = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
@@ -65,7 +66,13 @@ export function createApi({ store, catalog, allowOrigin }) {
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
       if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); return send(200, { ...await store.me(user), wallet: await store.wallet(user.id) }) }
       // 保有チップ(ゲーム内通貨)の残高。読むたびに1日1回の補充を確かめる
-      if (path === '/api/wallet' && req.method === 'GET') return send(200, await store.wallet(user.id))
+      if (path === '/api/wallet' && req.method === 'GET') return send(200, { ...await store.wallet(user.id), ...(user.admin && { admin: true }) })
+      // 運営だけ: 大会の予定を見る・変える。運営でない人には、ないページと同じ答えを返す
+      if (path === '/api/tourneys' && user.admin && official) {
+        if (req.method === 'GET') return send(200, official.view())
+        const r = await official.admin(body)
+        return send(r.error ? 400 : 200, r)
+      }
       if (path === '/api/equip' && req.method === 'POST') {
         const r = await store.equip(user, body.change)
         return r.ok ? send(200, await store.me(user)) : send(400, { error: r.error })

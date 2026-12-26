@@ -249,6 +249,19 @@ export class Store {
     return r.rowCount
   }
 
+  // 運営の設定(admin_settings)。大会の予定表に使う
+  async setting(key) { return (await this.q('select value from admin_settings where key=$1', [key])).rows[0]?.value ?? null }
+  async saveSetting(key, value) { await this.q('insert into admin_settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated_at=now()', [key, JSON.stringify(value)]) }
+  // 運営の大会の各回の記録。1回につき1行で、最初に入れたサーバーだけが true(同じ回を二重に始めない)
+  async claimRun(run, value) { return (await this.q('insert into admin_settings(key,value) values($1,$2) on conflict do nothing returning key', ['tourney:' + run, JSON.stringify(value)])).rowCount > 0 }
+  async markRun(run, value) { await this.saveSetting('tourney:' + run, value) }
+  async dropRun(run) { await this.q("delete from admin_settings where key=$1 and value->>'state'='cancelled'", ['tourney:' + run]) }
+  // 中止は60日先まで入るので、60日より長く覚えておく。それより古い記録は片付ける
+  async runs() {
+    await this.q("delete from admin_settings where key like 'tourney:%' and updated_at<now()-interval '90 days'")
+    return (await this.q("select key,value from admin_settings where key like 'tourney:%'")).rows.map(r => ({ key: r.key.slice(8), value: r.value }))
+  }
+
   // 卓で他の人に見せる装備(共有する部位だけ)
   async publicLook(user) {
     const r = await this.q('select e.equipment, a.settings from players p left join user_equipment e on e.player_id=p.id left join user_avatar_settings a on a.player_id=p.id where p.id=$1', [user.id])
