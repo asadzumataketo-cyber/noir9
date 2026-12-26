@@ -245,24 +245,23 @@ export class Store {
   // 起動時: 精算されていない大会(再起動で消えた大会)の参加費を払い戻す。走っている大会がない起動直後にだけ呼ぶ
   async refundOrphans(before = new Date()) {
     const r = await this.q(`select t.player_id,t.amount,t.ref,t.event from wallet_transactions t
-      where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event)
+      where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event and s.entries>0)
       and not exists (select 1 from wallet_transactions x where x.player_id=t.player_id and x.ref=t.ref||':refund')`, [before])
-    for (const x of r.rows) await this.credit(x.player_id, -Number(x.amount), x.ref + ':refund', 'refund', x.event)
-    return r.rowCount
+    // 戻した大会には「精算済み(参加者0)」の印を先に付ける。入れ替えの間に前のサーバーで大会が終わっても、払い戻しと賞金の両方は入らない
+    let n = 0
+    for (const ev of new Set(r.rows.map(x => x.event))) {
+      const m = await this.q('insert into tourney_settlements(event,pool,entries) values($1,0,0) on conflict(event) do update set settled_at=now() where tourney_settlements.entries=0 returning event', [ev])
+      if (m.rowCount) for (const x of r.rows.filter(x => x.event === ev)) { await this.credit(x.player_id, -Number(x.amount), x.ref + ':refund', 'refund', x.event); n++ }
+    }
+    return n
   }
 
   // 運営の設定(admin_settings)。大会の予定表に使う
   async setting(key) { return (await this.q('select value from admin_settings where key=$1', [key])).rows[0]?.value ?? null }
   async saveSetting(key, value) { await this.q('insert into admin_settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated_at=now()', [key, JSON.stringify(value)]) }
-  // 運営の大会の各回の記録。1回につき1行で、最初に入れたサーバーだけが true(同じ回を二重に始めない)
-  async claimRun(run, value) { return (await this.q('insert into admin_settings(key,value) values($1,$2) on conflict do nothing returning key', ['tourney:' + run, JSON.stringify(value)])).rowCount > 0 }
+  // 運営の大会の記録(ルーレットの結果と順位)。1つの大会に1行
   async markRun(run, value) { await this.saveSetting('tourney:' + run, value) }
-  async dropRun(run) { await this.q("delete from admin_settings where key=$1 and value->>'state'='cancelled'", ['tourney:' + run]) }
-  // 中止は60日先まで入るので、60日より長く覚えておく。それより古い記録は片付ける
-  async runs() {
-    await this.q("delete from admin_settings where key like 'tourney:%' and updated_at<now()-interval '90 days'")
-    return (await this.q("select key,value from admin_settings where key like 'tourney:%'")).rows.map(r => ({ key: r.key.slice(8), value: r.value }))
-  }
+  async pruneRuns() { await this.q("delete from admin_settings where key like 'tourney:%' and updated_at<now()-interval '90 days'") }   // 90日より古い記録は片付ける
 
   // 卓で他の人に見せる装備(共有する部位だけ)
   async publicLook(user) {
