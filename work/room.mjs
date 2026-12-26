@@ -17,8 +17,12 @@ import {createApi} from './api.mjs'
 import {chips} from './money.mjs'
 import {spin,odds,share,SPLIT,splitTxt} from './roulette.mjs'
 import {Official,HOST,FORM,BUYINS,SIZES,titleOf} from './official.mjs'
+import {Book,trialKey} from './season/book.mjs'
+import {Shop,BUNDLE} from './shop/shop.mjs'
+import {AppleId} from './shop/apple.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
- ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))]]}catch{return []}})(),
+ ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))],['/season',readFileSync(join(__dirname,'Season.html'))]]}catch{return []}})(),
+ ...(()=>{try{return readdirSync(join(__dirname,'art','season')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/season/'+f,readFileSync(join(__dirname,'art','season',f))])}catch{return []}})(),   // シーズンの報酬の絵と、着けた時の柄
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.(webp|glb|woff2)$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
  ...(()=>{try{return readdirSync(join(__dirname,'art','cards')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/cards/'+f,readFileSync(join(__dirname,'art','cards',f))])}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','geki')).filter(f=>/^[\w-]+\.(woff2|txt)$/.test(f)).map(f=>['/art/geki/'+f,readFileSync(join(__dirname,'art','geki',f))])}catch{return []}})(),
@@ -49,7 +53,7 @@ const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers[
 let api=null
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
- if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official}))(req,res,path)
+ if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  // NOIR 9 が開く大会の一覧と詳細。list=受付中と進行中、soon=これからの回。アプリ版からも読めるよう、許可した送り元には CORS を返す
  if(path==='/tournaments'||path.startsWith('/tournaments/')){
@@ -82,6 +86,12 @@ const official=new Official({store,log:(...a)=>console.log('NOIR 大会',...a),
 const TRIAL=!store,TRIAL_AI=TRIAL&&(process.env.NOIR_TRIAL_AI==='1'||/staging/.test(process.env.RENDER_SERVICE_NAME||''))
 const loadOfficial=()=>official.load().catch(e=>{console.warn('NOIR 大会の予定を読めない',e.message);setTimeout(loadOfficial,30000).unref()})
 if(!store)loadOfficial()
+// シーズン1。始める月は環境変数 NOIR_S1(例 2027-02)。決まるまで本番には何も出ない。お試し用(staging)では毎月、同じ中身で動く(NOIR_S1=trial でも同じ)
+const S1=process.env.NOIR_S1||'',book=new Book({store,catalog,first:S1,rolling:S1==='trial'||!S1&&/staging/.test(process.env.RENDER_EXTERNAL_HOSTNAME||''),sale:process.env.NOIR_S1_SALE==='1'})
+// 買い物・返金・Apple でサインイン・退会。試験の購入(TestFlight と審査)は NOIR_IAP_SANDBOX=1 の所だけで使える
+const shop=store?new Shop({store,book,apple:new AppleId({aud:BUNDLE}),sandbox:process.env.NOIR_IAP_SANDBOX==='1'}):null
+// 進みに数える対戦: 公開の卓とBOT卓で、自分で1回以上操作した対戦(時間切れだけの席は数えない)。友達の卓と大会は、仲間どうしで回数を稼げるので数えない
+const countHand=(p,id,at,n=0)=>book.hand(p.sk,id,at).catch(e=>{if(n<3)setTimeout(()=>countHand(p,id,at,n+1),4000*(n+1)).unref();else console.warn('NOIR season hand',e.message)})
 if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
  // 運営が DB で変えた BOT の装備と稼働停止を反映する
  for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment;if(r.growth?.hands)b.growth=r.growth}
@@ -393,8 +403,8 @@ class Room{
  // 席が敗退者で埋まっているときは、その敗退者を結果画面へ移す
  let seat=late?this.randomSeat():[0,4,7,2,5,1,6,3,8].filter(x=>spots(this.size()).includes(x)).find(x=>!this.players.some(p=>p.seat===x))
  let gone=this.players.find(p=>p.seat===seat);if(gone){this.players=this.players.filter(q=>q!==gone);this.t?.toRail(gone)}
- let name=who&&!used.has(who.name)?who.name:opts[randomInt(opts.length)]
- let p={seat,name,account:who?.id||null,pid:who?.pid||null,refs:who?.ref?[who.ref]:[],look:who?.look||null,cash:this.t?this.t.cfg.stack:2000,token:randomBytes(24).toString('hex'),room:this,host:host??!this.players.length,ev:this.t}
+ let name=who?.name&&!used.has(who.name)?who.name:opts[randomInt(opts.length)]
+ let p={seat,name,account:who?.id||null,pid:who?.pid||null,sk:who?.pid||c.sk||null,refs:who?.ref?[who.ref]:[],look:who?.look||null,cash:this.t?this.t.cfg.stack:2000,token:randomBytes(24).toString('hex'),room:this,host:host??!this.players.length,ev:this.t}
  this.players.push(p);sessions.set(p.token,p);this.attach(p,c)
  }
  attach(p,c){
@@ -482,11 +492,12 @@ class Room{
  let start=new Map(a.map(p=>[p,p.cash]))
  // 最小チップは10(chips.mjs の DENOMS[0])。割り切れない分は最小単位ずつボタンの左隣から配る。
  this.hand=L?new Hand(a,a.findIndex(p=>p.seat===this.button),L.bb,{sb:L.sb,ante:L.ante,unit:this.chip}):new Hand(a,a.findIndex(p=>p.seat===this.button),20,{unit:10})
- this.hand.start=start;this.lastBB=a[this.hand.bbSeat].seat;this.no++;this.after()
+ this.hand.start=start;this.hand.at=now;this.lastBB=a[this.hand.bbSeat].seat;this.no++;this.after()
  }
  after(){
  let h=this.hand;this.until=h.end?0:Date.now()+25000
  if(this.t?.detPause){this.t.detPause=false;this.t.clock.resume(Date.now())}
+ if(h.end&&!h.counted){h.counted=true;if(!this.t&&(!this.priv||this.mode==='bot')&&book.season(h.at))for(let p of h.p)if(p.sk&&h.acted?.has(p))countHand(p,this.id+':'+this.no,h.at)}
  if(h.end&&!h.botDone){h.botDone=true;afterHand(h);for(let p of h.p)if(p.emoteNext){let it=catalog.byId.get(p.emoteNext);if(it)p.emote={id:it.id,name:it.name,at:Date.now()+1200};p.emoteNext=null}}
  if(this.t&&h.end&&!h.scored){h.scored=true;this.t.score(this,h.p.filter(p=>!p.cash&&!p.out).map(p=>({name:p.name,startStack:h.start.get(p),p})));return}
  this.sync()
@@ -567,7 +578,8 @@ ws.on('connection',(c,req)=>{
   if(c.readyState!==1)return
   seatIn(u?{id:u.publicId,pid:u.id,name:u.name,look:await store.publicLook(u).catch(()=>null)}:null)
  }).catch(()=>{if(c.readyState===1)seatIn(null)}).finally(()=>{c.busy=false});return}
- seatIn(null);return
+ if(!store&&book.trial)c.sk=trialKey(d.auth)
+ seatIn(c.sk?{name:null,look:book.look(c.sk)}:null);return
  }
  if(p.c!==c)return
  let r=p.room,h=r.hand
@@ -579,7 +591,7 @@ ws.on('connection',(c,req)=>{
  // エモート: 自分の使えるもの(装備しているエモート、なければ初期配布)だけ。3秒に1回まで
  if(d.cmd==='emote'){let id=String(d.id||'');if(!emoteList(p).includes(id)||Date.now()-(p.emote?.at||0)<3000)return;p.emote={id,name:catalog.byId.get(id).name,at:Date.now()};r.sync();return}
  if(!h||h.end||r.no!==d.no||d.seq!==h.seq||Date.now()>=r.until)return
- if(h.move(p,d.cmd,d.n))r.after()
+ if(h.move(p,d.cmd,d.n)){(h.acted||=new Set).add(p);r.after()}
  })
  c.on('close',()=>{let p=c.p;if(p?.c===c){p.c=null;p.off=Date.now();if(!p.railed)p.room.sync()}})
 })

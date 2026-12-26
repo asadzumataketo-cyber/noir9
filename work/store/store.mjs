@@ -94,6 +94,7 @@ export class Store {
     const name = NAMES[randomInt(NAMES.length)] + randomInt(100, 1000)
     const player = await this.tx(async c => {
       const p = (await c.query('insert into players(public_id,display_name) values($1,$2) returning id,public_id,display_name', [publicId, name])).rows[0]
+      await this.memberNo(p.id, c)
       await c.query('insert into player_devices(player_id,secret_hash) values($1,$2)', [p.id, sha(secret)])
       await this.grantStarters(p.id, c)
       const eq = starterEquipment(this.catalog, publicId, picks)
@@ -118,6 +119,14 @@ export class Store {
     this.q('update players set last_seen_at=now() where id=$1', [row.id]).catch(() => { })
     this.q('update player_devices set last_seen_at=now() where id=$1', [row.device]).catch(() => { })
     return { id: row.id, publicId: row.public_id, name: row.display_name, admin: row.is_admin }
+  }
+
+  // 会員番号(始めた順)。無い人にだけ、次の番号を付ける
+  async memberNo(playerId, c = null) {
+    if (!c) return this.tx(c => this.memberNo(playerId, c))
+    const n = (await c.query("update counters set value=value+1 where name='member_no' and exists(select 1 from players where id=$1 and member_no is null) returning value", [playerId])).rows[0]
+    if (n) await c.query('update players set member_no=$2 where id=$1 and member_no is null', [playerId, n.value])
+    return Number((await c.query('select member_no from players where id=$1', [playerId])).rows[0].member_no)
   }
 
   // 初期アイテムを配る。何度呼んでも重複しない(既存ユーザーにも、初期アイテムが増えたら足される)
@@ -222,16 +231,17 @@ export class Store {
   }
   // 入金(払い戻し・賞金)。同じ ref は1回だけ
   // 増える理由は FREE_KINDS だけ(上の決まり)
-  async credit(playerId, amount, ref, kind, event = null) {
+  async credit(playerId, amount, ref, kind, event = null, tx = null) {
     if (!FREE_KINDS.includes(kind)) throw new Error('保有チップに入れられない種類 ' + kind)
-    return this.tx(async c => {
+    const run = async c => {
       await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
       const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0].chips)
       const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,$4,$5,$6) on conflict do nothing returning id', [playerId, amount, chips + amount, kind, ref, event])
       if (!t.rowCount) return { ok: true, chips, dup: true }
       await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [playerId, chips + amount])
       return { ok: true, chips: chips + amount }
-    })
+    }
+    return tx ? run(tx) : this.tx(run)
   }
   // 賞金を配り終えた印。payouts は [{playerId, amount, place}]。印と入金を1つの処理で行い、2回目は何もしない
   async settle(event, pool, entries, payouts) {
