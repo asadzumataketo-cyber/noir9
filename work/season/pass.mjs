@@ -1,0 +1,41 @@
+// シーズンの計算(保存先に触らない純粋な部分)。1課題 = 1段階 = 100 XP、50段階。3回遊ぶと、まだの課題が小さい番号から1つ埋まる。
+import { MISSIONS } from './missions.mjs'
+import { REWARDS } from './rewards.mjs'
+export const LEVELS = MISSIONS.length, HANDS_PER_LEVEL = 3
+const JST = 9 * 3600e3
+
+// 月の区切り(日本時間)。id は 'YYYY-MM'。始まりを含み、終わりを含まない
+export const monthId = t => new Date(t + JST).toISOString().slice(0, 7)
+export const validMonth = id => /^20\d\d-(0[1-9]|1[0-2])$/.test(id || '')
+export function monthRange(id) { const [y, m] = id.split('-').map(Number); return { start: Date.UTC(y, m - 1, 1) - JST, end: Date.UTC(y, m, 1) - JST } }
+// 設定から今のシーズンを決める。first = シーズン1を始める月(まだ決めていなければ null)。rolling = お試し用(毎月、同じ中身で新しく始まる)
+export function seasonAt(now, { first = null, rolling = false } = {}) {
+  const id = rolling ? monthId(now) : validMonth(first) ? first : null
+  if (!id) return null
+  const { start, end } = monthRange(id)
+  return { id, no: 1, name: 'ROYAL NOIR', start, end, state: now < start ? 'soon' : now < end ? 'open' : 'ended' }
+}
+// 課題の進みを動かせるか。月末で終わり。買った人だけは、終わったあとも課題で続けられる(遊んだ回は数えない)
+export const mayAnswer = (season, premium) => !!season && (season.state === 'open' || season.state === 'ended' && !!premium)
+
+// 遊んだ1回を足す。clears は済んだ課題の id の集まり。戻り値 { carry, clear } clear = 埋まった課題の id(なければ null)
+export function addHand(clears, carry) {
+  if (clears.size >= LEVELS) return { carry: 0, clear: null }
+  if (++carry < HANDS_PER_LEVEL) return { carry, clear: null }
+  return { carry: 0, clear: MISSIONS.find(m => !clears.has(m.id)).id }
+}
+// その段階までに受け取れる報酬(完成している物だけ)
+export const due = (level, premium) => REWARDS.filter(r => r.ready && r.level <= level && (r.track === 'free' || premium))
+
+// 選択肢の並び: 人と課題で決まる(開き直しても同じ)。戻り値は opts の番号の並び
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0 }
+export function order(m, seed) { return (m.opts || []).map((_, i) => i).sort((a, b) => hash(seed + m.id + a) - hash(seed + m.id + b)) }
+// 画面へ送る出題。正解の番号と解説は入れない
+export function question(m, seed) {
+  const o = order(m, seed), pic = m.pic && { ...m.pic }
+  if (pic?.hands) pic.hands = o.map(i => m.pic.hands[i])
+  if (pic?.peek) pic.peek = ['As', 'Kh', 'Td', '7c'][0]
+  return { id: m.id, ch: m.ch, title: m.title, q: m.q, pic, opts: m.opts && o.map(i => pic?.hands ? '' : m.opts[i]) }
+}
+// 答え合わせ。choice は画面での並びの番号
+export const correct = (m, seed, choice) => Number.isInteger(choice) && order(m, seed)[choice] === 0
