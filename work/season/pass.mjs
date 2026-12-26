@@ -2,10 +2,7 @@
 import { MISSIONS } from './missions.mjs'
 import { REWARDS, CHIPS } from './rewards.mjs'
 export const LEVELS = MISSIONS.length, HANDS_PER_LEVEL = 3
-// 1日に進める段階の上限は付けない(本人の決定 2026-12-26)。遊んだ分だけ、その日のうちに進む。
-// あとで付ける時は OPEN を [初日の段階, 1日に増える段階] にする(例 [4, 2])
-export const OPEN = [LEVELS, 0]
-export const openLevels = (season, now) => !season || season.state === 'soon' ? 0 : Math.min(LEVELS, OPEN[0] + OPEN[1] * Math.max(0, Math.floor((now - season.start) / 864e5)))
+// 1日に進める段階の上限はない(本人の決定 2026-12-26)。始まった日から、50段階すべてに挑戦できる
 const JST = 9 * 3600e3
 
 // 月の区切り(日本時間)。id は 'YYYY-MM'。始まりを含み、終わりを含まない
@@ -24,9 +21,9 @@ export const mayAnswer = (season, premium) => !!season && (season.state === 'ope
 
 // 遊んだ1回を足す。clears は済んだ課題(id → 済ませ方)
 export const addHand = (clears, carry) => clears.size + Math.floor(carry / HANDS_PER_LEVEL) >= LEVELS ? carry : carry + 1
-// たまった回数を、開いている段階まで使う。上限で止まっている間も、遊んだ分はなくならない。clears に書き足し、残りの回数を返す
-export function spend(clears, carry, open) {
-  while (carry >= HANDS_PER_LEVEL && clears.size < Math.min(open, LEVELS)) { carry -= HANDS_PER_LEVEL; clears.set(MISSIONS.find(m => !clears.has(m.id)).id, 'hands') }
+// たまった回数を、段階に使う。clears に書き足し、残りの回数を返す
+export function spend(clears, carry) {
+  while (carry >= HANDS_PER_LEVEL && clears.size < LEVELS) { carry -= HANDS_PER_LEVEL; clears.set(MISSIONS.find(m => !clears.has(m.id)).id, 'hands') }
   return clears.size >= LEVELS ? 0 : carry
 }
 // その段階までに受け取れる報酬(完成している物だけ)

@@ -38,6 +38,7 @@ footer{flex:none;padding:8px 10px;border-top:1px solid #d9ab5a33;display:grid;gr
 #stations button{flex:1 1 auto;padding:0 4px;white-space:nowrap;color:#c4b28d;position:relative;text-shadow:0 1px 4px #000}#stations .on{color:#fff0cf}#stations .on:before{content:"";position:absolute;left:10%;right:10%;top:-2px;height:3px;background:var(--line)}
 #wait{position:fixed;left:var(--mid);top:48%;translate:-50% -50%;min-width:180px;border:1px solid #d9ab5a80;border-radius:6px;background:#120d0acc}#wait:disabled{opacity:1;border-color:#0000;background:none;color:#e9d9b6;text-shadow:0 1px 5px #000}
 #stkpop{position:fixed;left:calc(var(--mid) + 92px);top:21%;translate:-50% 0;width:clamp(92px,30vh,150px);filter:drop-shadow(0 6px 12px #000c);pointer-events:none;z-index:4;animation:pop 2.8s ease both}@keyframes pop{0%{opacity:0;scale:.6}8%{opacity:1;scale:1.06}14%,86%{opacity:1;scale:1}100%{opacity:0;scale:.96}}
+#ring{position:fixed;left:var(--mid);top:46%;translate:-50% -50%;width:min(46vh,40vw);aspect-ratio:1;pointer-events:none}#ring img{position:absolute;inset:12.9%;width:74.2%;height:74.2%;border-radius:50%;object-fit:cover}#ring .r{inset:0;width:100%;height:100%;border-radius:0;filter:drop-shadow(0 6px 10px #000a)}
 #toast{position:fixed;left:var(--mid);top:56px;translate:-50% 0;background:#120d0af2;border:1px solid #d9ab5a;border-radius:6px;padding:9px 16px;font-size:13px;z-index:5;white-space:nowrap}
 #offline{position:fixed;left:calc(var(--sl) + 4px);top:calc(max(4px,env(safe-area-inset-top)) + 46px);font-size:11px;color:#b7a687;text-shadow:0 1px 3px #000}
 dialog{color:#f7ecd8;padding:0 22px 18px;border:1px solid #d9ab5a80;border-radius:10px;width:min(88vw,640px);max-height:94dvh;overflow:auto;background:linear-gradient(#15100cf5,#0a0706fa);box-shadow:0 20px 60px #000}dialog::backdrop{background:#0008}
@@ -50,7 +51,7 @@ dialog button{border:1px solid #d9ab5a4d;border-radius:6px;margin:8px 6px 0 0;pa
 <div id="room"><div id="blur"></div></div><div id="shade"></div><canvas id="view"></canvas><div id="floor"></div><button id="wait" hidden></button>
 <header><h1>LOUNGE</h1><span id="who"></span><button id="account">アカウント</button><button id="camreset">正面に戻す</button><button id="play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg>ホーム</button></header>
 <div id="offline" hidden>お試し中。装備は保存されません</div>
-<nav id="stations"></nav>
+<div id="ring" hidden></div><nav id="stations"></nav>
 <aside><div id="tabs"></div><div id="items"></div><footer><div id="status"></div><button id="cancel">取り消す</button><button id="reset">最初に戻す</button><button id="save" class="gold">装備する</button></footer></aside>
 <div id="toast" hidden></div><img id="stkpop" alt="" hidden><dialog id="modal"></dialog>
 <div id="rotate">スマホを横向きにしてください</div>

@@ -55,6 +55,8 @@ export class HeroArms {
     // 骨の最初の姿勢は会場の座標で書き出してあるので、まとめたあとの骨組みでもそのまま合う
     this.act = null; this.cur = {W: V(), q: Q()}; this.place()
   }
+  // 左の手首に腕時計を付ける。fit は手の骨の座標での位置と大きさ
+  wearWatch(geometry, material, fit) { const m = new T.Mesh(geometry, material); fit.decompose(m.position, m.quaternion, m.scale); m.frustumCulled = false; m.name = 'MyWatch'; this.arm.L.b.RightHand.add(m); this.watch = m }
   // 前の動きの途中から次を始める時は、今の手の形から
   begin(a) { if (this.act) { const b = this.arm.L.b; a.h0 = {W: this.cur.W.clone(), q: this.cur.q.clone(), f: Object.fromEntries(Object.keys(this.rest.L).map(k => [k, b[k].quaternion.clone()]))} } return this.act = a }
   offset(s, x, y, z) { this.arm[s].off.set(x, y, z) }

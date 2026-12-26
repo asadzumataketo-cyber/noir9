@@ -10,6 +10,8 @@ import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optN
 import {riverMatters,equity,best5,potResults,winnersText,winnersTelop} from './runout.mjs'
 import {ShowdownDirector} from './showdown.mjs'
 import {Geki,tierOf,timeline} from './geki/index.mjs'
+import {frameArt} from './season/gear.mjs'
+import {masksOf} from './avatar/table-rigs.mjs'
 import QR from 'qrcode'
 import {showSpin,stopSpin} from './spin.mjs'
 import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
@@ -106,6 +108,8 @@ $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
 // 卓は何度も描き直されるので、受け取った時刻を覚えておき、描き直しても途中から続くようにする(2.8秒で消える)
 // 絵は本人のスタンプ(assets/thumbnails/emotes/*.webp、1枚約10KB)。使うときに初めて読み込む
 const sticker=id=>'assets/thumbnails/emotes/'+String(id).replace(/^emotes\./,'').replace(/[^\w-]/g,'')+'.webp'
+// 枠(シーズンの報酬)を着けた人の名札に付ける、仮面の丸い絵と枠
+const ringed=p=>'<span class="pf"><i style="background-image:url(art/home/lg-mask-'+(masksOf(s).get(p.seat)?.mask||'horse')+'.webp)"></i><img src="art/season/'+esc(p.deco.ring)+'.webp" alt=""></span>'
 function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble stk" style="animation-delay:'+(-Math.round(g))+'ms"><img src="'+sticker(e.id)+'" alt="'+esc(e.name)+'" decoding="async"></span>'}
 // エモート: 使えるものはサーバーが送る(s.emotes)。押すとサーバーが確かめて同じ卓の全員に見せる
 // 選ぶ画面は ☺ のすぐ下に開く小さなパネル。卓は暗くせず、1回押したら送って閉じる。外側を押しても閉じる。多いときは横に送る
@@ -483,6 +487,7 @@ function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
  let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat))}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
+ if(!old){let a=frameArt(),b=$('avatar').parentElement,r=b.querySelector('.ring');r?.remove();if(a){r=new Image();r.className='ring';r.alt='';r.src=a;$('avatar').after(r)}}   // 自分の丸い絵の枠
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits&&!modal.classList.contains('side'))modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  gekiSetup();table.grab?.({may:mayGrab,put})
@@ -498,10 +503,10 @@ function draw(v){
  if(!p){o.textContent='—';if(v.spots&&!v.spots.includes((i+v.me)%9))o.style.visibility='hidden'}
  else{
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''
- // 装備の飾り: アイコンフレームの色(枠)、ネームプレートの色、称号、エモートの吹き出し
+ // 装備の飾り: アイコンフレームの色(枠)と、枠を着けた人の丸い絵、ネームプレートの色、称号、エモートの吹き出し
  if(p.deco?.frame)o.style.borderColor=p.deco.frame;if(p.deco?.plate?.[0])o.style.background=p.deco.plate[0]+'f2';if(p.deco?.plate?.[1])o.style.color=p.deco.plate[1]
- if(p.deco?.title)o.title=p.deco.title
- o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ if(p.deco?.title)o.title=p.deco.title;if(p.deco?.ring)o.classList.add('framed')
+ o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.deco?.ring?ringed(p):'')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }

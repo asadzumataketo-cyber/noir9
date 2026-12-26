@@ -3,15 +3,15 @@
 import { createHash } from 'node:crypto'
 import { MISSIONS, byId } from './missions.mjs'
 import { REWARDS, CHIPS } from './rewards.mjs'
-import { LEVELS, HANDS_PER_LEVEL, seasonAt, mayAnswer, addHand, spend, openLevels, due, dueChips, question, correct, validMonth, monthRange } from './pass.mjs'
+import { LEVELS, HANDS_PER_LEVEL, seasonAt, mayAnswer, addHand, spend, due, dueChips, question, correct, validMonth, monthRange } from './pass.mjs'
 import { starterEquipment, applyEquip } from '../cosmetics/catalog.mjs'
 
 export const PRICE = 480
 export const FOUNDER = ['cards.founder', 'titles.founder']
 const TRIAL = /^trial\.[A-Za-z0-9_-]{24,64}$/, MEM_MAX = 5000
-const ITEMS = REWARDS.map(r => r.item), GEAR = ['cards', 'chips', 'table', 'gloves', 'cuffs', 'winfx']
+const ITEMS = REWARDS.map(r => r.item), GEAR = ['cards', 'chips', 'table', 'gloves', 'cuffs', 'winfx', 'frame', 'watch', 'pin']
 export const trialKey = token => typeof token === 'string' && TRIAL.test(token) ? 'm:' + createHash('sha256').update(token).digest('base64url').slice(0, 24) : null
-// 自分の画面だけに効く装備(卓が読む)
+// 自分の画面で使う装備(卓が読む)。枠・腕時計・ピンは、ほかの席にも見える
 export const gearOf = eq => Object.fromEntries(GEAR.map(s => [s, eq?.[s] || null]))
 
 export class Book {
@@ -54,12 +54,12 @@ export class Book {
     })
   }
   // たまった回数で進む。月が終わったら、遊んだ回数では進まない
-  advance(st, season) { if (season.state === 'open') st.carry = spend(st.clears, st.carry, openLevels(season, this.now())) }
+  advance(st, season) { if (season.state === 'open') st.carry = spend(st.clears, st.carry) }
   reachChips(st, season) { return dueChips(st.clears.size, season).filter(r => !st.paid.has(r.key)) }
   reach(st) { return due(st.clears.size, st.premium).filter(r => !st.owned.has(r.item)) }
   result(st, out, got, season) {
     const seen = new Set(st.seen)
-    return { out, got: got.map(r => r.key), me: { level: st.clears.size, open: season.state === 'ended' ? LEVELS : openLevels(season, this.now()), paid: CHIPS.filter(r => st.paid.has(r.key)).map(r => r.key), carry: st.carry, premium: st.premium, clears: Object.fromEntries(st.clears), owned: ITEMS.filter(i => st.owned.has(i)), fresh: [...CHIPS.filter(r => st.paid.has(r.key)), ...REWARDS.filter(r => st.owned.has(r.item))].filter(r => !seen.has(r.key)).sort((a, b) => a.level - b.level).map(r => r.key), gear: gearOf(st.eq), title: st.eq?.title || null } }
+    return { out, got: got.map(r => r.key), me: { level: st.clears.size, open: season.state === 'soon' ? 0 : LEVELS, paid: CHIPS.filter(r => st.paid.has(r.key)).map(r => r.key), carry: st.carry, premium: st.premium, clears: Object.fromEntries(st.clears), owned: ITEMS.filter(i => st.owned.has(i)), fresh: [...CHIPS.filter(r => st.paid.has(r.key)), ...REWARDS.filter(r => st.owned.has(r.item))].filter(r => !seen.has(r.key)).sort((a, b) => a.level - b.level).map(r => r.key), gear: gearOf(st.eq), title: st.eq?.title || null } }
   }
   see(st, keys) { const n = [...new Set([...st.seen, ...keys])]; if (n.length !== st.seen.length) st.seen = n }
 
@@ -77,7 +77,6 @@ export class Book {
     const m = byId.get(id), season = this.season(); if (!m || !season) return { error: '課題が見つかりません' }
     const r = await this.run(key, season, st => {
       if (!mayAnswer(season, st.premium)) return { error: season.state === 'soon' ? 'シーズンはまだ始まっていません' : 'シーズンは終わりました' }
-      if (!st.clears.has(id) && season.state === 'open' && st.clears.size >= openLevels(season, this.now())) return { error: '今日進める分は終わりました' }
       const ok = m.opts ? correct(m, String(key), choice) : st.eq?.cards === m.pic.wear
       // 卓で遊んで埋まった課題も、あとから解いてよい(段階は増えない)
       if (ok && !st.clears.has(id)) st.clears.set(id, 'answer')
@@ -110,13 +109,16 @@ export class Book {
   // 着ける・元に戻す。持ち物かどうかはサーバーで確かめる
   async wear(user, item, off = false) {
     const it = this.catalog.byId.get(item); if (!it) return { error: '不明なアイテム' }
-    const back = ['cards', 'chips', 'table'].includes(it.slot) ? { cards: 'cards.classic-2' }[it.slot] || this.catalog.starters[it.slot]?.[0] : null
+    const back = ['cards', 'chips', 'table', 'frame'].includes(it.slot) ? { cards: 'cards.classic-2' }[it.slot] || this.catalog.starters[it.slot]?.[0] : null
     const change = { [it.slot]: off ? back ?? null : item }
     if (this.store) { const r = await this.store.equip(user, change); return r.ok ? { gear: gearOf(r.equipment), title: r.equipment.title || null } : { error: r.error } }
     const m = this.mem.get(this.season()?.id + ' ' + user.id); if (!m) return { error: 'もう一度開いてください' }
     const r = applyEquip(this.catalog, new Set([...Object.values(this.catalog.starters).flat(), ...m.owned, ...FOUNDER]), m.eq, change); if (!r.ok) return { error: r.error }
     m.eq = r.equipment; return { gear: gearOf(m.eq), title: m.eq.title || null }
   }
-  // 卓の名札に出す称号(お試し用だけ。アカウントのある所では store.publicLook が出す)
-  look(key) { const m = this.mem.get(this.season()?.id + ' ' + key); return m?.eq?.title ? { title: m.eq.title } : null }
+  // ほかの席に見せる称号・枠・腕時計・ピン(お試し用だけ。アカウントのある所では store.publicLook が出す)
+  look(key) {
+    const eq = this.mem.get(this.season()?.id + ' ' + key)?.eq, own = eq && Object.fromEntries(['title', 'frame', 'watch', 'pin'].filter(s => eq[s]).map(s => [s, eq[s]]))
+    return own && Object.keys(own).length ? own : null
+  }
 }

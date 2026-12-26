@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { Extras, EMOTE_KIND } from './avatar.js'
 import { dress, clothKind } from './fabric.js'
+import { loungeWatch, loungePin } from '../avatar/trinkets.mjs'
 import { createRig, maskOf, clothOf, CLUB_SCALE, CROWN_FIT, DYES } from '../avatar/noir-rig.mjs'
 
 // エモートの種類 → 骨格の動き(Idle 以外は1回で Idle に戻る)
@@ -59,7 +60,7 @@ export class RigAvatar extends Extras {
   setOutfit(look = {}, id = '') {
     this.outfitLook = look; this.kind = clothKind(id, look)
     const c = clothOf(look)
-    if (c !== this.cloth) { this.cloth = c; this.rig.wear(this.mask, this.cloth); this.hips() }
+    if (c !== this.cloth) { this.cloth = c; this.rig.wear(this.mask, this.cloth); this.hips(); this.setPin(this.pinLook) }
     this.dye()
   }
   // 布の色と質感(work/lounge/fabric.js)。仮面・襟・金具・手袋もここで作り直す
@@ -77,6 +78,20 @@ export class RigAvatar extends Extras {
       c.position.set(x, y, z); c.scale.setScalar(s); c.traverse(o => { if (o.isMesh) o.castShadow = true })
       this.rig.head.add(c); this.layer('hat', [c])
     }).catch(() => { if (token === this.hatToken) super.setHat(look) })
+  }
+  // 本物の素材(シーズンの報酬): 時計は左の手首、ピンは左のえり。届いたら一覧の画面に描き直しを頼む(onReady)
+  async bring(slot, make, bone) {
+    const token = (this.tokens ??= {})[slot] = {}; this.layer(slot, [])
+    try { const o = await make(); if (this.tokens[slot] !== token) return; bone.add(o); this.layer(slot, [o]); this.onReady?.() } catch (e) { console.warn('小物を読めませんでした', e) }
+  }
+  setWatch(look = null) {
+    if (look?.glb) return void this.bring('watch', () => loungeWatch(look.glb), this.rig.bones.mixamorigLeftHand)
+    if (this.tokens) this.tokens.watch = null
+    super.setWatch(look)
+  }
+  setPin(look = null) {
+    this.pinLook = look; if (!look?.img) { if (this.tokens) this.tokens.pin = null; return this.layer('pin', []) }
+    this.bring('pin', () => loungePin(look.img, (this.sit[this.cloth] ? 'lounge_' : '') + this.cloth), this.rig.bones.mixamorigSpine2)
   }
   play(name) { this.rig.play(CLIP_OF[EMOTE_KIND[name] || name] || 'Win'); this.busy = 1.2 + (T.AnimationClip.findByName(this.rig.clips, CLIP_OF[EMOTE_KIND[name] || name] || 'Win')?.duration || 1) }
   // 骨を、体の向きを基準に少し回す。次の1こまの前に元へ戻すので、積み重ならない

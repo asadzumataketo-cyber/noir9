@@ -11,6 +11,7 @@ import { FREE, TableHands } from '../geki/three/hands.mjs'
 import { clearRail } from '../geki/three/rail.mjs'
 import { LOOK, person } from '../look.mjs'
 import { level } from '../mobile.mjs'
+import { TableTrinkets } from './trinkets.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -102,9 +103,11 @@ async function loadSeat(base, data) {
   }))
   return out
 }
+export const masksOf = spread   // 名札の丸い絵を、卓に座っている姿の仮面とそろえる
 export function tableRigs({ scene, base, K, light = () => false }) {
   let data = null, loading = null, rigs = [], on = false, busyUntil = 0, prev = { no: null, labels: {}, phase: null }
   const tmpP = new T.Vector3(), tmpQ = new T.Quaternion()
+  const trinkets = new TableTrinkets(scene, () => kick())   // 腕時計とピン(着けている人がいる時だけ)
   let hands = null, wait = new Map(), fine = null, fineTry = false, onFine = () => {}
   const wantFine = k => FRONT(k) && fine && LOOK && level() === 'high'
   const getFine = () => { if (fineTry || !LOOK || level() !== 'high' || !data) return; fineTry = true; loadSeat(base, data).then(d => { fine = d; onFine() }, e => console.warn('NOIR seat', e)) }
@@ -203,7 +206,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     onFine(fn) { onFine = fn },
     gaze, life,
     // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
-    enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v },
+    enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v; if (!v) trinkets.wear([]) },
     // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
     update(s, guests, spotOf, muck) {
       if (!on || !data || !s?.seats || s.me == null) return
@@ -215,6 +218,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       }
       for (let k = 1; k < 9; k++) if (rigs[k] && !seen.has(k)) rigs[k].p.root.visible = false
       for (const r of rigs) if (r) r.walls = null
+      trinkets.wear(s.seats.flatMap(p => { const r = rigs[((p.seat - s.me) % 9 + 9) % 9], l = p.seat !== s.me && p.rig; return r && l && (l.watch || l.pin) ? [{ bones: r.p.bones, watch: l.watch, pin: l.pin, cloth: l.cloth }] : [] }))
       const fresh = s.no !== prev.no
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue

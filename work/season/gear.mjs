@@ -27,6 +27,11 @@ export function armColor(part, side, g = gear()) {
   return null
 }
 
+// 枠(名札の丸い絵のふち)・腕時計・ピンの、絵と形のファイル
+const FRAME = { 'frames.s1-brass': 'frame-s1-brass', 'frames.s1-obsidian': 'frame-s1-obsidian' }, WATCH = { 'watches.s1-rect': 'watch-s1' }
+export const frameArt = (g = gear()) => FRAME[g.frame] ? asset('art/season/' + FRAME[g.frame] + '.webp') : null
+export const watchGlb = (g = gear()) => WATCH[g.watch] ? asset('avatars/' + WATCH[g.watch] + '.glb') : null
+
 // 勝った時の光: 自分の2枚のまわりを0.8秒だけ光らせる。画面の部品1つの濃さだけを動かし、卓は描き直さない
 export function winLight(hand, host) {
   const kind = { 'winfx.s1-line': 1, 'winfx.s1-crown': 2 }[gear().winfx]; if (!kind || !hand) return

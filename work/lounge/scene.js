@@ -56,6 +56,8 @@ export class LoungeScene {
     if (swap) { this.cam = [st.top, st.bot]; this.move = null; this.yaw = st.yaw - .5 } else this.move = { t: 0, from: [...this.cam], to: [st.top, st.bot] }
   }
   reset() { this.go(this.station) }
+  // 時計やピンのような小さな物を選ぶ間だけ、その場所へ寄る。null でいつもの寄り方に戻る
+  focus(v) { const st = v || STATIONS[this.station]; this.zoomBy = 1; this.spin = st.yaw; this.move = { t: 0, from: [...this.cam], to: [st.top, st.bot] } }
   // 部屋は絵なので動かさず、人物(品物)を回す
   drag(dx) { this.spin = clamp(this.spin + dx * .009, -1.25, 1.25) }
   zoom(f) { this.zoomBy = clamp(this.zoomBy * f, .62, 1.4) }

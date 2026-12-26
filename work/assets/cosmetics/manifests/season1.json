@@ -424,6 +424,141 @@
    "version": 1,
    "art": "game",
    "look": {}
+  },
+  {
+   "id": "frames.s1-brass",
+   "name": "真鍮の枠",
+   "category": "frames",
+   "slot": "frame",
+   "description": "名札の丸い絵を囲む真鍮のふち。みんなに見える",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 517,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-10",
+    "ring": "frame-s1-brass",
+    "metal": "#b08a4a"
+   }
+  },
+  {
+   "id": "frames.s1-obsidian",
+   "name": "黒曜石の枠",
+   "category": "frames",
+   "slot": "frame",
+   "description": "名札の丸い絵を囲む黒い石のふち。みんなに見える",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 518,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-10",
+    "ring": "frame-s1-obsidian",
+    "metal": "#6f5b36"
+   }
+  },
+  {
+   "id": "watches.s1-rect",
+   "name": "四角い腕時計",
+   "category": "watches",
+   "slot": "watch",
+   "description": "左の手首に着ける。みんなに見える",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 519,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-25",
+    "glb": "watch-s1",
+    "case": "#d7ab67",
+    "dial": "#1b1f22",
+    "strap": "#211d1b"
+   }
+  },
+  {
+   "id": "pins.s1-spade",
+   "name": "スペードのピン",
+   "category": "pins",
+   "slot": "pin",
+   "description": "上着の左胸に着ける。みんなに見える",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 520,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-35",
+    "img": "pin-s1-spade"
+   }
+  },
+  {
+   "id": "pins.s1-laurel",
+   "name": "月桂樹のピン",
+   "category": "pins",
+   "slot": "pin",
+   "description": "上着の左胸に着ける。みんなに見える",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": "noir-rig-v1",
+   "order": 521,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-35",
+    "img": "pin-s1-laurel"
+   }
   }
  ]
 }

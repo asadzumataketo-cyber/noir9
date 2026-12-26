@@ -6,6 +6,9 @@
 #game #bar .me{display:flex;align-items:center;gap:1vw;flex:1;min-width:0;height:100%}
 #game #bar .avatar{position:relative;height:calc(var(--bar) - 14px);aspect-ratio:1;flex-shrink:0;border-radius:50%;border:1px solid #967649;background:linear-gradient(#342d20,#1d1914);display:grid;place-items:center}
 #game #bar .avatar img{width:96%;height:96%;border-radius:50%;object-fit:cover}
+/* 枠(シーズンの報酬): 絵の丸い穴(全体の74.2%)が、丸い絵にちょうど重なる大きさ */
+#game #bar .avatar .ring{position:absolute;left:50%;top:50%;translate:-50% -50%;width:134.8%;height:134.8%;max-width:none;border-radius:0;object-fit:contain;pointer-events:none}#game #bar .avatar:has(.ring){border-color:#0000;margin:0 7px}
+#game .seat.framed{padding-left:3.1em!important}#game .seat .pf{position:absolute;left:.6em;top:50%;translate:0 -50%;width:2em;height:2em}#game .seat .pf i{position:absolute;inset:0;border-radius:50%;background:50% 32%/145% no-repeat}#game .seat .pf img{position:absolute;inset:-17.4%;width:134.8%;height:134.8%}
 #game #dealer{position:absolute;bottom:-3px;right:-4px;font:800 12px/18px Georgia;font-style:normal;text-align:center;background:#f8e2ae;color:#221a11;border:1px solid #100d07;border-radius:50%;width:18px;height:18px}
 #game #bar .who{display:grid;gap:4px;min-width:0;margin-left:3px}
 #game #myname{color:#d7c8ae;font-size:clamp(10px,1.42vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -24,7 +24,7 @@ const RAR = { COMMON: '#8d8f94', RARE: '#4f86d9', EPIC: '#9a63d6', LEGENDARY: '#
 const TEMP = new URLSearchParams(location.search).get('temp') === '1' || LS.noirTemp === '1'
 const PANELS = {
   avatar: [['avatars', '仮面']],
-  closet: [['outfits', '衣装'], ['_custom', '布の色'], ['gloves,cuffs', '手袋と袖口'], ['eyewear', 'サングラス'], ['watches', '時計'], ['rings', '指輪']],
+  closet: [['outfits', '衣装'], ['_custom', '布の色'], ['gloves,cuffs', '手袋と袖口'], ['eyewear', 'サングラス'], ['watches', '時計'], ['pins', 'ピン'], ['rings', '指輪']],
   crown: [['hats', '王冠']],
   table: [['cards,chips,tables', 'カードとチップ'], ['frames', 'フレーム'], ['nameplates', '名札'], ['backgrounds', '背景'], ['titles', '称号']],
   stage: [['emotes', 'エモート'], ['winfx', '勝利の光'], ['allinfx', 'オールイン']],
@@ -45,7 +45,7 @@ const pic = n => base + 'art/home/lg-' + n + '.webp'
 const thumb = it => it.look?.pic ? base + 'art/season/' + it.look.pic + '.webp' : it.category === 'avatars' ? pic('mask-' + maskOf(it.look)) : it.category === 'emotes' ? base + it.thumbnail : real(it) ? pic(it.id.split('.')[1]) : null
 const DYE_NAMES = ['そのまま', '黒', '炭', '紺', '深緑', '焦茶', 'ワイン', '生成り', '金茶']
 const RAR_JA = { COMMON: 'コモン', RARE: 'レア', EPIC: 'エピック', LEGENDARY: 'レジェンド', MYTHIC: 'ミシック' }
-const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring', 'gloves', 'cuffs', 'winfx', 'allinfx', 'background', 'title'])
+const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring', 'gloves', 'cuffs', 'winfx', 'allinfx', 'background', 'title', 'pin', 'frame'])
 
 let catalog = null, byId = new Map(), me = null, offline = false, token = LS.noirToken || null
 let saved = {}, trial = {}, tab = null, avatarSettings = null
@@ -64,7 +64,7 @@ async function seat() {
     const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + (q === 'high' ? '' : '_lite') + '.glb'), 2))])
     chairStyle(chair)
     const ga = new RigAvatar(rig, { pos: [0, 0, 0], rotY: 0, scale: 1 }, loadGlb, { suit, jacket })
-    scene.turn.add(chair, ga.root); avatar = ga
+    scene.turn.add(chair, ga.root); avatar = ga; ga.onReady = () => kick()   // 時計とピンが届いたら描き直す
     if (me) wear(current()); else if (catalog) wear(saved)
     w.hidden = true
     if (scene.turn.visible) { scene.cam = [...WIDE]; scene.yaw = -.5; scene.go(scene.station) }; kick()   // 部屋の全景から、ゆっくり寄る
@@ -138,11 +138,16 @@ function wear(eq) {
   avatar.setBody(avatarSettings || {}, av)
   avatar.setOutfit(L(eq.outfit), eq.outfit)
   avatar.setHat(eq.hat ? L(eq.hat) : null); avatar.setEyewear(eq.eyewear ? L(eq.eyewear) : null)
-  avatar.setGear({ gloves: eq.gloves, cuffs: eq.cuffs }); avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null)
+  avatar.setGear({ gloves: eq.gloves, cuffs: eq.cuffs }); avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null); avatar.setPin(eq.pin ? L(eq.pin) : null)
   showcase(eq); kick()
 }
 // カードとチップと卓の布(開いたときに作る)
-function showcase(eq) { if (STATIONS[scene.station].item) still.show(eq) }
+function showcase(eq) { if (STATIONS[scene.station].item) still.show(eq); ringShow(eq) }
+// 枠の試着: 卓の名札に出るのと同じ、丸い絵と枠を大きく見せる
+function ringShow(eq) {
+  const on = tab === 'frames', r = L(eq.frame).ring; $('ring').hidden = !on; scene.items.visible = !!STATIONS[scene.station].item && !on; if (!on) return
+  $('ring').innerHTML = '<img src="' + esc(pic('mask-' + maskOf(L(eq.avatar)))) + '" alt="">' + (r ? '<img class="r" src="' + base + 'art/season/' + esc(r) + '.webp" alt="">' : '')
+}
 
 // --- 一覧 ---
 function openStation(key) {
@@ -173,12 +178,12 @@ function list() {
     const own = owned.has(it.id), t = thumb(it)
     return (items[n - 1]?.slot === it.slot ? '' : none(it.slot)) + tile((isOn(it) ? ' on' : '') + (own ? '' : ' locked'), 'data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '"', t, tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, it.slot === 'title' ? '<i class="ttl">' + esc(it.name) + '</i>' : '<i class="sw" style="background:' + swatch(it) + '"></i>').replace('</span><b>', (own ? '' : LOCK) + '</span><b>')
   }).join('')
-  updateBar()
+  updateBar(); ringShow(eq)
 }
 function swatch(it) { const l = it.look || {}, c = l.base || l.color || l.metal || l.body || l.back || l.felt || l.a || l.lens || l.case || l.tint; return c && c !== 'current' ? 'linear-gradient(135deg,' + c + ',' + (l.accent || l.edge || l.rim || l.b || l.text || c) + ')' : 'linear-gradient(135deg,#1f5a45,#d8c08a)' }
 $('items').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return
-  if (b.dataset.none) { trial[b.dataset.none] = null; wear(current()); return list() }
+  if (b.dataset.none) { const s = b.dataset.none; trial[s] = s === 'frame' ? catalog.starters.frame[0] : null; wear(current()); return list() }   // 枠は外す代わりに、最初の物へ戻す
   const it = byId.get(b.dataset.id); if (!it) return
   if (it.slot === 'emote') { avatar.play(it.look.anim); stickerPop(it); return toggleEmote(it) }
   if ((it.slot === 'winfx' || it.slot === 'allinfx') && !it.look.pic) fx.play(it.look, RAR[it.rarity])
@@ -190,7 +195,8 @@ function toggleEmote(it) {
   if (i >= 0) cur.splice(i, 1); else { if (cur.length >= 4) cur.shift(); cur.push(it.id) }
   trial.emotes = cur; list()
 }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.c; list() })
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const near = NEAR[tab]; tab = b.dataset.c; list(); if (near || NEAR[tab]) { scene.focus(NEAR[tab]); kick() } })
+const NEAR = { watches: { top: .93, bot: .66, yaw: -.95 }, pins: { top: 1.19, bot: .87, yaw: -.3 } }   // 手首と胸へ寄る
 $('stations').innerHTML = Object.entries(STATIONS).map(([k, s]) => '<button data-k="' + k + '"' + (k === 'avatar' ? ' class="on"' : '') + '>' + s.label + '</button>').join('')
 $('stations').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openStation(b.dataset.k) })
 
@@ -226,7 +232,7 @@ $('save').onclick = async () => {
 $('reset').onclick = () => {
   // 初期装備: 初期配布のアイテムに戻す(試着の状態になるので、装備するで確定)
   const st = catalog.starters
-  trial = { avatar: saved.avatar, outfit: st.outfit[0], hair: st.hair[0], hat: null, eyewear: null, watch: null, ring: null, gloves: null, cuffs: null }
+  trial = { avatar: saved.avatar, outfit: st.outfit[0], hair: st.hair[0], hat: null, eyewear: null, watch: null, ring: null, pin: null, gloves: null, cuffs: null }
   for (const it of catalog.items) if (it.starter && ['frame', 'chips', 'cards', 'table', 'nameplate', 'title', 'background', 'winfx', 'allinfx', 'shoes'].includes(it.slot) && !trial[it.slot]) trial[it.slot] = it.id
   wear(current()); list()
 }
