@@ -216,7 +216,7 @@ export class Store {
       return { chips, ...(today && { today: WALLET.login }) }
     })
   }
-  // 支払い(参加費)。残高が足りなければ ok:false。同じ ref は1回だけ
+  // 支払い。大会は参加無料になり、今これを使う所はない(前の参加費の記録と払い戻しの試験に使う)。残高が足りなければ ok:false。同じ ref は1回だけ
   async debit(playerId, amount, ref, kind = 'entry', event = null) {
     await this.wallet(playerId)
     return this.tx(async c => {
@@ -257,7 +257,7 @@ export class Store {
       return true
     })
   }
-  // 起動時: 精算されていない大会(再起動で消えた大会)の参加費を払い戻す。走っている大会がない起動直後にだけ呼ぶ
+  // 起動時: 参加費があった時の大会で、精算されていない物(再起動で消えた大会)の参加費を払い戻す。参加無料の大会には kind='entry' の記録がないので関係しない。走っている大会がない起動直後にだけ呼ぶ
   async refundOrphans(before = new Date()) {
     const r = await this.q(`select t.player_id,t.amount,t.ref,t.event from wallet_transactions t
       where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event and s.entries>0)
@@ -270,6 +270,16 @@ export class Store {
     }
     return n
   }
+
+  // NOIR 9 の大会(参加無料)に出た記録。始まった時に全員分を入れる(同じ大会は1人1件)
+  async enterRun(run, pids) { if (pids.length) await this.q('insert into tourney_entries(event,player_id) select $1,unnest($2::bigint[]) on conflict do nothing', [run, pids]) }
+  // 今日(日本時間)出た回数。途中で止まった大会は数えない
+  async runsToday(playerId, now = Date.now()) {
+    const day = new Date(jstDay(now) + 'T00:00:00+09:00')
+    return (await this.q("select count(*)::int n from tourney_entries e where e.player_id=$1 and e.created_at>=$2 and not exists (select 1 from admin_settings a where a.key='tourney:'||e.event and a.value->>'state'='stopped')", [playerId, day])).rows[0].n
+  }
+  // 起動時: 前のサーバーで始まったまま終わらなかった、参加無料の大会に「止まった」印を付ける。チップは動かさない
+  async stopRuns(before = new Date()) { return (await this.q(`update admin_settings set value=value||'{"state":"stopped"}' where key like 'tourney:%' and value->>'free'='true' and value->>'state'='started' and updated_at<$1`, [before])).rowCount }
 
   // 運営の設定(admin_settings)。大会の予定表に使う
   async setting(key) { return (await this.q('select value from admin_settings where key=$1', [key])).rows[0]?.value ?? null }

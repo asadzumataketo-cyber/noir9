@@ -208,4 +208,14 @@ create table if not exists daily_progress (
   last text not null default ''    -- 最後に数えた対戦(同じ対戦を2回数えない)
 );
 `],
+  // NOIR 9 の大会(参加無料)に出た記録。1日の回数を数えるのに使う。保有チップの表と前の参加費の記録には触らない
+  ['006_tourney_entries', `
+create table if not exists tourney_entries (
+  event text not null,             -- 大会1回ごとの番号
+  player_id bigint not null references players(id),
+  created_at timestamptz not null default now(),
+  primary key (event, player_id)
+);
+create index if not exists tourney_entries_player on tourney_entries(player_id, created_at);
+`],
 ]
