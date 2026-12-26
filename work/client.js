@@ -277,6 +277,10 @@ function join(code=''){
  $('code').value=code;$('enter').onclick=()=>{let id=$('code').value.trim().toUpperCase();history.replaceState(null,'','/');connect({cmd:'join',id})}
 }
 $('join').onclick=()=>join()
+import { openClub, inviteButtons, installInviteLinks } from './social/panel.mjs'
+$('socialHub').onclick=()=>openClub({join})
+const canOpenInvite=()=>!s&&!sessionStorage.seat&&!modal.open&&!document.querySelector('[data-noir-club]')?.shadowRoot?.querySelector('dialog[open]')
+installInviteLinks(code=>{if(canOpenInvite())join(code)},tag=>{if(canOpenInvite())openClub({join,tag})})
 $('invite').onclick=()=>{
  if(s.t?.official){let t=s.t;return dialog('<h2>'+esc(t.name)+'　<small>'+esc(t.kind)+'</small></h2><p>参加費　'+chips(t.buyIn)+'チップ<br>賞金の総額　'+(t.spin?'<b>'+chips(t.spin.total)+'</b>(×'+t.spin.m/10+')　'+prizeTxt(t):'始まる時にルーレットで決まります')+'<br>配り方　'+esc(t.split)+'</p>'+trialTxt(t)+(t.started?'':'<p>'+seatTxt(t)+'。</p>')+'<button id="exit">'+(t.started?'退席する(参加費は戻りません)':'やめる'+(t.trial?'':'(参加費は全部戻ります)'))+'</button>'),$('exit').onclick=leave}
  let url=server().http+'/#'+(s.t?.code||s.id)
@@ -284,6 +288,7 @@ $('invite').onclick=()=>{
  $('exit').onclick=leave
  if(s.priv){
  QR.toCanvas($('qr'),url)
+ inviteButtons($('copy'), s.t?.code||s.id)
  $('send').onclick=async()=>{if(!await shareInvite(url,s.t?.code||s.id))$('copy').click()}
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);txt('copy','コピーしました')}catch{let r=document.createRange();r.selectNodeContents($('share'));getSelection().removeAllRanges();getSelection().addRange(r);txt('copy','選択したURLを長押しでコピー')}}
  }

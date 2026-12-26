@@ -208,4 +208,31 @@ create table if not exists daily_progress (
   last text not null default ''    -- 最後に数えた対戦(同じ対戦を2回数えない)
 );
 `],
+  ['100_profiles', `
+create table if not exists social_profiles (
+ player_id bigint primary key references players(id), tag text unique not null,
+ show_activity boolean not null default false, renamed_at timestamptz,
+ requested_at timestamptz, invited_at timestamptz, reported_at timestamptz
+);
+`],
+  ['101_friends', `
+create table if not exists social_links (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ accepted boolean not null default false, primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+create table if not exists social_invites (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ code text not null, expires_at timestamptz not null, primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+`],
+  ['102_reports_blocks', `
+create table if not exists social_blocks (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+create table if not exists social_reports (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ reason text not null, reported_at timestamptz not null default now(), primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+`],
 ]

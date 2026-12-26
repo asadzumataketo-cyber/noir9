@@ -15,6 +15,7 @@
 //   POST /api/shop/ready {birth?} | shop/purchase {jws} | apple/link・apple/login {token,nonce} | account/delete {confirm}
 //   POST /api/apple/notifications Apple からの返金の知らせ(署名を確かめる。合言葉は要らない)
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
+import { handleSocial } from './social/server.mjs'
 import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
 
@@ -93,6 +94,8 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
       const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
       const user = await store.auth(auth)
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
+      if (path.startsWith('/api/social/') || path.startsWith('/api/profile/'))
+        return handleSocial({ store, shop, user, auth, method: req.method, path, body, send })
       if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); return send(200, { ...await store.me(user), wallet: await store.wallet(user.id) }) }
       // 保有チップ(ゲーム内通貨)の残高。読むたびに1日1回の補充を確かめる
       if (path === '/api/wallet' && req.method === 'GET') return send(200, { ...await store.wallet(user.id), ...(user.admin && { admin: true }) })

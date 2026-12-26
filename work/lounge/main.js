@@ -10,6 +10,8 @@ import { StillLife, FxPreview } from './props.js'
 import { chairStyle } from './fabric.js'
 import { initMobile, server, renderScale, level } from '../mobile.mjs'
 import { keepGear } from '../season/link.mjs'
+import { changeSession } from '../account/session.mjs'
+import { bindAccount } from '../account/entry.mjs'
 import { apple, canApple, leave } from '../shop/client.mjs'
 
 initMobile()
@@ -236,32 +238,45 @@ $('account').onclick = accountDialog
 
 // --- アカウント ---
 function dialog(html) { const d = $('modal'); d.innerHTML = html; if (!d.open) d.showModal(); return d }
+function accountNotice(message) {
+  const d = $('modal')
+  if (!d.open) return toast(message)
+  let note = d.querySelector('#account-note')
+  if (!note) {
+    note = document.createElement('p')
+    note.id = 'account-note'
+    note.setAttribute('role','status')
+    d.append(note)
+  }
+  note.textContent = message
+  note.scrollIntoView({block:'nearest'})
+}
 function accountDialog() {
   if (offline) return dialog('<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x">閉じる</button>').querySelector('#x').onclick = () => $('modal').close()
   const d = dialog('<h2>アカウント</h2><p>名前: <b>' + esc(me.name) + '</b>　所持アイテム ' + me.inventory.length + ' 種</p>' +
     '<p>別の端末で同じアカウントを使うときは、引き継ぎコードを作って、もう一方の端末のラウンジで入力します(10分間・1回だけ有効)。</p>' +
     '<button id="mk">引き継ぎコードを作る</button><p id="code"></p><div class="row"><input id="in" maxlength="8" placeholder="コードを入力" autocomplete="off"><button id="go">この端末で使う</button></div>' +
-    (canApple() ? '<div class="row"><button id="apl"> Apple で守る</button><button id="apb">前のアカウントに戻る</button></div>' : '') + '<div class="row"><button id="bye">退会する</button><button id="x">閉じる</button></div>')
-  if (canApple()) {
-    d.querySelector('#apl').onclick = async () => { const r = await apple('link'); toast(r.linked ? '端末をなくしても、Apple でサインインすれば戻せます' : r.other ? 'この Apple は、別のアカウントとつながっています。「前のアカウントに戻る」を押すと、そちらに切り替わります' : r.error || 'やめました') }
-    d.querySelector('#apb').onclick = async () => { const r = await apple('login'); r.token ? location.reload() : toast(r.error || 'やめました') }
-  }
+    '<p id="account-state" role="status">連携状態を確認中…</p>' +
+    (canApple() ? '<div class="row"><span><button id="apl" hidden>Appleと連携する</button></span><span><button id="apb" hidden>Appleで切り替える</button></span><span><button id="signout" hidden>ログアウト</button></span></div>' : '') + '<div class="row"><button id="bye">退会する</button><button id="x">閉じる</button></div>')
+  bindAccount(d, api, accountNotice)
   d.querySelector('#bye').onclick = byeDialog
   d.querySelector('#x').onclick = () => d.close()
-  d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '引き継ぎコード: <b class="big">' + esc(r.code) + '</b>' } catch (e) { toast(e.message) } }
+  d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '引き継ぎコード: <b class="big">' + esc(r.code) + '</b>' } catch (e) { accountNotice(e.message) } }
   d.querySelector('#go').onclick = () => redeem(d.querySelector('#in').value.trim())
 }
 // 退会: 何が消えるかを見せてから
 function byeDialog() {
-  const d = dialog('<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号が消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="yes">すべて消して退会する</button><button id="x" class="gold">やめる</button>')
+  const d = dialog('<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号、フレンドや招待などの交流データが消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="yes">すべて消して退会する</button><button id="x" class="gold">やめる</button>')
   d.querySelector('#x').onclick = () => d.close()
-  d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); location.href = srv.app ? 'index.html' : '/' } catch (e) { toast(e.message); b.target.disabled = false } }
+  d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); sessionStorage.removeItem('seat'); location.href = srv.app ? 'index.html' : '/' } catch (e) { accountNotice(e.message); b.target.disabled = false } }
 }
 async function redeem(code) {
+  const previous = token || ''
+  if (previous && !confirm('今のデータから切り替えます。Apple未連携で引き継ぎコードもない場合、今のデータに戻れません。続けますか？')) return
   try {
     const r = await fetch(srv.http + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error); return j })
-    token = r.token; LS.noirToken = token; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
-  } catch (e) { toast(e.message) }
+    changeSession(r.token, previous); token = r.token; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
+  } catch (e) { accountNotice(e.message) }
 }
 // 初回: 仮面と衣装を選ぶ(全員が同じ見た目にならないように)。髪型は仮面で見えないので聞かず、最初の1つを持ち物に入れておく
 function onboarding() {
@@ -269,12 +284,22 @@ function onboarding() {
   const ch = { ...catalog.starters }, sel = { avatar: ch.avatar[0], outfit: ch.outfit[0], hair: ch.hair[0] }
   ch.avatar = MASKS.map(m => ch.avatar.find(id => maskOf(L(id)) === m)).filter(Boolean)
   const row = (slot, n) => '<div class="pickrow"><p>' + n + '</p><div class="pick" data-s="' + slot + '">' + ch[slot].map(id => tile(sel[slot] === id ? ' on' : '', 'data-id="' + id + '"', thumb(byId.get(id)), slot === 'avatar' ? MASK_NAMES[maskOf(L(id))] : byId.get(id).name)).join('') + '</div></div>'
-  const d = dialog('<h2>ようこそ、NOIR 9 のラウンジへ</h2>' + '<div class="picks">' + row('avatar', '仮面') + row('outfit', '衣装') + '</div><button id="ok" class="gold">この見た目で始める</button><button id="have">引き継ぎコードを持っている</button>')
+  const d = dialog('<h2>ようこそ、NOIR 9 のラウンジへ</h2>' + '<div class="picks">' + row('avatar', '仮面') + row('outfit', '衣装') + '</div><button id="ok" class="gold">ゲストで始める</button>' + (canApple() ? '<button id="recover" style="background:#fff;color:#000;min-height:44px">Appleでサインイン</button><p>以前のデータに戻ります。初めての方はゲストで始め、アカウント画面でAppleと連携してください。</p>' : '') + '<button id="have">引き継ぎコードを持っている</button>')
   const preview = () => { saved = { ...saved, ...sel }; wear(saved) }
   d.onclick = e => { const b = e.target.closest('.pick button'); if (!b) return; sel[b.parentElement.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); preview() }
+  const lock = value => d.querySelectorAll('button').forEach(b => b.disabled = value)
+  if (canApple()) d.querySelector('#recover').onclick = async () => {
+    lock(true)
+    try {
+      const r = await apple('login')
+      if (r.token) location.reload()
+      else accountNotice(r.error || 'サインインをやめました')
+    } finally { lock(false) }
+  }
   d.querySelector('#ok').onclick = async () => {
-    try { const r = await api('register', { picks: sel }); token = r.token; LS.noirToken = token; d.close(); start(r.me); toast('アカウントを作りました') }
-    catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else toast(e.message) }
+    lock(true)
+    try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; d.close(); start(r.me); toast('アカウントを作りました') }
+    catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else accountNotice(e.message) } finally { lock(false) }
   }
   d.querySelector('#have').onclick = () => { const x = dialog('<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード"><button id="go" class="gold">この端末で使う</button><button id="back">戻る</button>'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = onboarding }
   preview()
@@ -298,7 +323,10 @@ function start(m) {
 ;(async () => {
   try { catalog = await api('catalog') } catch { $('who').textContent = 'サーバーにつながりません'; return }
   byId = new Map(catalog.items.map(i => [i.id, i]))
-  if (!token) return onboarding()
+  if (!token) {
+    onboarding()
+    return
+  }
   try { start(await api('me')) }
   catch (e) {
     if (e.status === 401) { token = null; delete LS.noirToken; return onboarding() }
