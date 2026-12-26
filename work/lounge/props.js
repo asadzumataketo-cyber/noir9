@@ -21,7 +21,7 @@ export class StillLife {
   rim(m, url, part, eq) {
     const k = url + eq.chips, plain = tex(url)
     if (cache.has(k)) { m.map = cache.get(k); return }
-    const t = loader.load(url, () => chipEdge(t, part, () => { cache.set(k, t); if (this.edge === eq.chips) m.map = t }, eq)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; m.map = plain
+    const t = loader.load(url, () => chipEdge(t, part, () => { cache.set(k, t); if (this.edge === eq.chips) { m.map = t; this.changed?.() } }, eq)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; m.map = plain
   }
   make() {
     this.made = true; this.chipMats = []

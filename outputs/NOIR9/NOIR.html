@@ -316,6 +316,10 @@ dialog.side #qr{max-width:30dvh}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mgrid button{margin:0;min-height:max(64px,19dvh);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:8px 12px;text-align:left}
 .mgrid b{font-size:1.05em;color:#f3dcaa;font-weight:700}.mgrid small{font-size:.8em;line-height:1.3}
+/* AIのプレイヤーは、通常のBOTも練習のAIも、名前の横にいつも「AI」と出す(本人 Dec 26)。手番・離席・勝ちの表示は下の行に出るので重ならない */
+.seat .aitag{display:inline-block;margin-left:.35em;padding:0 .35em;border:1px solid #9fd6ff99;border-radius:4px;font:700 .72em/1.35 system-ui,sans-serif;font-style:normal;letter-spacing:.04em;color:#bfe6ff;background:#0d1c26cc;vertical-align:.12em}
+/* 長い名前は省いて「…」にし、AIの印が隣の席の名札に重ならないようにする */
+.seat .nm{display:inline-block;max-width:6.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 /* 本人の制作計画01・DESIGN.md の新しいホーム(横画面)。色: 文字 #FFF8EA / アクセント #E4C490 / パネル #141517 / 主操作はパール / 副操作はガラス。
    書体: ロゴ Cinzel 600、英字と金額 Oswald 600、和文はヒラギノ角ゴ・Noto Sans JP。押下は 90ms で 98%、離して 150ms で戻す */
 @font-face{font-family:Cinzel;src:url(art/font-cinzel.woff2) format('woff2');font-weight:400 900;font-display:swap}
