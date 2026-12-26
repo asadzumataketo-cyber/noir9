@@ -197,4 +197,46 @@ create table if not exists player_identities (
   primary key (provider, subject), unique (provider, player_id)
 );
 `],
+  // 毎日の課題の進み(daily.mjs)。1人1行で、日が変わると同じ行を使い回す。もらったチップは wallet_transactions に残る
+  ['005_daily_progress', `
+create table if not exists daily_progress (
+  player_id bigint primary key references players(id),
+  day text not null,               -- 'YYYY-MM-DD'(日本時間)
+  hands int not null default 0,
+  won boolean not null default false,
+  mode boolean not null default false,
+  last text not null default ''    -- 最後に数えた対戦(同じ対戦を2回数えない)
+);
+`],
+  ['100_profiles', `
+create table if not exists social_profiles (
+ player_id bigint primary key references players(id), tag text unique not null,
+ show_activity boolean not null default false, renamed_at timestamptz,
+ requested_at timestamptz, invited_at timestamptz, reported_at timestamptz
+);
+`],
+  ['101_friends', `
+create table if not exists social_links (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ accepted boolean not null default false, primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+create table if not exists social_invites (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ code text not null, expires_at timestamptz not null, primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+`],
+  ['102_reports_blocks', `
+create table if not exists social_blocks (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+create table if not exists social_reports (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ reason text not null, reported_at timestamptz not null default now(), primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+`],
+  ['103_report_review', `
+alter table social_reports add column if not exists reviewed_at timestamptz;
+alter table social_reports add column if not exists reported_name text;
+`],
 ]

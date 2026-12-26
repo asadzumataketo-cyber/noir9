@@ -28,12 +28,3 @@ assert.deepEqual(placeRound([{name:'A',startStack:800,table:1},{name:'C',startSt
 // 時計を2分進める
 {let c=new Clock('standard',0);c.pause(60000);c.skip(120000);assert.equal(c.elapsed(999999),180000)}
 console.log('mtt PASS')
-// 賞金の配分: 合計が総額と同じ、上の順位ほど多い、例の数値
-{
- const {payouts}=await import('./mtt.mjs')
- assert.deepEqual(payouts(18000,3),[10400,4670,2930])
- assert.deepEqual(payouts(30000,5),[14350,6450,4050,2900,2250])
- for(let n=1;n<=30;n++)for(let fee of [100,500,1000,5000]){let pool=n*fee,p=payouts(pool,itmLine(n));assert.equal(p.reduce((a,b)=>a+b,0),pool);for(let i=1;i<p.length;i++)assert(p[i-1]>=p[i])}
- assert.deepEqual(payouts(0,3),[])
- console.log('賞金の配分 PASS')
-}

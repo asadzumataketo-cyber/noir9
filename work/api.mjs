@@ -6,13 +6,16 @@
 //   POST /api/equip {change}     装備の変更(試着はブラウザ内だけで、確定したときにここへ送る)
 //   POST /api/avatar {settings}  顔・肌・髪色・体型など
 //   GET  /api/wallet             保有チップ(ゲーム内通貨)の残高
+//   GET・POST /api/tourneys      NOIR 9 が開く大会の予定(運営のアカウント players.is_admin だけ。official.mjs)
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
+//   GET  /api/daily              毎日の課題3つの進み(daily.mjs)
 //   GET  /api/season             シーズンの段階・課題の一覧・報酬(正解は送らない)。/api/season/q?id=M18 は出題1問
 //   POST /api/season/answer {id,choice} | wear {item,off} | seen
 //   POST /api/shop/ready {birth?} | shop/purchase {jws} | apple/link・apple/login {token,nonce} | account/delete {confirm}
 //   POST /api/apple/notifications Apple からの返金の知らせ(署名を確かめる。合言葉は要らない)
 // 認証は Authorization: Bearer <token>(token は登録時に端末へ渡し、端末だけが持つ)
+import { handleSocial } from './social/server.mjs'
 import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
 
@@ -34,7 +37,7 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin, book = null, shop = null }) {
+export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
@@ -65,6 +68,11 @@ export function createApi({ store, catalog, allowOrigin, book = null, shop = nul
     if (origin && !allowOrigin(origin, req)) return send(403, { error: 'origin' })
     if (limited(clientIp(req), path)) return send(429, { error: '少し時間をおいてください' })
     if (path === '/api/catalog' && req.method === 'GET') return send(200, publicItems)
+    // 毎日の課題。アカウントがない人には課題の内容だけ返す
+    if (daily && path === '/api/daily' && req.method === 'GET') {
+      try { const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), id = store ? token && (await store.auth(token))?.id : trialKey(token); if (store && id) await store.wallet(id); return send(200, await daily.view(id)) }
+      catch (e) { console.warn('NOIR daily', e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
+    }
     if (book && path.startsWith('/api/season')) return season(req, path, send)
     if (!store) return send(503, { error: 'アカウントの保存先が設定されていません', offline: true })
     let body = {}
@@ -86,9 +94,17 @@ export function createApi({ store, catalog, allowOrigin, book = null, shop = nul
       const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
       const user = await store.auth(auth)
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
+      if (path.startsWith('/api/social/') || path.startsWith('/api/profile/'))
+        return handleSocial({ store, shop, user, auth, method: req.method, path, body, send })
       if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); return send(200, { ...await store.me(user), wallet: await store.wallet(user.id) }) }
       // 保有チップ(ゲーム内通貨)の残高。読むたびに1日1回の補充を確かめる
-      if (path === '/api/wallet' && req.method === 'GET') return send(200, await store.wallet(user.id))
+      if (path === '/api/wallet' && req.method === 'GET') return send(200, { ...await store.wallet(user.id), ...(user.admin && { admin: true }) })
+      // 運営だけ: 大会の予定を見る・変える。運営でない人には、ないページと同じ答えを返す
+      if (path === '/api/tourneys' && user.admin && official) {
+        if (req.method === 'GET') return send(200, official.view())
+        const r = await official.admin(body)
+        return send(r.error ? 400 : 200, r)
+      }
       if (path === '/api/equip' && req.method === 'POST') {
         const r = await store.equip(user, body.change)
         return r.ok ? send(200, await store.me(user)) : send(400, { error: r.error })
