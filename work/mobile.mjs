@@ -29,6 +29,8 @@ function guess() {
 // 30fps を守る: 動いている間のコマの間隔を測り、画質「自動」のときは30を下回り続けたら1段下げる(高→中→低)。
 // 下げた段はこの端末に覚えておく(LS.noirAutoCap)。「高」「中」「低」を自分で選んだときは測るだけで変えない
 const ORDER = ['low', 'mid', 'high']
+// 遊ぶほど重くなる不具合(Dec 26 に直した)のせいで下がった段は、一度だけ忘れて測り直す
+if (LS.noirCapV !== '2') { delete LS.noirAutoCap; LS.noirCapV = '2' }
 let cap = ORDER.includes(LS.noirAutoCap) ? LS.noirAutoCap : 'high', sum = 0, count = 0, bad = 0
 export let fps = 0
 if (typeof window !== 'undefined') window.__noirFrames = () => ({fps, sum, count, bad, cap})
@@ -135,7 +137,7 @@ export function bindQuality(after) {
 }
 
 // アプリ版の端末機能(Capacitor のプラグイン)。ブラウザ版では何もしないか、ブラウザの機能で代わりにする。
-const plug = name => typeof window !== 'undefined' && window.Capacitor?.Plugins?.[name]
+export const plug = name => typeof window !== 'undefined' && window.Capacitor?.Plugins?.[name]
 export function haptic(kind = 'light') {
   try {
     const h = plug('Haptics')

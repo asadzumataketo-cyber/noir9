@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
 import {asset,level} from './mobile.mjs'
+import {backArt} from './season/gear.mjs'
 import {sfxAt,dealMode} from './audio.mjs'
 // 装備スキンの受け取り口(カード動作)。spin: フォールドの回転 rad/s(通常 6、ブーメラン 22)、curve: カーブ強度(通常 0、ブーメラン 3.5)
 export const cardSkin={spin:6,curve:0}
@@ -22,10 +23,11 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  for(let k of ['position','normal','uv']){let at=ex.attributes[k],n=at.itemSize;side.setAttribute(k,new T.BufferAttribute(at.array.slice(sg.start*n,(sg.start+sg.count)*n),n))}
  return mergeGeometries([side,front.toNonIndexed(),back.toNonIndexed()],true)})()
  // まとめ画像(13列×5行、行は♠♥♦♣と裏面、列は A23456789TJQK)を1枚読み、カードごとに切り出す
- const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}draw()},undefined,()=>{})
+ const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}hooks.upload?.(atlas);draw()},undefined,()=>{})
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8
  function cut(t,c){let col,row;if(c==='?'){col=0;row=4}else{col='A23456789TJQK'.indexOf(c[0]);row='♠♥♦♣'.indexOf(c[1])}if(col<0||row<0)return false
  t.repeat.set(1/13,1/5);t.offset.set(col/13,1-(row+1)/5);return true}
+ const fresh=[]   // 読み込めた札の絵。1コマに1枚ずつ差し替える(ショーダウンで何枚も一度に届いても、動きが止まらないように)
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
  const edge=new T.MeshStandardMaterial({color:0xf3e6cc,roughness:.6})
  function face(c){
@@ -47,11 +49,12 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  }
  })
  map.anisotropy=4
+ // まとめ画像は最初に1回だけ端末へ送り、写し(clone)では送り直さない(ショーダウンで約10MBを送り直して止まっていた)
  // デザインの画像があればそちらを使う(読み込み前は下のCanvasの絵、読み込み後に差し替え)
- let art=atlas.clone(),ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
+ let ver=atlas.source.version,art=atlas.clone();atlas.source.version=ver;let ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
  // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
- if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
+ if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(c==='?'&&backArt()||asset('art/cards/'+f+'.webp'),t=>{let put=()=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;};(t.image.decode?.()??Promise.resolve()).catch(()=>{}).then(()=>{fresh.push(put);draw()})},undefined,()=>{})}
  let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
@@ -156,10 +159,11 @@ w=w*w*(3-2*w)
  until=Math.max(until,performance.now()+ms)
  cancelAnimationFrame(raf);raf=requestAnimationFrame(step)
  }
- function step(t){draw();if(t<until)raf=requestAnimationFrame(step)}
+ function step(t){draw(t);if(t<until){cancelAnimationFrame(raf);raf=requestAnimationFrame(step)}}   // 描いている間に request() が次を予約していることがある。二重に回さない
  const qb=new T.Quaternion(),qh=new T.Quaternion(),AX=new T.Vector3(1,0,0),hinge=new T.Vector3()
  const plane=new T.Plane(new T.Vector3(0,1,0),-.13),ray=new T.Raycaster(),v=new T.Vector2(),target=new T.Vector3(),cv=new T.Vector3()
  function update(){
+ if(fresh.length){fresh.shift()();if(fresh.length)draw()}
  let rect=el.getBoundingClientRect()
  if(!rect.width)return
  let cam=hooks.cam||cam0;cam.updateMatrixWorld()
@@ -259,6 +263,7 @@ w=w*w*(3-2*w)
  window.__noirPeek=v=>{peek.goal=peek.amt=v;peek.key=main.dataset.hand;request(200)}
  window.__noirCards=()=>{let out=[],q=new T.Vector3(),R=el.getBoundingClientRect(),c=hooks.cam||cam0,add=(o,id)=>{if(!o.visible)return;o.updateWorldMatrix(true,true);let g=o.geometry||null,b=[1e9,1e9,-1e9,-1e9];o.traverse(m=>{let p=m.geometry?.attributes.position;if(!p)return;for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).project(c);let x=R.left+(q.x+1)/2*R.width,y=R.top+(1-q.y)/2*R.height;b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}});out.push({id,b:b.map(Math.round)})}
  for(let p of pieces.values())add(p.o,p.id);hand3.each?.(m=>add(m,'hand'));if(guard.visible)add(guard,'hand');return out}
+ hooks.warm=()=>hand3.warm()   // のぞく動きの材質を先に用意する
  hooks.open=()=>{let now=performance.now(),t=0;for(let p of pieces.values())if(p.id==='board')t=Math.max(t,p.start+(p.peel?1500:450)-now);return t}   // 場の札が全部開くまでの残り(ミリ秒)
  main.boardOpenIn=hooks.open   // 試験(leaktest.mjs)からも見る
  hooks.map=c=>face(c).map;hooks.tilt=BOARD_TILT

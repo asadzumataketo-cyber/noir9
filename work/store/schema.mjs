@@ -140,4 +140,61 @@ create table if not exists tourney_settlements (
 `],
   // BOT の戦績と成長(bots/growth.mjs)。列を足すだけで、今のデータは消さない
   ['002_bot_growth', `alter table bot_profiles add column if not exists growth jsonb not null default '{}'::jsonb;`],
+  // シーズンのパスと会員番号(season/book.mjs)。表と列を足すだけで、今のデータは消さない
+  ['003_season_pass', `
+create table if not exists season_players (
+  season_id text not null,         -- 'YYYY-MM'(日本時間の月)
+  player_id bigint not null references players(id),
+  carry int not null default 0,    -- 次の段階までに遊んだ回数(0〜2)
+  seen text[] not null default '{}', -- 受け取りの画面を見せた報酬
+  created_at timestamptz not null default now(),
+  primary key (season_id, player_id)
+);
+-- 済んだ課題。1つ = 1段階。(シーズン, 本人, 課題) で一意なので、同じ課題を2回数えない
+create table if not exists season_clears (
+  season_id text not null,
+  player_id bigint not null references players(id),
+  mission text not null,
+  source text not null,            -- answer(自分で解いた) / hands(卓で3回遊んだ)
+  created_at timestamptz not null default now(),
+  primary key (season_id, player_id, mission)
+);
+-- 進みに数えた対戦。同じ対戦を2回数えない(1人1シーズンで多くても150行)
+create table if not exists season_hands (
+  season_id text not null,
+  player_id bigint not null references players(id),
+  hand text not null,
+  primary key (season_id, player_id, hand)
+);
+-- 買った物の記録。transaction_id は店(Apple)の番号で、1つの買い物は1件だけ
+create table if not exists purchases (
+  transaction_id text primary key,
+  store text not null,             -- apple
+  environment text not null,       -- Production / Sandbox
+  player_id bigint not null references players(id),
+  product_id text not null,
+  season_id text not null,
+  status text not null default 'active',   -- active / refunded
+  purchased_at timestamptz not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists purchases_player on purchases(player_id, season_id);
+-- 会員番号: 始めた順。消えた人の番号も使い回さない
+create table if not exists counters (name text primary key, value bigint not null);
+alter table players add column if not exists member_no bigint unique;
+update players p set member_no=n.no from (select id,row_number() over(order by created_at,id) no from players) n where p.id=n.id and p.member_no is null;
+insert into counters(name,value) select 'member_no',coalesce(max(member_no),0) from players on conflict(name) do nothing;
+`],
+  // 買い物の値段と返金の順番、生まれた年と月(上限のため1回だけ聞く)、Apple とのつながり(番号はハッシュだけ)
+  ['004_shop_identity', `
+alter table purchases add column if not exists price int not null default 0;
+alter table purchases add column if not exists noticed_at timestamptz;
+create table if not exists buyer_births (player_id bigint primary key references players(id), birth text not null, created_at timestamptz not null default now());
+create table if not exists player_identities (
+  provider text not null, subject text not null,
+  player_id bigint not null references players(id),
+  created_at timestamptz not null default now(),
+  primary key (provider, subject), unique (provider, player_id)
+);
+`],
 ]
