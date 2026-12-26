@@ -18,6 +18,13 @@ const H = CHIP.H * U, R = CHIP.R * U, DEG = Math.PI / 180, PRE = 'mixamorig', TU
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), flip = q => { q.y *= -1; q.z *= -1; return q }, yaw = a => Q().setFromAxisAngle(UP, a), v0 = V(), v1 = V(), v2 = V(), q0 = Q(), q1 = Q(), q2 = Q()
 const herm = (o, a, va, b, vb, h, u) => { const w = u * u, k = w * u; return o.copy(a).multiplyScalar(2 * k - 3 * w + 1).addScaledVector(va, (k - 2 * w + u) * h).addScaledVector(b, 3 * w - 2 * k).addScaledVector(vb, (k - w) * h) }
 
+// 材質 m0 を写して色を付ける。R・L は右手・左手の色(null なら元の色)。左右で違う時は、頂点の色で塗り分ける(1つの面のまま、描く回数は増えない)
+export function tint(o, m0, R, L) {
+  const m = m0.clone(); m.name = m0.name; if (R === L) { if (R) m.color.set(R); return m }
+  const n = o.geometry.attributes.position.count, w = new Float32Array(n * 3), c = [R, L].map(x => new T.Color().set(x ?? m0.color)); for (let i = 0; i < n; i++) c[i < n / 2 ? 0 : 1].toArray(w, i * 3)   // 前の半分が右手、後ろの半分が鏡に映した左手
+  o.geometry.setAttribute('color', new T.BufferAttribute(w, 3)); m.color.setRGB(1, 1, 1); m.vertexColors = true; return m
+}
+
 export class HeroArms {
   // scene: 読み込んだ腕、K: 会場の1mが卓の何単位か、dress(mesh): 材質と影を決める
   constructor(scene, K, dress = () => {}) {

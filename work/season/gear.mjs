@@ -20,11 +20,11 @@ export function chipEdge(tex, part, done) {
   loaded[u].then(over => { const im = tex.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.drawImage(over, 0, 0, c.width, c.height); tex.image = c; tex.needsUpdate = true; done(tex) }, () => done(tex))
 }
 
-// 手袋と袖口: 自分の腕の材質の色を変える。part = Kidskin(手袋) / Dye_suit(袖) / Cotton(袖口の布)
+// 手袋と袖口: 自分の腕の材質の色を変える。part = Kidskin(手袋) / Dye_suit(上着の袖) / Cotton(袖口。シャツの見える所)。side = R / L(左右で違う色を返してよい)
 export function armColor(part, side) {
   const g = gear()
   if (part === 'Kidskin') return g.gloves === 'gloves.s1-wine' ? '#4a0a18' : g.gloves === 'gloves.s1-half' && side === 'L' ? '#e9e2d2' : null
-  if (part === 'Dye_suit') return g.cuffs === 'cuffs.s1-ivory' ? '#d8c8a6' : null
+  if (part === 'Cotton') return g.cuffs === 'cuffs.s1-ivory' ? '#d8c8a6' : null
   return null
 }
 
