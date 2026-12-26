@@ -15,7 +15,7 @@ const K = Object.keys(NAMES), N = +process.argv[2] || 1_000_000, here = p => fil
 assert.equal(GRADES.length, 7); if (OPEN) { assert(ODDS && GIVE, 'OPEN にするのは、中身と配り方が決まってから'); build(ODDS); giveRule(GIVE) }
 
 // ── 表 ── 比べる案と、決まった表
-const sets = { ...Object.fromEntries(Object.entries(PLANS).map(([k, p]) => ['案' + k, p])), ...(ODDS && { 今の表: { odds: ODDS } }) }
+const sets = { ...Object.fromEntries(Object.entries(PLANS).map(([k, p]) => ['案' + k, p])), ...(ODDS && { 今の表: { odds: ODDS, avg: { COMMON: 5, RARE: 15, EPIC: 40, LEGENDARY: 90, MYTHIC: 250 } } }) }
 for (const [name, p] of Object.entries(sets)) {
   const t = build(p.odds), view = shown(t)
   for (const k of K) {
