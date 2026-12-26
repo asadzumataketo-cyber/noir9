@@ -1,42 +1,47 @@
 // NOIR 9(運営)が開く大会。1卓だけの大会で、9人卓・5人卓・3人卓。席がそろったら始まり、同じ種類の次の卓がすぐ開く(officialtest.mjs で検証)。
 // 遊ぶ人は一覧に載る大会を作れない(room.mjs で断る)。開く種類と時間を変えられるのは players.is_admin のアカウントだけ(api.mjs)。
 // 予定は admin_settings の 'tourney_schedule'、終わった大会の記録は 'tourney:コード' に1行ずつ置く(表の形は変えない)。
-import {chips} from './money.mjs'
-export const HOST='NOIR 9',BUYINS=[2e5,5e5,1e6,5e6,1e7,5e7,1e8],SIZES=[3,5,9]   // 参加費7種類と卓の人数は本人が決めた(2026-12-26)
+// 参加は無料。大会の種類ごとに独立した番号(id)と基準額(base)を持ち、賞金の総額は基準額とルーレットだけで決まる。
+// 基準額・1日の回数・決まり(tourrules.mjs)のどれかが決まっていない間は、大会は開かず、一覧にも出ない。
+import {undecided} from './tourrules.mjs'
+export const HOST='NOIR 9',SIZES=[3,5,9],BASE={min:1e5,max:1e9,step:1e5},LIMIT=50,MAX_ROWS=24
+// 予定を置く場所。参加費があった時の予定('tourney_schedule')は読まず、消さずに残す
+export const PLAN_KEY='tourney_plan_free'
 // 卓の人数ごとの進み方(tourney.mjs の PRESETS)と、かかる時間の目安(分)
 export const FORM={3:{preset:'hyper',min:20},5:{preset:'hyper',min:30},9:{preset:'turbo',min:60}}
 const MIN=60000,DAY=864e5,JST=9*3600e3
 // 終わった卓は5分後に片付ける。1週間先までの予定を一覧に出す
 export const RULES={keep:5*MIN,ahead:7*DAY}
-// 開く種類と時間の案(本人の決定待ち)。ここにない組み合わせは閉じている。days は 0=日 〜 6=土、時刻は日本時間(to は 24:00 まで)
+// 最初の8種類の人数と時間(本人が 2026-12-26 に「8種類で入れる」)。基準額は本人が決めるまで空(null)。days は 0=日 〜 6=土、時刻は日本時間(to は 24:00 まで)
 const ALLDAY=[0,1,2,3,4,5,6]
 export const DEFAULT=[
- {size:3,buyIn:2e5,days:ALLDAY,from:'00:00',to:'24:00'},
- {size:3,buyIn:5e5,days:ALLDAY,from:'00:00',to:'24:00'},
- {size:3,buyIn:1e6,days:ALLDAY,from:'20:00',to:'24:00'},
- {size:3,buyIn:5e6,days:[0,6],from:'20:00',to:'24:00'},
- {size:5,buyIn:2e5,days:ALLDAY,from:'20:00',to:'24:00'},
- {size:5,buyIn:5e5,days:[0,5,6],from:'20:00',to:'24:00'},
- {size:9,buyIn:2e5,days:[0,6],from:'21:00',to:'23:00'},
- {size:9,buyIn:5e5,days:[0],from:'21:00',to:'23:00'},
-]
-export const keyOf=(size,buyIn)=>size+'x'+buyIn
+ {id:'k1',size:3,days:ALLDAY,from:'00:00',to:'24:00'},
+ {id:'k2',size:3,days:ALLDAY,from:'00:00',to:'24:00'},
+ {id:'k3',size:3,days:ALLDAY,from:'20:00',to:'24:00'},
+ {id:'k4',size:3,days:[0,6],from:'20:00',to:'24:00'},
+ {id:'k5',size:5,days:ALLDAY,from:'20:00',to:'24:00'},
+ {id:'k6',size:5,days:[0,5,6],from:'20:00',to:'24:00'},
+ {id:'k7',size:9,days:[0,6],from:'21:00',to:'23:00'},
+ {id:'k8',size:9,days:[0],from:'21:00',to:'23:00'},
+].map(r=>({base:null,...r}))
+export const isId=x=>typeof x==='string'&&/^k[1-9]\d{0,3}$/.test(x)
 const mins=t=>{let m=/^([01]\d|2[0-4]):([0-5]\d)$/.exec(t||'');return m&&+m[1]*60+ +m[2]<=1440?+m[1]*60+ +m[2]:-1}
 // 入力の確かめ。おかしければ null
 export function cleanRow(r){
- if(!r||typeof r!=='object'||!SIZES.includes(r.size)||!BUYINS.includes(r.buyIn))return null
+ let base=r?.base??null
+ if(!r||typeof r!=='object'||!isId(r.id)||!SIZES.includes(r.size)||base!==null&&!(Number.isInteger(base)&&base>=BASE.min&&base<=BASE.max&&base%BASE.step===0))return null
  let days=Array.isArray(r.days)?[...new Set(r.days)].sort():[],a=mins(r.from),b=mins(r.to)
  if(!days.length||!days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)||a<0||b<=a)return null
- return {size:r.size,buyIn:r.buyIn,on:r.on!==false,days,from:r.from,to:r.to}
+ return {id:r.id,size:r.size,base,on:r.on!==false,days,from:r.from,to:r.to}
 }
 export function cleanPlan(p){
  let map=new Map()
- for(let r of (Array.isArray(p?.rows)?p.rows:DEFAULT).map(cleanRow))if(r)map.set(keyOf(r.size,r.buyIn),r)
- return {rows:[...map.values()].sort((a,b)=>a.buyIn-b.buyIn||a.size-b.size)}
+ for(let r of (Array.isArray(p?.rows)?p.rows:DEFAULT).map(cleanRow))if(r)map.set(r.id,r)
+ let n=p?.limit;return {limit:Number.isInteger(n)&&n>=0&&n<=LIMIT?n:null,rows:[...map.values()].slice(0,MAX_ROWS)}
 }
 // その種類が now に開いていれば閉まる時刻、閉じていれば次に開く時刻(1週間先まで。なければ null)
 export function hours(r,now){
- if(!r.on)return {open:false,next:null}
+ if(!r.on||!r.base)return {open:false,next:null}
  let d0=Math.floor((now+JST)/DAY)*DAY,a=mins(r.from),b=mins(r.to),next=null
  for(let d=d0;d<=d0+7*DAY;d+=DAY){
   if(!r.days.includes(new Date(d).getUTCDay()))continue
@@ -47,18 +52,21 @@ export function hours(r,now){
  return {open:false,next}
 }
 
-// 進行役。make({size,buyIn,…}) は大会(room.mjs の Event)を作って返す。store は保存先(なければメモリだけで動く)。
+// 進行役。make({id,size,base}) は大会(room.mjs の Event)を作って返す。store は保存先(なければメモリだけで動く)。
 export class Official{
- constructor({make,store=null,plan=null,rules=RULES,log=()=>{}}){
-  Object.assign(this,{make,store,R:rules,log,open:new Map(),live:new Set(),ready:false})
+ constructor({make,store=null,plan=null,rules=RULES,ask=undecided(),log=()=>{}}){
+  Object.assign(this,{make,store,R:rules,ask,log,open:new Map(),live:new Set(),ready:false})
   this.plan=cleanPlan(plan);this.fixed=!!plan
  }
  // 起動時に1回、保存してある予定を読む。読めるまでは何も開かない
  async load(){
-  if(this.store&&!this.fixed){let saved=await this.store.setting('tourney_schedule');if(saved)this.plan=cleanPlan(saved)}
+  if(this.store&&!this.fixed){let saved=await this.store.setting(PLAN_KEY);if(saved)this.plan=cleanPlan(saved)}
   this.store?.pruneRuns?.().catch(()=>{})
   this.ready=true
  }
+ // 決まっていない事。1つでもあれば開かない
+ missing(){return [...(this.plan.limit===null?['1日に出られる回数']:[]),...this.ask]}
+ hours(r,now){return this.missing().length?{open:false,next:null}:hours(r,now)}
  tick(now=Date.now()){
   if(!this.ready)return
   for(let ev of this.live){
@@ -66,37 +74,52 @@ export class Official{
    if(ev.over&&!ev.endAt){ev.endAt=now;this.record(ev,'done')}
    if(ev.endAt&&now-ev.endAt>=this.R.keep)ev.close()
   }
-  let types=new Map(this.plan.rows.map(r=>[keyOf(r.size,r.buyIn),{r,...hours(r,now)}]))
+  let types=new Map(this.plan.rows.map(r=>[r.id,{r,...this.hours(r,now)}]))
   for(let [key,ev] of this.open){
    if(ev.closed){this.open.delete(key);continue}
-   if(!types.get(key)?.open){this.open.delete(key);ev.cancel('時間内に席がそろわなかったため、「'+ev.title+'」は始まりませんでした。参加費は全部戻しました。');continue}
+   let t=types.get(key)
+   if(!t?.open||t.r.base!==ev.base||t.r.size!==ev.size){this.open.delete(key);ev.cancel(t?.open?'大会の内容が変わりました。もう一度、一覧から選んでください。':'受付の時間が終わったため、「'+ev.title+'」は始まりませんでした。');continue}   // 受付中に基準額や人数が変わった卓は、始めずに開き直す
    if(ev.ready(now)&&ev.start(now)){this.open.delete(key);this.live.add(ev);this.record(ev,'started')}   // 次の卓は、すぐ下で開く
   }
-  for(let [key,t] of types)if(t.open){let ev=this.open.get(key);if(!ev)this.open.set(key,ev=this.make({size:t.r.size,buyIn:t.r.buyIn}));ev.until=t.until}
+  for(let [key,t] of types)if(t.open){let ev=this.open.get(key);if(!ev)this.open.set(key,ev=this.make({id:t.r.id,size:t.r.size,base:t.r.base}));ev.until=t.until}
  }
  // ルーレットの結果と順位の記録(参加者が決まって締めたあとの結果。あとから確かめられるように残す)
  record(ev,state){
   if(!this.store)return
-  let {slot,m,all,fees,total,prizes}=ev.spin||{}
-  this.store.markRun(ev.code,{state,size:ev.size,buyIn:ev.buyIn,at:ev.clock?.start,slot,m,all,fees,total,prizes,places:ev.places.map(p=>({place:p.place,name:p.name}))}).catch(e=>this.log('大会の記録に失敗',ev.code,e.message))
+  let {slot,m,all,total,prizes}=ev.spin||{}
+  this.store.markRun(ev.code,{state,free:true,id:ev.id,size:ev.size,base:ev.base,at:ev.clock?.start,slot,m,all,total,prizes,places:ev.places.map(p=>({place:p.place,name:p.name}))}).catch(e=>this.log('大会の記録に失敗',ev.code,e.message))
  }
  // 一覧に出す、今は閉じていて1週間のうちに開く種類
  soon(now=Date.now()){
   if(!this.ready)return []
-  return this.plan.rows.map(r=>({size:r.size,buyIn:r.buyIn,...hours(r,now)})).filter(t=>!t.open&&t.next&&t.next<=now+this.R.ahead).map(t=>({key:keyOf(t.size,t.buyIn),size:t.size,buyIn:t.buyIn,at:t.next})).sort((a,b)=>a.at-b.at||a.buyIn-b.buyIn)
+  return this.plan.rows.map(r=>({r,...this.hours(r,now)})).filter(t=>!t.open&&t.next&&t.next<=now+this.R.ahead).map(({r,next})=>({id:r.id,size:r.size,base:r.base,at:next})).sort((a,b)=>a.at-b.at||a.base-b.base)
+ }
+ // 今日あと何回出られるか。始まった大会(保存先の記録)と、ほかの種類で始まるのを待っている席を数える。決まりなしは Infinity
+ async left(pid,ev,now=Date.now()){
+  if(!this.plan.limit)return Infinity
+  let wait=[...this.open.values()].filter(e=>e!==ev&&!e.started&&e.players().some(p=>p.pid===pid&&!p.left)).length
+  let fresh=[...this.live].filter(e=>!e.recorded&&e.players().some(p=>p.pid===pid)).length   // 始まったばかりで、まだ記録していない大会
+  return this.plan.limit-wait-fresh-await this.store.runsToday(pid,now)
  }
  // ここから下は運営のアカウントだけ(確かめるのは api.mjs)
  view(now=Date.now()){
-  return {sizes:SIZES,buyIns:BUYINS,rows:this.plan.rows.map(r=>({...r,...hours(r,now),waiting:this.open.get(keyOf(r.size,r.buyIn))?.players().length||0,playing:[...this.live].filter(e=>e.size===r.size&&e.buyIn===r.buyIn&&!e.over).length}))}
+  return {sizes:SIZES,base:BASE,limit:this.plan.limit,max:LIMIT,ask:this.ask,missing:this.missing(),rows:this.plan.rows.map(r=>({...r,...this.hours(r,now),waiting:this.open.get(r.id)?.players().length||0,playing:[...this.live].filter(e=>e.id===r.id&&!e.over).length}))}
  }
+ // op:'row' 1種類を変える(id がなければ新しい種類を足す) / op:'limit' 1日に出られる回数(0=決まりなし)
  async admin(d,now=Date.now()){
   if(!this.ready)return {error:'予定を読み込めていません。時間をおいてください。'}
-  if(d.op!=='row')return {error:'操作が不正です。'}
-  let r=cleanRow(d.row);if(!r)return {error:'曜日と時間を確かめてください。'}
-  let plan=cleanPlan({rows:[...this.plan.rows,r]})   // 同じ種類は後の物で置き換わる
-  if(this.store)await this.store.saveSetting('tourney_schedule',plan)
-  this.plan=plan;this.log('運営の変更',keyOf(r.size,r.buyIn),r.on?r.days.join('')+' '+r.from+'-'+r.to:'お休み');this.tick(now)
+  let rows=this.plan.rows,limit=this.plan.limit,note
+  if(d.op==='limit'){if(!Number.isInteger(d.limit)||d.limit<0||d.limit>LIMIT)return {error:'回数は0から'+LIMIT+'までです。'};limit=d.limit;note='1日'+limit+'回'}
+  else if(d.op==='row'){
+   let add=d.row&&d.row.id==null,id=add?'k'+(1+Math.max(0,...rows.map(r=>+r.id.slice(1)))):d.row?.id,r=cleanRow({...d.row,id})
+   if(!r)return {error:'基準額・曜日・時間を確かめてください。基準額は10万単位です。'}
+   if(add?rows.length>=MAX_ROWS:!rows.some(x=>x.id===id))return {error:add?'種類は'+MAX_ROWS+'までです。':'その種類はありません。'}
+   rows=add?[...rows,r]:rows.map(x=>x.id===id?r:x);note=id+' '+r.size+'人卓 基準額'+(r.base??'なし')+' '+(r.on?r.days.join('')+' '+r.from+'-'+r.to:'お休み')
+  }else return {error:'操作が不正です。'}
+  let plan=cleanPlan({limit,rows})
+  if(this.store)await this.store.saveSetting(PLAN_KEY,plan)
+  this.plan=plan;this.log('運営の変更',note);this.tick(now)
   return this.view(now)
  }
 }
-export const titleOf=(size,buyIn)=>chips(buyIn)+'の大会'
+export const titleOf=size=>size+'人卓の大会'

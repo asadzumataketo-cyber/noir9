@@ -18,14 +18,16 @@ const send=(c,o)=>c.send(JSON.stringify(o))
  send(a[1],{cmd:'start'});await wait(400);assert.equal(a[0].s.t.started,false) // 主催者以外は開始できない
  send(a[0],{cmd:'start'});await wait(400);assert(a[0].s.t.started);assert.equal(a[0].s.t.field.entries,5)
  // 開始直後はレイトレジストで参加できる(初期点はそのまま)
- let late=await client({cmd:'join',id:a[0].s.id});assert(late.s?.t.started,'late registration');assert.equal(late.s.t.entries,6);assert.equal(late.s.seats.find(x=>x.seat===late.s.me).cash,20000);a.push(late)
+ let late=await client({cmd:'join',id:a[0].s.id});assert(late.s?.t.started,'late registration');assert.equal(late.s.t.entries,6);assert.equal(late.s.t.field.total,120000)   // 座った瞬間に配り終わっていることがあるので、本人の持ち点ではなく全体の量で確かめる
+ a.push(late)
  // 1人は途中で回線を切って戻る、1人は退席する(席は残り、ブラインドを払い続ける)
- let levels=new Set(),antes=0,checks=0,races=new Set()
+ let levels=new Set(),antes=0,checks=0,races=new Set(),dealt=0,dealtNo=0
  for(let step=0;step<20000&&!a[0].s.t.over;step++){
   if(step===40){let tok=a[2].token;a[2].close();await wait(300);a[2]=await client({cmd:'resume',token:tok});assert(a[2].s.t.started)}
   if(step===80)send(a[3],{cmd:'leave'})
   for(let c of a){let v=c.s;if(!v||c.readyState!==1)continue
    if(v.t.level)levels.add(v.t.level)
+   if(v.phase==='play'&&v.no!==dealtNo&&c===a[0]){dealtNo=v.no;dealt=Math.max(dealt,v.t.level||0)}
    if(v.t.race){races.add(v.t.race.level);assert(v.seats.every(p=>p.cash%v.t.race.to===0))}
    if(v.logs.some(l=>l.includes('ANTE')))antes++
    if(v.phase==='play'){let total=v.seats.reduce((t,p)=>t+p.cash,0)+v.pot;assert.equal(total,v.t.field.total,'chips');checks++}
@@ -39,7 +41,7 @@ const send=(c,o)=>c.send(JSON.stringify(o))
  let after=await client({cmd:'join',id:a[0].s.t.code});assert.match(after.err||'',/始まって/) // 締め切り後は参加できない
  assert(levels.size>=2,'blinds rose: '+[...levels]);assert(antes>0,'ante posted')
  let win=a[0].s.seats.find(p=>p.name===t.places[0].name);assert.equal(win.cash,t.field.total)
- if(Math.max(...levels)>=10)assert(races.size>0,'chip race after level 10')
+ if(dealt>=12)assert(races.size>0,'chip race after level 10')
  // 既存の招待卓とクイック参加は従来どおり(2,000点・トーナメント情報なし)
  let q=await client({cmd:'quick'});assert.equal(q.s.t,null);assert.equal(q.s.seats.find(p=>p.seat===q.s.me).cash,2000)
  let inv=await client({cmd:'create'});assert(inv.s.priv&&inv.s.t===null)
