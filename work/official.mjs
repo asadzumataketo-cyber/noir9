@@ -2,15 +2,20 @@
 // 遊ぶ人は一覧に載る大会を作れない(room.mjs で断る)。予定を変えられるのは players.is_admin のアカウントだけ(api.mjs)。
 // 予定は admin_settings の 'tourney_schedule'、各回の記録は 'tourney:回の名前' に1行ずつ置く(表の形は変えない)。
 import {PRESETS} from './tourney.mjs'
-export const HOST='NOIR 9',BUYINS=[0,500,1000,2000,5000]
+export const HOST='NOIR 9',BUYINS=[0,2e5,5e5,1e6,5e6,1e7,5e7,1e8]   // 参加費は本人が決めた7種類(2026-12-26)
 const MIN=60000,DAY=864e5,JST=9*3600e3
-// 受付は30分前から。4人に足りない時は10分だけ待つ。AIが入る回は6人までAIで埋める。終わった大会は10分後に一覧から消す
-export const RULES={open:30*MIN,wait:10*MIN,min:4,fill:6,keep:10*MIN,ahead:7*DAY}
-// 予定表(案。本人の決定待ち)。days は 0=日 〜 6=土、時刻は日本時間
+// 受付は30分前から。4人(参加費500万からは6人)に足りない時は10分だけ待つ。AIが入る回は6人までAIで埋める。終わった大会は10分後に一覧から消す
+export const RULES={open:30*MIN,wait:10*MIN,min:4,minBig:6,fill:6,keep:10*MIN,ahead:35*DAY,week:7*DAY}
+// その回を始めるのに要る人数
+export const minOf=(o,R=RULES)=>o.buyIn>=5e6?R.minBig??R.min:R.min
+// 予定表(案。本人の決定待ち)。days は 0=日 〜 6=土、時刻は日本時間。week は 0=毎週、1〜4=月の第何、5=月の最後
 export const DEFAULT=[
- {id:'daily',on:true,title:'デイリー',days:[1,2,3,4,5,6],time:'21:00',preset:'hyper',size:9,buyIn:0,ai:true},
- {id:'friday',on:true,title:'金曜ナイト',days:[5],time:'22:00',preset:'turbo',size:9,buyIn:500,ai:false},
- {id:'sunday',on:true,title:'日曜メイン',days:[0],time:'20:00',preset:'standard',size:9,buyIn:1000,ai:false},
+ {id:'daily',on:true,title:'デイリー',days:[1,2,3,4,5,6],week:0,time:'21:00',preset:'hyper',size:9,buyIn:0,ai:true},
+ {id:'c20',on:true,title:'20万の大会',days:[2,4],week:0,time:'22:00',preset:'turbo',size:9,buyIn:2e5,ai:false},
+ {id:'c50',on:true,title:'50万の大会',days:[5],week:0,time:'22:00',preset:'turbo',size:9,buyIn:5e5,ai:false},
+ {id:'c100',on:true,title:'100万の大会',days:[6],week:0,time:'22:00',preset:'turbo',size:9,buyIn:1e6,ai:false},
+ {id:'c500',on:true,title:'500万の大会',days:[0],week:5,time:'20:00',preset:'standard',size:9,buyIn:5e6,ai:false},
+ {id:'c1000',on:false,title:'1000万の大会',days:[0],week:2,time:'20:00',preset:'standard',size:9,buyIn:1e7,ai:false},
 ]
 // 入力の確かめ。おかしければ null。参加費のある大会にはAIを入れない(賞金を受け取るのは人だけ)
 const common=r=>{
@@ -21,8 +26,8 @@ const common=r=>{
 }
 export function cleanRow(r){
  let c=common(r),days=Array.isArray(r?.days)?[...new Set(r.days)].sort():[]
- if(!c||!/^[a-z0-9]{1,16}$/.test(r.id||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time||'')||!days.length||!days.every(d=>Number.isInteger(d)&&d>=0&&d<=6))return null
- return {id:r.id,on:r.on!==false,days,time:r.time,...c}
+ if(!c||!/^[a-z0-9]{1,16}$/.test(r.id||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time||'')||!days.length||!days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)||![0,1,2,3,4,5].includes(r.week??0))return null
+ return {id:r.id,on:r.on!==false,days,week:r.week??0,time:r.time,...c}
 }
 export function cleanExtra(r){
  let c=common(r);if(!c||!/^[a-z0-9]{1,16}$/.test(r.id||'')||!Number.isFinite(r.at))return null
@@ -34,6 +39,8 @@ export function cleanPlan(p){
 }
 // 予定から、開始時刻が from 以上 to 未満の回を時刻の順に出す。key は同じ回なら必ず同じ(二重に開かないための名前)
 const stamp=at=>new Date(at+JST).toISOString().slice(0,16)
+// 月の第何週か(5 は「最後の」)。d はその日の0時(日本時間の日付をUTCで表したもの)
+const inWeek=(w,d)=>!w||(w===5?new Date(d+7*DAY).getUTCMonth()!==new Date(d).getUTCMonth():Math.ceil(new Date(d).getUTCDate()/7)===w)
 export function occurrences(plan,from,to){
  let out=[]
  for(let r of plan.rows){
@@ -41,7 +48,7 @@ export function occurrences(plan,from,to){
   let [h,m]=r.time.split(':').map(Number)
   for(let d=Math.floor((from+JST)/DAY)*DAY;d<to+JST;d+=DAY){
    let at=d-JST+(h*60+m)*MIN
-   if(at>=from&&at<to&&r.days.includes(new Date(d).getUTCDay()))out.push({key:r.id+'@'+stamp(at),at,row:r.id,title:r.title,preset:r.preset,size:r.size,buyIn:r.buyIn,ai:r.ai})
+   if(at>=from&&at<to&&r.days.includes(new Date(d).getUTCDay())&&inWeek(r.week,d))out.push({key:r.id+'@'+stamp(at),at,row:r.id,title:r.title,preset:r.preset,size:r.size,buyIn:r.buyIn,ai:r.ai})
   }
  }
  for(let x of plan.extra)if(x.at>=from&&x.at<to)out.push({key:'x-'+x.id+'@'+stamp(x.at),at:x.at,row:null,title:x.title,preset:x.preset,size:x.size,buyIn:x.buyIn,ai:x.ai})
@@ -50,7 +57,7 @@ export function occurrences(plan,from,to){
 // 受付中の回をどうするか。people は今つながっている人の数(AIは数えない)
 export function decide(o,now,people,R=RULES){
  if(now<o.at)return 'open'
- if(people>=R.min||o.ai&&people>=1)return 'start'
+ if(people>=minOf(o,R)||o.ai&&people>=1)return 'start'
  return now<o.at+R.wait?'wait':'cancel'
 }
 
@@ -104,7 +111,7 @@ export class Official{
    try{ok=await this.claim(key,{state:'started',code:ev.code,at:Date.now()})}catch(e){this.log('大会を始められない(保存先)',key,e.message);return}   // 次の回りでもう一度。10分で中止
    if(!ok){this.live.delete(key);if(!this.runs.has(key))this.runs.set(key,{state:'elsewhere'});ev.cancel('この大会は始められませんでした。'+(ev.buyIn?'参加費は戻しました。':''));return}
    let now=Date.now();ev.dropAbsent(now)
-   if(o.ai&&ev.present(now)&&ev.present(now)<this.R.min)ev.fill(this.R.fill)
+   if(o.ai&&ev.present(now)&&ev.present(now)<minOf(o,this.R))ev.fill(this.R.fill)
    if(!ev.start(now)){this.live.delete(key);ev.cancel('人数が足りなかったため、「'+o.title+'」は中止しました。'+(ev.buyIn?'参加費は戻しました。':''));await this.mark(key,{state:'short',at:now})}
   }finally{l.busy=false}
  }
@@ -117,7 +124,7 @@ export class Official{
  // ここから下は運営のアカウントだけ(確かめるのは api.mjs)
  view(now=Date.now()){
   return {rows:this.plan.rows,buyIns:BUYINS,presets:Object.entries(PRESETS).map(([id,p])=>({id,name:p.name})),
-   next:occurrences(this.plan,now-this.R.wait,now+this.R.ahead).map(o=>{let l=this.live.get(o.key),run=this.runs.get(o.key);return {...o,state:run?.state||(l?'open':'soon'),entries:l&&!l.ev.closed?l.ev.players().length:0}})}
+   next:occurrences(this.plan,now-this.R.wait,now+this.R.week).map(o=>{let l=this.live.get(o.key),run=this.runs.get(o.key);return {...o,state:run?.state||(l?'open':'soon'),entries:l&&!l.ev.closed?l.ev.players().length:0}})}
  }
  async save(plan){if(this.store)await this.store.saveSetting('tourney_schedule',plan);this.plan=plan}
  async admin(d,now=Date.now()){

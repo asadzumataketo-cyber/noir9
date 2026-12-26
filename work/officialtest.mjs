@@ -4,23 +4,26 @@ import {Official,occurrences,cleanPlan,cleanRow,cleanExtra,decide,DEFAULT,RULES}
 const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
 { // 予定 → 回。曜日と時刻は日本時間(サーバーの時刻帯によらない)
  let p=cleanPlan(null),w=occurrences(p,at('2026-12-28T00:00'),at('2027-01-04T00:00'))   // 月〜日
- assert.equal(w.filter(o=>o.row==='daily').length,6);assert.equal(w.length,8)
- let f=w.find(o=>o.row==='friday');assert.equal(f.at,at('2027-01-01T22:00'));assert.equal(f.key,'friday@2027-01-01T22:00');assert.equal(f.buyIn,500)
- assert.equal(w.find(o=>o.row==='sunday').at,at('2027-01-03T20:00'))
+ assert.equal(w.filter(o=>o.row==='daily').length,6);assert.equal(w.length,10)
+ let f=w.find(o=>o.row==='c50');assert.equal(f.at,at('2027-01-01T22:00'));assert.equal(f.key,'c50@2027-01-01T22:00');assert.equal(f.buyIn,5e5)
+ // 月の最後・第2の曜日
+ let big=occurrences(p,at('2027-01-01T00:00'),at('2027-07-01T00:00')).filter(o=>o.row==='c500').map(o=>o.key.slice(5,15));assert.deepEqual(big,['2027-01-31','2027-02-28','2027-03-28','2027-04-25','2027-05-30','2027-06-27'])
+ let second=occurrences({rows:[{...DEFAULT[0],days:[0],week:2}],extra:[]},at('2027-01-01T00:00'),at('2027-04-01T00:00')).map(o=>o.key.slice(6,16));assert.deepEqual(second,['2027-01-10','2027-02-14','2027-03-14'])
  for(let i=1;i<w.length;i++)assert(w[i].at>=w[i-1].at)
  let e=cleanPlan({rows:[{...DEFAULT[0],days:[0],time:'00:05'}]});assert.equal(occurrences(e,at('2026-12-26T23:50'),at('2026-12-27T00:06'))[0].at,at('2026-12-27T00:05'))   // 日付をまたぐ
  assert.equal(occurrences({rows:[{...DEFAULT[0],on:false}],extra:[]},0,30*D).length,0)
 }
 { // 入力の確かめ
  let r=DEFAULT[0];assert(cleanRow(r))
- for(let bad of [{days:[]},{days:[7]},{time:'24:00'},{time:'9:00'},{preset:'constructor'},{size:7},{buyIn:123},{title:''},{id:'A B'}])assert.equal(cleanRow({...r,...bad}),null,JSON.stringify(bad))
- assert.equal(cleanRow({...r,buyIn:500,ai:true}).ai,false,'参加費のある大会にAIは入らない')
+ for(let bad of [{days:[]},{days:[7]},{time:'24:00'},{time:'9:00'},{preset:'constructor'},{size:7},{buyIn:123},{week:6},{title:''},{id:'A B'}])assert.equal(cleanRow({...r,...bad}),null,JSON.stringify(bad))
+ assert.equal(cleanRow({...r,buyIn:2e5,ai:true}).ai,false,'参加費のある大会にAIは入らない')
  assert.equal(cleanRow({...r,title:'<b>あ'}).title,'bあ')
  assert.equal(cleanExtra({...r,at:NaN}),null);assert.equal(cleanExtra({...r,id:'a',at:90001}).at,M)
 }
 { // 人数の決まり
  let o={at:1000*M},f={...o,ai:true}
  assert.equal(decide(o,o.at-1,9),'open');assert.equal(decide(o,o.at,4),'start');assert.equal(decide(o,o.at,3),'wait');assert.equal(decide(o,o.at+10*M-1,3),'wait');assert.equal(decide(o,o.at+10*M,3),'cancel')
+ let big={at:o.at,buyIn:5e6};assert.equal(decide(big,o.at,5),'wait');assert.equal(decide(big,o.at,6),'start')
  assert.equal(decide(f,o.at,1),'start');assert.equal(decide(f,o.at,0),'wait');assert.equal(decide(f,o.at+10*M,0),'cancel')
 }
 // 作り物の大会と保存先で、時計を進める
@@ -45,7 +48,7 @@ const run=async(f,to,step=1000)=>{for(;now<to;now+=step){f.tick(now);await flush
 { // 足りない時: 無料はAIで6人に、参加費のある大会は10分待って中止
  Ev.all=[];now=at('2027-01-01T20:40');let f=await boot(mem());await run(f,at('2027-01-01T20:41'));Ev.all[0].n=1
  await run(f,at('2027-01-01T21:01'));assert(Ev.all[0].started);assert.equal(Ev.all[0].ais,5)
- await run(f,at('2027-01-01T21:35'));let e=Ev.all[1];assert.equal(e.o.row,'friday');e.n=3
+ await run(f,at('2027-01-01T21:35'));let e=Ev.all[1];assert.equal(e.o.row,'c50');e.n=3
  await run(f,at('2027-01-01T22:09')+59000);assert(!e.closed&&!e.started);await run(f,at('2027-01-01T22:10')+2000);assert(e.closed&&!e.started);assert.match(e.why,/人数が足りなかった.*参加費は戻しました/)
  await run(f,at('2027-01-01T22:30'));assert.equal(Ev.all.length,2,'中止した回は開き直さない')
 }
@@ -78,7 +81,7 @@ const run=async(f,to,step=1000)=>{for(;now<to;now+=step){f.tick(now);await flush
  let row={...g.plan.rows[0],time:'21:10'};assert(!(await g.admin({op:'row',row})).error);await run(g,at('2026-12-28T20:55'));assert(Ev.all[1].closed);assert.equal(Ev.all[2].o.at,at('2026-12-28T21:10'))
  assert((await g.admin({op:'row',row:{...row,id:'zzz'}})).error);assert((await g.admin({op:'row',row:{...row,preset:'x'}})).error);assert((await g.admin({op:'boom'})).error)
  assert((await g.admin({op:'add',row:{title:'x',preset:'turbo',size:9,buyIn:0,at:now-H}})).error)
- v=await g.admin({op:'add',row:{title:'お正月杯',preset:'turbo',size:6,buyIn:2000,ai:true,at:at('2027-01-01T13:00')}});assert(v.next.some(o=>o.title==='お正月杯'&&o.ai===false))
+ v=await g.admin({op:'add',row:{title:'お正月杯',preset:'turbo',size:6,buyIn:1e6,ai:true,at:at('2027-01-01T13:00')}});assert(v.next.some(o=>o.title==='お正月杯'&&o.ai===false))
  let h=await boot(st);assert.equal(h.plan.rows[0].time,'21:10');assert(h.soon(now,20).some(o=>o.title==='お正月杯'))
  // 始まった回は中止できない
  Ev.all[2].n=4;await run(g,at('2026-12-28T21:11'));assert(Ev.all[2].started);assert((await g.admin({op:'cancel',key:Ev.all[2].o.key})).error)
@@ -87,4 +90,8 @@ const run=async(f,to,step=1000)=>{for(;now<to;now+=step){f.tick(now);await flush
  let f=new Official({make:o=>new Ev(o),store:{setting:async()=>{throw Error('down')}}});await assert.rejects(f.load());assert.equal(f.tick(now),undefined);assert.deepEqual(f.soon(now),[]);assert((await f.admin({op:'add'})).error)
 }
 Date.now=realNow
+{ // 大きい数の書き方
+ const {chips}=await import('./money.mjs')
+ for(let [n,t] of [[0,'0'],[2000,'2,000'],[200000,'20万'],[1234567,'123万4,567'],[5e6,'500万'],[1e7,'1,000万'],[1e8,'1億'],[1.2e8,'1億2,000万'],[3000000050,'30億50'],[-50000,'-5万']])assert.equal(chips(n),t)
+}
 console.log('PASS officialtest: 予定・受付・開始・中止・再起動・二重に開かない・運営の操作')

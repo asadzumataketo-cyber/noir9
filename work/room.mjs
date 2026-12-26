@@ -14,7 +14,8 @@ import {loadCatalog} from './cosmetics/load.mjs'
 import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 import {Store,WALLET} from './store/store.mjs'
 import {createApi} from './api.mjs'
-import {Official,HOST,BUYINS,RULES} from './official.mjs'
+import {chips} from './money.mjs'
+import {Official,HOST,BUYINS,RULES,minOf} from './official.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))]]}catch{return []}})(),
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.(webp|glb|woff2)$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
@@ -109,7 +110,7 @@ const MAX_ENTRIES=30
 // ブラインド表(詳細タブ)と、受付前の回の要約・詳細。形は Event の summary / detail と同じ
 const decodeId=x=>{try{return decodeURIComponent(x)}catch{return ''}}
 const blindRows=(cfg,anteFrom,lateLevel)=>LEVELS.slice(0,24).map(L=>({level:L.level,sb:L.sb,bb:L.bb,ante:L.level>=anteFrom?L.ante:0,min:cfg.min,brk:cfg.breakEvery&&L.level%cfg.breakEvery===0?cfg.breakMin:0,late:L.level===lateLevel,color:L.chip}))
-const soonSummary=(o,now=Date.now())=>{let c=PRESETS[o.preset];return {code:o.key,name:o.title,kind:c.name,preset:o.preset,status:'soon',size:o.size,stack:c.stack,min:c.min,host:HOST,startMs:o.at-now,openMs:o.at-official.R.open-now,startAt:o.at,people:official.R.min,waitMin:Math.round(official.R.wait/60000),fill:o.ai,entries:0,left:0,max:MAX_ENTRIES,anteFrom:1,lateLevel:c.late,lateMode:'preset',buyIn:store?o.buyIn:0,pool:0,itm:1}}
+const soonSummary=(o,now=Date.now())=>{let c=PRESETS[o.preset];return {code:o.key,name:o.title,kind:c.name,preset:o.preset,status:'soon',size:o.size,stack:c.stack,min:c.min,host:HOST,startMs:o.at-now,openMs:o.at-official.R.open-now,startAt:o.at,people:minOf(o,official.R),waitMin:Math.round(official.R.wait/60000),fill:o.ai,entries:0,left:0,max:MAX_ENTRIES,anteFrom:1,lateLevel:c.late,lateMode:'preset',buyIn:store?o.buyIn:0,pool:0,itm:1}}
 const soonDetail=(o,now=Date.now())=>({...soonSummary(o,now),rows:blindRows(PRESETS[o.preset],1,PRESETS[o.preset].late),players:[],places:[],prizes:[]})
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 class Event{
@@ -123,7 +124,7 @@ class Event{
  get cfg(){return PRESETS[this.preset]}
  get title(){return this.official?.title||this.cfg.name}
  // 運営の大会だけが持つ、一覧と卓の画面に出す情報
- meta(now){let o=this.official;return o?{kind:this.cfg.name,startAt:o.at,startMs:o.at-now,people:official.R.min,waitMin:Math.round(official.R.wait/60000),waitMs:o.at+official.R.wait-now,fill:o.ai}:{}}
+ meta(now){let o=this.official;return o?{kind:this.cfg.name,startAt:o.at,startMs:o.at-now,people:minOf(o,official.R),waitMin:Math.round(official.R.wait/60000),waitMs:o.at+official.R.wait-now,fill:o.ai}:{}}
  // 開始の時に来ている人の数(AIは数えない)。通信が切れて1分以内の人は来ていることにする
  here(p,now){return !p.ai&&!p.left&&(!!p.c||now-p.off<60000)}
  present(now){return this.players().filter(p=>this.here(p,now)).length}
@@ -166,7 +167,7 @@ class Event{
   let n=(this.paid.get(who.pid)||0)+1,ref='t:'+this.code+':entry:'+who.pid+':'+n;this.paying.add(who.pid)
   let r=await store.debit(who.pid,this.buyIn,ref,'entry',this.code).catch(()=>null);this.paying.delete(who.pid)
   if(!r)return send(c,{error:'保有チップを確かめられませんでした。時間をおいてください。'})
-  if(!r.ok)return send(c,{error:'保有チップが足りません(参加費 '+this.buyIn.toLocaleString('en-US')+'、残り '+r.chips.toLocaleString('en-US')+')。'})
+  if(!r.ok)return send(c,{error:'保有チップが足りません(参加費 '+chips(this.buyIn)+'、残り '+chips(r.chips)+')。'})
   this.paid.set(who.pid,n)   // 戻す時も番号は進める(同じ番号のままだと、次のエントリーが払わずに通ってしまう)
   if(c.readyState!==1||!events.has(this.code)||(late&&!this.lateOpen())||(!late&&this.started)||this.full(late)){await store.credit(who.pid,this.buyIn,ref+':refund','refund',this.code).catch(()=>{});return send(c,{error:'受付が終わりました。参加費は戻しました。'})}
   this.pool+=this.buyIn;who.ref=ref
@@ -192,7 +193,7 @@ class Event{
   if(p.paying)return false;p.paying=true
   let n=(this.paid.get(p.pid)||0)+1,ref='t:'+this.code+':entry:'+p.pid+':'+n
   let r=await store.debit(p.pid,this.buyIn,ref,'entry',this.code).catch(()=>null);p.paying=false
-  if(!r?.ok){if(p.c)send(p.c,{notice:r?'保有チップが足りません(参加費 '+this.buyIn.toLocaleString('en-US')+'、残り '+r.chips.toLocaleString('en-US')+')。':'保有チップを確かめられませんでした。'});return false}
+  if(!r?.ok){if(p.c)send(p.c,{notice:r?'保有チップが足りません(参加費 '+chips(this.buyIn)+'、残り '+chips(r.chips)+')。':'保有チップを確かめられませんでした。'});return false}
   this.paid.set(p.pid,n)
   if(!p.out||p.reentered||!this.lateOpen()){await store.credit(p.pid,this.buyIn,ref+':refund','refund',this.code).catch(()=>{});return false}
   this.pool+=this.buyIn;p.refs.push(ref)

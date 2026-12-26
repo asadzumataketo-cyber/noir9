@@ -2,7 +2,7 @@
 const assert=require('assert/strict'),{serve,wait,send,until}=require('./testserver.cjs')
 ;(async()=>{
  let now=Date.now(),o=(id,at,x)=>({id,title:'大会'+id,at,preset:'hyper',size:9,buyIn:0,ai:false,...x})
- let sv=await serve({plan:{rows:[],extra:[o('a',now),o('b',now+20*60000,{preset:'standard',ai:true}),o('c',now+5*3600e3,{preset:'deep',buyIn:1000})]},rules:{min:3},env:{NOIR_PACE:'0.05',NOIR_CLOCK_SCALE:'0.005',DATABASE_URL:''}})
+ let sv=await serve({plan:{rows:[],extra:[o('a',now),o('b',now+20*60000,{preset:'standard',ai:true}),o('c',now+5*3600e3,{preset:'deep',buyIn:2e5})]},rules:{min:3},env:{NOIR_PACE:'0.05',NOIR_CLOCK_SCALE:'0.005',DATABASE_URL:''}})
  let {client,get}=sv,list=async()=>(await get('/tournaments')).body
  await until(async()=>(await list()).list.length===2)
  let l=await list(),a=l.list.find(x=>x.name==='大会a'),b=l.list.find(x=>x.name==='大会b')
@@ -11,7 +11,7 @@ const assert=require('assert/strict'),{serve,wait,send,until}=require('./testser
  assert.equal(l.soon.length,1);assert.equal(l.soon[0].name,'大会c');assert.equal(l.soon[0].status,'soon')
  let c=(await get('/tournaments/'+encodeURIComponent(l.soon[0].code))).body;assert.equal(c.name,'大会c');assert(c.rows[4].brk===5&&c.rows[9].late);assert.equal((await get('/tournaments/x@y')).status,404);assert.equal((await get('/tournaments/%E0%A4%A')).status,404)
  // 遊ぶ人は、一覧に載る大会も参加費のある大会も作れない
- for(let m of [{pub:true},{buyIn:1000},{pub:true,buyIn:5000},{official:{title:'x'},pub:1}]){let x=await client({cmd:'tourney',preset:'turbo',...m});assert.match(x.err||'',/NOIR 9 が開きます/,JSON.stringify(m))}
+ for(let m of [{pub:true},{buyIn:2e5},{pub:true,buyIn:1e8},{official:{title:'x'},pub:1}]){let x=await client({cmd:'tourney',preset:'turbo',...m});assert.match(x.err||'',/NOIR 9 が開きます/,JSON.stringify(m))}
  // 招待コードの友達戦とAI練習は作れるが、一覧に載らず、参加費もない。official を付けて送っても効かない
  let priv=await client({cmd:'tourney',preset:'standard',anteFrom:3,late:'break',official:{title:'偽物'}}),ai=await client({cmd:'tourney',preset:'turbo',ai:3,pub:true,buyIn:1000})
  assert(priv.s.t.host&&!priv.s.t.pub&&priv.s.t.name==='スタンダード');assert.equal(priv.s.t.lateMode,'break');assert.equal(priv.s.t.lateLevel,6);assert.equal(ai.s.t.buyIn,0);assert.equal(ai.s.t.entries,4)

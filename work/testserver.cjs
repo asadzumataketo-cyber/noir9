@@ -24,4 +24,6 @@ async function serve({plan,rules,env={}}={}){
 }
 const send=(c,o)=>c.readyState===1&&c.send(JSON.stringify(o))
 const until=async(f,ms=15000,why='')=>{let end=Date.now()+ms;while(Date.now()<end){let v=await f();if(v)return v;await wait(80)}throw new Error('時間切れ '+why)}
-module.exports={serve,wait,send,until}
+// 試験用のDBで、保有チップを決まった額にする(大きい参加費の試験のため)
+async function fund(token,chips){let {Client}=require('pg'),d=new Client(process.env.NOIR_TEST_DB);await d.connect();let r=await d.query('update wallets set chips=$2 where player_id=(select id from players where public_id=$1)',[token.split('.')[0],chips]);await d.end();if(r.rowCount!==1)throw new Error('財布がない')}
+module.exports={fund,serve,wait,send,until}

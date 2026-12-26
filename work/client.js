@@ -1,4 +1,5 @@
 import {react,roomAngle} from './hall'
+import {chips} from './money.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {score} from './game.mjs'
@@ -98,11 +99,11 @@ $('create').onclick=()=>connect({cmd:'create'})
 // 大会(トーナメント)。一覧に載るのは NOIR 9 が開く大会だけ。遊ぶ人が作れるのは、招待コードの友達戦とAI練習(どちらも参加費なし)
 const PRESETS=[['turbo','ターボ','20,000点・5分ごとにブラインドが上がる'],['hyper','ハイパーターボ','10,000点・3分ごと・短時間で決着'],['standard','スタンダード','30,000点・10分ごと・6レベルごとに5分休憩'],['deep','ディープスタック','50,000点・12分ごと・5レベルごとに5分休憩']]
 let tableSize=9,aiMode=0,anteFrom=1,lateMode='preset'
-const fee=x=>x?fmt(x)+' チップ':'無料'
+const fee=x=>x?chips(x)+'チップ':'無料'
 // 保有チップ(ゲーム内通貨)。ラウンジでアカウントを作った人だけ。換金はできない
-let wallet=null,admin=false
-async function loadWallet(){if(!localStorage.noirToken)return wallet=null;try{let r=await fetch(server().http+'/api/wallet',{headers:{Authorization:'Bearer '+localStorage.noirToken},cache:'no-store'}),d=r.ok?await r.json():{};wallet=d.chips??null;admin=!!d.admin}catch{wallet=null}return wallet}
-const walletTxt=()=>wallet==null?'参加費のある大会はラウンジでアカウントを作ると参加できます':'保有チップ '+fmt(wallet)
+let wallet=null,admin=false,gift=0
+async function loadWallet(){if(!localStorage.noirToken)return wallet=null;try{let r=await fetch(server().http+'/api/wallet',{headers:{Authorization:'Bearer '+localStorage.noirToken},cache:'no-store'}),d=r.ok?await r.json():{};wallet=d.chips??null;admin=!!d.admin;if(d.today)gift=d.today}catch{wallet=null}return wallet}
+const walletTxt=()=>wallet==null?'参加費のある大会はラウンジでアカウントを作ると参加できます':'保有チップ '+chips(wallet)+(gift?'　(今日のログインで +'+chips(gift)+')':'')
 const aiCount=()=>[0,tableSize-1,tableSize*2-1][aiMode],aiLabel=()=>'AIと練習　'+(aiMode?'AI '+aiCount()+'人('+aiMode+'卓分)':'なし')
 const STATUS={soon:['これから','st-over'],open:['受付中','st-open'],late:['途中参加OK','st-late'],running:['進行中','st-run'],over:['終了','st-over']}
 const badge=st=>'<span class="badge '+STATUS[st][1]+'">'+STATUS[st][0]+'</span>'
@@ -127,7 +128,7 @@ let listTimer=0
 async function getJSON(path){let r=await fetch(server().http+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
 function tourRow(e){
  let when=e.status==='soon'?dayTxt(e.startAt)+' '+hhmm(e.startAt)+' 開始　・　受付は '+hhmm(e.startAt-(e.startMs-e.openMs))+' から':e.status==='open'?(e.startAt?dayTxt(e.startAt)+' '+hhmm(e.startAt)+' 開始':'開始前')+'　・　'+e.entries+'人エントリー':e.status==='over'?'終了　・　'+e.entries+'人':(e.onBreak?'休憩中':'Lv'+e.level+'　'+fmt(e.sb)+'/'+fmt(e.bb))+'　・　残り '+e.left+' / '+e.entries+'人'
- return '<button class="trow" data-code="'+esc(e.code)+'">'+badge(e.status)+'<b>'+esc(e.name)+'</b>'+(e.host?'<small>　主催 '+esc(e.host)+'</small>':'')+'<br><small>'+when+'　・　'+(e.buyIn?'参加費 '+fmt(e.buyIn)+(e.status==='soon'?'':'　賞金総額 '+fmt(e.pool)):'無料')+'　・　'+esc(e.kind||'')+'</small></button>'
+ return '<button class="trow" data-code="'+esc(e.code)+'">'+badge(e.status)+'<b>'+esc(e.name)+'</b>'+(e.host?'<small>　主催 '+esc(e.host)+'</small>':'')+'<br><small>'+when+'　・　'+(e.buyIn?'参加費 '+chips(e.buyIn)+(e.status==='soon'?'':'　賞金総額 '+chips(e.pool)):'無料')+'　・　'+esc(e.kind||'')+'</small></button>'
 }
 async function tourList(){
  clearTimeout(listTimer)
@@ -152,13 +153,13 @@ async function tourDetail(code,tab='info'){
  let body
  if(tab==='info')body='<p>'+badge(e.status)+'　<b>'+(e.startAt?dayTxt(e.startAt)+' '+hhmm(e.startAt)+' 開始':'')+'</b>　・　主催 '+esc(e.host)+'</p>'
   +(e.status==='soon'?'<p>受付は '+hhmm(e.startAt-(e.startMs-e.openMs))+' から。'+shortTxt(e)+'。</p>':e.status==='open'?'<p>エントリー '+e.entries+' / '+e.max+'人。時刻になると自動で始まります。'+shortTxt(e)+'。</p>':e.status==='over'?'<p>終了しました</p>':'<p>'+(e.onBreak?'休憩中':'レベル'+e.level+'　'+fmt(e.sb)+' / '+fmt(e.bb)+'　アンティ '+anteTxt(e))+'<br>残り '+e.left+' / '+e.entries+'人</p>')
-  +'<p>参加費　'+fee(e.buyIn)+(e.buyIn?'　・　賞金総額 '+fmt(e.pool)+' チップ(手数料なし)':'')+'<br>入賞　'+(e.buyIn?'上位15%('+(e.status==='soon'?'人数で決まります':'今は'+e.itm+'位まで')+')':'順位だけを競います(賞金なし)')+'</p>'
+  +'<p>参加費　'+fee(e.buyIn)+(e.buyIn?'　・　賞金総額 '+chips(e.pool)+'チップ(手数料なし)':'')+'<br>入賞　'+(e.buyIn?'上位15%('+(e.status==='soon'?'人数で決まります':'今は'+e.itm+'位まで')+')':'順位だけを競います(賞金なし)')+'</p>'
   +'<p>'+esc(e.kind||'')+'　・　'+e.size+'人卓　・　初期スタック '+fmt(e.stack)+'点　・　1レベル '+e.min+'分<br>アンティ(BBアンティ)　レベル'+e.anteFrom+'から<br>途中参加・再エントリー(1回)　'+(e.lateMode==='break'?'最初の休憩の終わりまで(レベル'+e.lateLevel+'のあと)':'レベル'+e.lateLevel+'の終わりまで')+'</p>'
  else if(tab==='blinds')body='<table class="btab"><tr><th>Lv</th><th>SB / BB</th><th>アンティ</th></tr>'+e.rows.map(r=>'<tr'+(r.level===e.level&&(e.status==='late'||e.status==='running')?' class="now"':'')+'><td>'+r.level+'</td><td>'+fmt(r.sb)+' / '+fmt(r.bb)+'</td><td>'+anteTxt(r)+'</td></tr>'+(r.late?'<tr class="note"><td colspan="3">ここまで途中参加OK</td></tr>':'')+(r.brk?'<tr class="note"><td colspan="3">休憩 '+r.brk+'分</td></tr>':'')).join('')+'</table><p><small>各レベル '+e.min+'分。レベルが上がっても、配っている途中のハンドは前のブラインドのままです。</small></p>'
  else if(tab==='players')body=e.players.length?'<div id="log">'+e.players.map(p=>p.rank+'　'+esc(p.name)+(p.ai?'(AI)':'')+'　'+fmt(p.cash)).join('\n')+'</div>':'<p>まだ参加者はいません</p>'
- else body=(e.prizes.length?'<p>賞金(今の総額 '+fmt(e.pool)+' チップ、人数が増えると変わります)<br>'+e.prizes.map((x,i)=>(i+1)+'位 '+fmt(x)).join('　')+'</p>':e.buyIn?'<p>賞金は、参加費の総額を上位15%に配ります。</p>':'<p>順位だけを競う大会です(賞金なし)。</p>')+(e.places.length?'<div id="log">'+e.places.map(p=>p.place+'位　'+esc(p.name)+(p.ai?'(AI)':'')+(p.prize?'　+'+fmt(p.prize):'')).join('\n')+'</div>':'<p>まだ敗退者はいません</p>')
+ else body=(e.prizes.length?'<p>賞金(今の総額 '+chips(e.pool)+'チップ、人数が増えると変わります)<br>'+e.prizes.map((x,i)=>(i+1)+'位 '+chips(x)).join('　')+'</p>':e.buyIn?'<p>賞金は、参加費の総額を上位15%に配ります。</p>':'<p>順位だけを競う大会です(賞金なし)。</p>')+(e.places.length?'<div id="log">'+e.places.map(p=>p.place+'位　'+esc(p.name)+(p.ai?'(AI)':'')+(p.prize?'　+'+chips(p.prize):'')).join('\n')+'</div>':'<p>まだ敗退者はいません</p>')
  let can=e.status==='open'||e.status==='late'
- dialog('<h2>'+esc(e.name)+'</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-tab="'+k+'"'+(k===tab?' class="on"':'')+'>'+n+'</button>').join('')+'</div>'+body+(can?'<button id="tjoin" class="gold">'+(e.status==='open'?'エントリーする':'途中参加する(初期 '+fmt(e.stack)+'点)')+(e.buyIn?'　参加費 '+fmt(e.buyIn):'')+'</button>':'')+'<button id="tback">一覧へ戻る</button>')
+ dialog('<h2>'+esc(e.name)+'</h2><div class="tabs">'+tabs.map(([k,n])=>'<button data-tab="'+k+'"'+(k===tab?' class="on"':'')+'>'+n+'</button>').join('')+'</div>'+body+(can?'<button id="tjoin" class="gold">'+(e.status==='open'?'エントリーする':'途中参加する(初期 '+fmt(e.stack)+'点)')+(e.buyIn?'　参加費 '+chips(e.buyIn):'')+'</button>':'')+'<button id="tback">一覧へ戻る</button>')
  modal.scrollTop=0;modal.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tourDetail(code,b.dataset.tab))
  if(can)$('tjoin').onclick=()=>connect({cmd:'join',id:code})
  $('tback').onclick=()=>{modal.close();tourList()}
@@ -168,15 +169,16 @@ async function adminCall(body){
  let r=await fetch(server().http+'/api/tourneys',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+localStorage.noirToken,'Content-Type':'application/json'},cache:'no-store',...(body&&{body:JSON.stringify(body)})})
  return r.json().catch(()=>({error:'通信できませんでした。'}))
 }
+const WEEKS=['毎週','第1','第2','第3','第4','月の最後の']
 const RUN={soon:'',open:'受付中',started:'進行中',done:'終了',closed:'終了',cancelled:'中止',short:'人数不足で中止',elsewhere:''}
-const oneRow=(r,d)=>(r.on===false?'お休み':'')+'　'+(r.buyIn?'参加費 '+fmt(r.buyIn):'無料')+'　・　'+d.presets.find(p=>p.id===r.preset).name+(r.ai?'　・　AIで補う':'')
+const oneRow=(r,d)=>(r.on===false?'お休み':'')+'　'+(r.buyIn?'参加費 '+chips(r.buyIn):'無料')+'　・　'+d.presets.find(p=>p.id===r.preset).name+(r.ai?'　・　AIで補う':'')
 async function adminTours(d,err=''){
  clearTimeout(listTimer)
  if(!d){dialog('<h2>運営メニュー</h2><p>読み込み中…</p>');d=await adminCall().catch(()=>({error:'通信できませんでした。'}))}
  if(!d.rows)return dialog('<h2>運営メニュー</h2><p>'+esc(d.error||'開けませんでした。')+'</p>')
  let act=async(b)=>{let r=await adminCall(b).catch(()=>({error:'通信できませんでした。'}));adminTours(r.rows?r:d,r.error)}
  dialog('<h2>運営メニュー</h2>'+(err?'<p><b>'+esc(err)+'</b></p>':'')+'<p class="tsoon">毎週の予定</p>'
- +d.rows.map((r,i)=>'<button class="trow" data-row="'+i+'"><b>'+esc(r.title)+'</b>　'+(r.days.length===7?'毎日':r.days.map(x=>WEEK[x]).join('・'))+' '+r.time+'<br><small>'+(r.on?'':'【お休み中】　')+oneRow({...r,on:true},d).trim()+'</small></button>').join('')
+ +d.rows.map((r,i)=>'<button class="trow" data-row="'+i+'"><b>'+esc(r.title)+'</b>　'+WEEKS[r.week||0].replace('毎週','')+(r.days.length===7?'毎日':r.days.map(x=>WEEK[x]).join('・'))+' '+r.time+'<br><small>'+(r.on?'':'【お休み中】　')+oneRow({...r,on:true},d).trim()+'</small></button>').join('')
  +'<button id="tadd" class="gold">特別な大会を開く</button><p class="tsoon">これから1週間</p>'
  +d.next.map((o,i)=>'<div class="tnext"><span>'+dayTxt(o.at)+' '+hhmm(o.at)+'　'+esc(o.title)+(RUN[o.state]?'　【'+RUN[o.state]+(o.state==='open'?' '+o.entries+'人':'')+'】':'')+'</span>'+(o.state==='soon'||o.state==='open'?'<button data-stop="'+i+'">中止する</button>':o.state==='cancelled'?'<button data-back="'+i+'">中止をやめる</button>':'')+'</div>').join(''))
  modal.scrollTop=0;modal.querySelectorAll('[data-row]').forEach(b=>b.onclick=()=>{adminForm(d,{...d.rows[b.dataset.row]});modal.scrollTop=0})
@@ -194,8 +196,8 @@ function adminForm(d,r){
  +(one?'<button id="fday">日にち　'+dayTxt(Date.now()+r.day*864e5)+'</button>':'<div class="tabs">'+[...WEEK].map((w,i)=>'<button data-day="'+i+'"'+(r.days.includes(i)?' class="on"':'')+'>'+w+'</button>').join('')+'</div>')
  +'<div class="row"><button id="fpre">種類　'+d.presets.find(p=>p.id===r.preset).name+'</button><button id="fsize">1卓の人数　'+r.size+'人</button></div>'
  +'<div class="row"><button id="ffee">参加費　'+fee(r.buyIn)+'</button><button id="fai"'+(r.buyIn?' disabled':'')+'>人が足りない時　'+(r.ai&&!r.buyIn?'AIで補う':'中止する')+'</button></div>'
- +(one?'':'<button id="fon">この予定　'+(r.on?'開く':'お休み')+'</button>')+'<button id="fok" class="gold">'+(one?'この内容で開く':'保存する')+'</button><button id="fno">戻る</button>')
- if(one)$('fday').onclick=()=>again({day:(r.day+1)%15});else{modal.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{let x=+b.dataset.day;again({days:r.days.includes(x)?r.days.filter(y=>y!==x):[...r.days,x].sort()})});$('fon').onclick=()=>again({on:!r.on})}
+ +(one?'':'<div class="row"><button id="fweek">回数　'+WEEKS[r.week||0]+(r.week?'曜日':'')+'</button><button id="fon">この予定　'+(r.on?'開く':'お休み')+'</button></div>')+'<button id="fok" class="gold">'+(one?'この内容で開く':'保存する')+'</button><button id="fno">戻る</button>')
+ if(one)$('fday').onclick=()=>again({day:(r.day+1)%15});else{modal.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{let x=+b.dataset.day;again({days:r.days.includes(x)?r.days.filter(y=>y!==x):[...r.days,x].sort()})});$('fon').onclick=()=>again({on:!r.on});$('fweek').onclick=()=>again({week:((r.week||0)+1)%6})}
  $('fpre').onclick=()=>again({preset:next(d.presets.map(p=>p.id),r.preset)});$('fsize').onclick=()=>again({size:r.size===9?6:9})
  $('ffee').onclick=()=>again({buyIn:next(d.buyIns,r.buyIn)});$('fai').onclick=()=>again({ai:!r.ai})
  $('fno').onclick=()=>adminTours(d)
@@ -206,8 +208,8 @@ const mmss=ms=>{let t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'
 const since=ms=>ms-(Date.now()-tAt)
 const blindTxt=l=>fmt(l.sb)+' / '+fmt(l.bb)+'　('+(l.ante?'BBA '+fmt(l.ante):'アンティなし')+')'
 function results(t=s.t){
- dialog('<h2>'+(t.over?'最終順位':'順位')+'　'+t.name+'</h2><div id="log"></div>'+(t.canReenter?'<button id="reenter" class="gold">再エントリー(初期点 '+fmt(t.stack||0)+(t.buyIn?'、参加費 '+fmt(t.buyIn):'')+')</button>':'')+(t.over||t.rail?'<button id="exit">ロビーへ</button>':''))
- txt('log',(t.buyIn&&t.prizes?.length?'賞金総額 '+fmt(t.pool)+' チップ　'+t.prizes.map((x,i)=>(i+1)+'位 '+fmt(x)).join(' ')+'\n\n':'')+(t.places.length?t.places.map(p=>p.place+'位　'+p.name+(p.ai?'(AI)':'')+(p.prize?'　+'+fmt(p.prize)+' チップ':'')).join('\n'):'まだ敗退者はいません'))
+ dialog('<h2>'+(t.over?'最終順位':'順位')+'　'+t.name+'</h2><div id="log"></div>'+(t.canReenter?'<button id="reenter" class="gold">再エントリー(初期点 '+fmt(t.stack||0)+(t.buyIn?'、参加費 '+chips(t.buyIn):'')+')</button>':'')+(t.over||t.rail?'<button id="exit">ロビーへ</button>':''))
+ txt('log',(t.buyIn&&t.prizes?.length?'賞金総額 '+chips(t.pool)+'チップ　'+t.prizes.map((x,i)=>(i+1)+'位 '+chips(x)).join(' ')+'\n\n':'')+(t.places.length?t.places.map(p=>p.place+'位　'+p.name+(p.ai?'(AI)':'')+(p.prize?'　+'+chips(p.prize)+'チップ':'')).join('\n'):'まだ敗退者はいません'))
  if($('exit'))$('exit').onclick=leave
  if($('reenter'))$('reenter').onclick=()=>{send('reenter');modal.close()}
 }
@@ -229,7 +231,7 @@ function clockView(){
  +(t.tables>1?'<br>卓 '+t.table+' / '+t.tables:t.ft?'<br>ファイナルテーブル':'')+'　・　入賞ライン '+t.itm+'位まで'+(t.buyIn?'':'(名誉のみ)')
  +(t.h4h?'<br><b>ハンドフォーハンド中</b>(全卓のハンドがそろってから配ります。時計は止まり、1ハンドごとに2分進みます)':'')
  +(t.late?'<br>途中参加・再エントリー受付中(レベル '+t.late+(t.lateMode==='break'?' のあとの休憩':'')+' まで)':'')+'</p>'
- +'<p>自分　'+(t.out?t.out+'位で敗退':t.rank+'位　'+fmt(me.cash)+'('+(Math.round(me.cash/t.bb*10)/10)+' BB)')+'</p>'+(t.buyIn?'<p>賞金総額 '+fmt(t.pool)+' チップ(保有チップで配ります。換金はできません)<br>'+t.prizes.map((x,i)=>(i+1)+'位 '+fmt(x)).join('　')+'</p>':'<p><small>このトーナメントに賞金はありません(順位のみ)。</small></p>')
+ +'<p>自分　'+(t.out?t.out+'位で敗退':t.rank+'位　'+fmt(me.cash)+'('+(Math.round(me.cash/t.bb*10)/10)+' BB)')+'</p>'+(t.buyIn?'<p>賞金総額 '+chips(t.pool)+'チップ(保有チップで配ります。換金はできません)<br>'+t.prizes.map((x,i)=>(i+1)+'位 '+chips(x)).join('　')+'</p>':'<p><small>このトーナメントに賞金はありません(順位のみ)。</small></p>')
 }
 // チップレースの結果(カラーアップ)。各席に配られたカードと、新しいチップを受け取った席を見せる。
 function race(r){

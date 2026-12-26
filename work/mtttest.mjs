@@ -34,6 +34,7 @@ console.log('mtt PASS')
  assert.deepEqual(payouts(18000,3),[10400,4670,2930])
  assert.deepEqual(payouts(30000,5),[14350,6450,4050,2900,2250])
  for(let n=1;n<=30;n++)for(let fee of [100,500,1000,5000]){let pool=n*fee,p=payouts(pool,itmLine(n));assert.equal(p.reduce((a,b)=>a+b,0),pool);for(let i=1;i<p.length;i++)assert(p[i-1]>=p[i])}
+ for(let n=1;n<=60;n++)for(let fee of [2e5,5e5,1e6,5e6,1e7,5e7,1e8]){let pool=n*fee,p=payouts(pool,itmLine(n));assert.equal(p.reduce((a,b)=>a+b,0),pool);for(let i=0;i<p.length;i++){assert.equal(p[i]%1e4,0);assert(i===0||p[i-1]>=p[i])}}   // 1億×60人でも合計はぴったり、1万単位
  assert.deepEqual(payouts(0,3),[])
  console.log('賞金の配分 PASS')
 }

@@ -9,8 +9,9 @@ const sha = s => createHash('sha256').update(s).digest('hex')
 const STARTER_KEY = 'starter:v1'
 // dye: ラウンジの「衣装の色」(0 は衣装そのまま、1〜8 は avatar/noir-rig.mjs の DYES)
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4, dye: 8 }
-export const WALLET = { start: 10000, refill: 2000 }
-// 日本時間の日付(補充を1日1回にするため)
+// 保有チップの配り方(案。参加費20万〜1億に合わせた桁)。最初の分と、1日1回(日本時間)のログインの分
+export const WALLET = { start: 200000, login: 50000 }
+// 日本時間の日付(ログインの分を1日1回にするため)
 const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)
 const NAMES = ['Orion', 'Sirius', 'Luna', 'Atlas', 'Nova', 'Leo', 'Vega', 'Rigel', 'Sol', 'Mira', 'Altair', 'Spica', 'Polaris', 'Zeno', 'Ares', 'Nero', 'Kronos', 'Io']
 
@@ -187,7 +188,7 @@ export class Store {
     })
   }
 
-  // 保有チップ(ゲーム内通貨)。はじめて読むときに初期の 10,000 を入れ、1日1回(日本時間)、2,000 未満なら 2,000 まで補充する
+  // 保有チップ(ゲーム内通貨)。はじめて読むときに最初の分、1日1回(日本時間)ログインの分を入れる。today は今それを受け取ったか
   async wallet(playerId) {
     return this.tx(async c => {
       await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
@@ -196,10 +197,11 @@ export class Store {
       const add = async (amount, kind, ref) => {
         const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref) values($1,$2,$3,$4,$5) on conflict do nothing returning id', [playerId, amount, chips + amount, kind, ref])
         if (t.rowCount) { chips += amount; await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [playerId, chips]) }
+        return t.rowCount > 0
       }
       await add(WALLET.start, 'start', 'start:v1')
-      if (chips < WALLET.refill) await add(WALLET.refill - chips, 'refill', 'refill:' + jstDay())
-      return { chips }
+      const today = await add(WALLET.login, 'login', 'login:' + jstDay())
+      return { chips, ...(today && { today: WALLET.login }) }
     })
   }
   // 支払い(参加費)。残高が足りなければ ok:false。同じ ref は1回だけ
