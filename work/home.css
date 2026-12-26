@@ -28,7 +28,7 @@ main #home.studio{display:block;padding:0;text-align:left;font-family:var(--n-ja
 #home.studio .h-dock:before{inset:0 -4cqw}
 #home.studio .h-dock button{height:100%;position:relative;text-align:left}#home.studio .h-dock button+button:before{content:'';position:absolute;left:-1.4cqw;top:24%;height:52%;width:1px;background:#e4c49055}
 
-#home.studio .h-dock .en{display:block;font-size:4.5cqh;color:#efd7a2}#home.studio .h-dock .ja{font-size:max(13px,3.7cqh);margin-top:1.5cqh}
+#home.studio .h-dock .en{display:block;font-size:min(4.5cqh,2.1cqw);color:#efd7a2}#home.studio .h-dock .ja{font-size:max(13px,min(3.7cqh,1.75cqw));margin-top:1.5cqh}
 #home.studio .h-cta{position:absolute;z-index:2;right:0;bottom:8cqh;width:calc(27cqw + var(--n-safe-r));height:max(30cqh,96px);transform:rotate(var(--h-slant))}
 #home.studio #quick{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:1.8cqw;padding-right:calc(var(--n-safe-r) - 1cqw)}
 #home.studio #quick:before{inset:0 -4cqw 0 0;clip-path:polygon(3.4cqw 0,100% 0,100% 100%,0 100%);background:var(--h-line) top/100% 2px no-repeat,var(--h-line) bottom/100% 2px no-repeat,var(--h-line) 0 5px/100% .75px no-repeat,var(--h-line) 0 calc(100% - 5px)/100% .75px no-repeat,repeating-linear-gradient(118deg,#ff785000 0 5cqw,#ff785018 5cqw 8cqw,#ff785000 8cqw 14cqw),var(--h-red)}

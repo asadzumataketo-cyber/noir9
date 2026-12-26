@@ -29,7 +29,7 @@ import {GATHER,planFall} from './geki/fall.mjs'
 import {buttonAside,goalOf,keepOut} from './geki/keep.mjs'
 import {DealerHand} from './geki/three/dealer.mjs'
 import {dressClub,feltBase,lowTint} from './feltwood.mjs'
-import {LOOK,FINISH,frame as lookFrame,clearDeco,dressRoom,lampGlow,person,swapLook} from './look.mjs'
+import {LOOK,FINISH,frame as lookFrame,clearDeco,dressRoom,lampGlow,person,swapLook,RoomPass} from './look.mjs'
 // 卓・チップ・光源・カメラ。チップは額面ごとに InstancedMesh 1つで描く。
 export function setup(el){
  // 画質「高」「中」は composer の中で輪郭をなめらかにするので、画面そのものの4倍の下描きは作らない(見た目は同じで、使うメモリが減る)
@@ -46,7 +46,9 @@ export function setup(el){
  const vec2 P[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
  void main(){float t=smoothstep(from,to,vUv.y);vec4 c=texture2D(tDiffuse,vUv);if(t<.01){gl_FragColor=c;return;}
  vec2 r=px*amount*t;vec4 s=c;for(int i=0;i<12;i++)s+=texture2D(tDiffuse,vUv+P[i]*r);gl_FragColor=s/13.;}`})
- const outP=new OutputPass();composer.addPass(new RenderPass(scene,cam));composer.addPass(blur);composer.addPass(outP)
+ const outP=new OutputPass();const roomPass=LOOK&&localStorage.noirFull!=='1'?new RoomPass(scene,cam,blur,()=>!look.yaw&&!look.pitch&&!shakes.length&&!window.__noirView&&blur.uniforms.amount.value>.01):new RenderPass(scene,cam)
+ r.domElement.addEventListener('webglcontextrestored',()=>roomPass.again?.())   // 端末が絵を捨てた時は、部屋を描き直す
+ composer.addPass(roomPass);composer.addPass(blur);composer.addPass(outP)
  if(!AA){let w=composer.writeBuffer;w.samples=0;w.depthBuffer=false}   // 仕上げの1枚(四角を1つ描くだけ)には、4倍の下描きも奥行きもいらない
  main.classList.toggle('dof',!simple)
  // 低い着席目線: 自分の席の少し上から卓を見る。相手の番にはその席の方へ少しだけ寄る(foc)
@@ -225,7 +227,7 @@ export function setup(el){
  if(hi||n==='Brushed brass'){o.material.envMapIntensity=.7;return}   // 画質「高」は本人の材質のまま
  o.material=new T.MeshLambertMaterial({color:c})})                     // 「中」は軽い材質
  g.scene.scale.setScalar(K);g.scene.position.y=-1.103*K;scene.add(g.scene);venue=clubRoom=g.scene;venueOn=clubOn=true
- if(LOOK){let n=clearDeco(g.scene);dressRoom(g.scene,level()==='high');glow=lampGlow(scene);glow.visible=level()==='high';g.scene.userData.deco=n}   // 部屋の光・奥のぼかし・飾りの黒いチップの片付け(work/look.mjs)
+ if(LOOK){let n=clearDeco(g.scene);dressRoom(g.scene,level()==='high');glow=lampGlow(scene);glow.visible=level()==='high';g.scene.userData.deco=n;roomPass.take?.(g.scene,glow)}   // 部屋の光・奥のぼかし・飾りの黒いチップの片付け(work/look.mjs)
  // 卓の手前左に残っていた飾りのチップの山(卓と同じ3Dデータの一部)は、自分のチップの置き場所と重なり目立つので、その三角形だけ消す。
  // 卓面より上(y>0.03)で、自分の席の左手前(x≈-2.25, z≈4.35)の半径0.9に3つの頂点がすべて入る三角形が対象
  {g.scene.updateMatrixWorld(true);let w=new T.Vector3(),cut=0;g.scene.traverse(o=>{if(!o.isMesh||!o.geometry.index)return;let chipPart=/^Type036_[13]$/.test(o.name),pos=o.geometry.attributes.position,idx=o.geometry.index,arr=idx.array,inside=i=>{w.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);return w.y>(chipPart?-.05:.004)&&Math.hypot(w.x+2.25*TABLE_W,w.z-4.35)<(chipPart?1:.9)}   // 黒い山の部品(Type036_1・_3)は台の底まで消す
@@ -278,7 +280,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  // 画質「低」(自動で下がった時も)は会場とディーラーを隠し、自前の軽い卓だけにする。戻したら会場を出す(まだなら読む)
  const lowSwap=()=>{let low=level()==='low';if(!clubOn){if(!low)loadClub();return}
  clubRoom.visible=!low;if(dealer)dealer.visible=!low;if(rigsT.loaded){let v=rigWanted();rigsT.enable(v);hideGuestMeshes(v);if(v)rigsT.update(last,guests,handAt,MUCK)}else if(rigWanted()&&guests)rigsT.load().then(()=>{if(!rigWanted())return;rigsT.enable(true);hideGuestMeshes(true);rigsT.update(last,guests,handAt,MUCK);draw()},()=>{});if(guestRoot)guestRoot.visible=!low;if(heroRoot)heroRoot.visible=!low;table.visible=low;railMeshes.forEach(o=>o.visible=low);main.classList.toggle('venue',!low);r.shadowMap.needsUpdate=true}
- onQuality(lowSwap);if(LOOK)onQuality(()=>{let h=level()==='high';swapLook(scene,h);if(glow)glow.visible=h})
+ onQuality(lowSwap);if(LOOK)onQuality(()=>{let h=level()==='high';swapLook(scene,h);if(glow)glow.visible=h;roomPass.again?.()})
  // ジャッカルのディーラー: 卓の奥、05と06の椅子の間の後ろに立つ(club.glb の仮面と上着だけを使う)
  new GLTFLoader().load(asset('club.glb'),g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
  if(clubOn)return;dealer=new T.Group();dealer.add(suit,mask);g.scene.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.metalness=Math.min(.5,o.material.metalness);o.material.emissive?.copy(o.material.color).multiplyScalar(.12)}})  // 明かりを足すと卓全体の計算が増えるので、ほんの少し自分で光らせる
