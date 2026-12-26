@@ -120,7 +120,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   }
   const rigOf = r => ({ root: r.p.root, bones: r.p.bones })
   // mixer は、手で書きかえた骨を自分では戻さない。次のコマの前に、mixer が書いた値へ戻しておく
-  const put = r => { if (r.keep) { for (const [b, q] of r.keep) b.quaternion.copy(q); r.keep = null } }
+  const put = r => { if (r.keepB) { for (const [b, q] of r.keepB) b.quaternion.copy(q); r.keepB = null } if (r.keep) { for (const [b, q] of r.keep) b.quaternion.copy(q); r.keep = null } }
   // k: 名前の枠の番号(1〜8)。guest: その席の Guest 0n の節(位置と向きを借りる)
   function ensure(k, guest, look) {
     if (!data || !guest) return null
@@ -149,7 +149,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     const r = rigs[k]; if (!r?.p.root.visible) return
     const left = () => r.act ? r.act.t0 + r.act.dur * 1000 - performance.now() : 0   // 手の動きの途中なら、終わってから
     const len = { Peek: 2, Check: 1.2, Bet: 1.6, Fold: 1.3, Win: 2.3, Lose: 2.5 }[clip] || 1
-    const go = () => { if (!r.p.root.visible) return; if (left() > 0) return void setTimeout(go, left() + 30); r.p.play(clip); busyUntil = Math.max(busyUntil, performance.now() + len * 1000 + 400); kick() }
+    const go = () => { if (!r.p.root.visible) return; if (left() > 0) return void setTimeout(go, left() + 30); r.p.play(clip); r.clip = performance.now() + len * 1000; busyUntil = Math.max(busyUntil, performance.now() + len * 1000 + 400); kick() }
     delay ? setTimeout(go, delay) : go()
   }
   // ---- 視線(首と頭だけ。手・腕・腰は動かさないので、掴む・投げる動きの位置は変わらない) ----
@@ -174,14 +174,34 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   }
   function turn(r, k, dt, now) {
     const g = r.g; if (!g) return; if (g.next && now >= g.next.t) { g.ty = g.next.y; g.tp = g.next.p; g.next = null }
-    if (g.ty != null) { const e = 1 - Math.exp(-Math.min(dt, .1) / (.13 + rnd(k, 1) * .09)); g.y += (g.ty - g.y) * e; g.p += (g.tp - g.p) * e }
+    if (g.ty != null) { const e = 1 - Math.exp(-Math.min(dt, .1) / (.13 + rnd(k, 1) * .09)); g.y += (g.ty - g.y) * e; g.p += (g.tp - g.p) * e; g.n = (g.n ?? g.y) + (g.y - (g.n ?? g.y)) * e * .55 }   // 首は頭より少し遅れて付いてくる
     const w = r.act ? .45 : 1, roll = (rnd(k, 2) - .5) * .1; r.keep ??= []
     for (const [name, m] of [['mixamorigNeck', .38], ['mixamorigHead', .62]]) {
       const b = r.p.bones[name]; if (!b) continue; if (!r.keep.some(x => x[0] === b)) r.keep.push([b, b.quaternion.clone()])
       b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(gp); rq.copy(r.p.root.quaternion)
-      gq.copy(rq).multiply(tmpQ.setFromEuler(ge.set(g.p * m * w, g.y * m * w, roll * m, 'YXZ'))).multiply(rq.invert())   // 人物の向きを基準にした回転
+      gq.copy(rq).multiply(tmpQ.setFromEuler(ge.set(g.p * m * w, (name === 'mixamorigNeck' ? g.n ?? g.y : g.y) * m * w, roll * m, 'YXZ'))).multiply(rq.invert())   // 人物の向きを基準にした回転
       b.quaternion.premultiply(tmpQ.copy(gp).invert().multiply(gq).multiply(gp))
     }
+  }
+  // ---- 呼吸と体の揺れ(背骨だけ。腕の付け根で打ち消すので、手と持っている物はほとんど動かない) ----
+  // 吸う時間より吐く時間を長くし、周期・始まり・大きさを人ごとに変える(全員がそろわないように)。25〜70秒に1回、ゆっくり座り直す。手の動きの間は弱める
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x) }, bq = new T.Quaternion(), bAll = new T.Quaternion(), bRoot = new T.Quaternion()
+  function turnBone(r, b, q) {   // 人物の向きを基準にした回転 q を、骨 b に足す
+    b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(gp); bRoot.copy(r.p.root.quaternion)
+    gq.copy(bRoot).multiply(q).multiply(bRoot.invert()); r.keepB.push([b, b.quaternion.clone()])
+    b.quaternion.premultiply(tmpQ.copy(gp).invert().multiply(gq).multiply(gp))
+  }
+  function body(r, k, dt, now) {
+    const t = now / 1000, calm = !r.act && now > (r.clip || 0); r.bw = (r.bw ?? 0) + ((calm ? 1 : 0) - (r.bw ?? 0)) * (1 - Math.exp(-Math.min(dt, .1) / (calm ? .5 : .12))); if (r.bw < .01) return
+    const T0 = 3.3 + rnd(k, 11) * 1.5, u = (t / T0 + rnd(k, 12)) % 1, br = u < .4 ? sm(u / .4) : 1 - sm((u - .4) / .6)
+    const s1 = Math.sin(t * 6.2832 / (7.5 + 4 * rnd(k, 13)) + k * 2.1), s2 = Math.sin(t * 6.2832 / (11 + 6 * rnd(k, 14)) + k)
+    r.sit ??= t + 8 + rnd(k, 15) * 40; let e = 0; if (t > r.sit) { const v = (t - r.sit) / 3.4; if (v >= 1) { r.sit = t + 25 + Math.random() * 45; r.dir = Math.random() < .5 ? -1 : 1 } else e = v < .35 ? sm(v / .35) : 1 - sm((v - .35) / .65) }
+    const S = r.p.bones, w = r.bw, dir = r.dir || (k % 2 ? 1 : -1); r.keepB = []
+    bAll.identity()
+    for (const [name, x, y, z] of [['mixamorigSpine', .03 * e, .006 * s2, .005 * s1 + .022 * e * dir], ['mixamorigSpine2', -(.016 + .008 * rnd(k, 16)) * br - .012 * e, .008 * s1, -.003 * s1]]) {
+      const b = S[name]; if (!b) continue; bq.setFromEuler(ge.set(x * w, y * w, z * w, 'YXZ')); turnBone(r, b, bq); bAll.premultiply(bq)
+    }
+    bAll.invert(); for (const n of ['mixamorigLeftArm', 'mixamorigRightArm']) if (S[n]) turnBone(r, S[n], bAll)
   }
   let kick = () => {}
   // 手と卓が触れる所の影(画質「高」「中」)。相手の体は影を落とさないので、手のひらの真下だけ、丸くぼけた影を置く。手が上がると薄く小さくなって消える
@@ -215,6 +235,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     onKick(fn) { kick = fn },
     onFine(fn) { onFine = fn },
     gaze, life,
+    get alive() { return gazeOn() && level() === 'high' && rigs.some(r => r?.p.root.visible) },   // 呼吸を描き続けるか
     // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
     enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v },
     // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
@@ -250,7 +271,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       for (let k = 1; k < rigs.length; k++) { const r = rigs[k]; if (!r?.p.root.visible) continue
         put(r); r.p.mixer.update(dt)
         if (r.act) { r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null } }
-        if (look) turn(r, k, dt, now)
+        if (look) { body(r, k, dt, now); turn(r, k, dt, now) }
       }
       contact()
       return performance.now() < busyUntil

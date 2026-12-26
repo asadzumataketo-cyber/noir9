@@ -165,7 +165,7 @@ ${atlas ? PARTC : ''}`)
 {vec3 q=lkb*vec3(9.,17.,9.)+vec3(lkNo(lkb*7.)*1.6);float h=lkNo(q)*.65+lkNo(q*2.1)*.35;float el=smoothstep(.13,.3,abs(lkb.x))*.8+.35;normal=lkBump(normal,-vViewPosition,h*el,${fold.toFixed(3)});}`)
     if (atlas || kind) s.fragmentShader = s.fragmentShader.replace('void main() {', `vec3 lkSpecOf(vec3 N,vec3 V,vec3 D,float f,vec3 P,float r,float mt,vec3 base){
  vec3 A=normalize(normalize(vec3(-6.35,4.6,19.)-P)+V),B=normalize(normalize(vec3(6.35,4.6,19.)-P)+V),C=normalize(normalize(vec3(0.,8.5,1.2)-P)+V);
- float w=min(1.,r*2.1),g=lkGl(N,A,r)+lkGl(N,B,r)+lkGl(N,C,r)*1.3+(lkGl(N,A,w)+lkGl(N,B,w)+lkGl(N,C,w))*2.2*(1.-mt);vec3 F=mix(vec3(.045+.5*pow(f,4.)),base,mt);return min(F*vec3(1.,.8,.55)*g*${kind ? '.3' : '1.5'},vec3(${kind ? '.2' : '1.1'}));}
+ float w=min(1.,r*2.1),g=lkGl(N,A,r)+lkGl(N,B,r)+lkGl(N,C,r)*1.3+(lkGl(N,A,w)+lkGl(N,B,w)+lkGl(N,C,w))*1.3*(1.-mt);vec3 F=mix(vec3(.045+.5*pow(f,4.)),base,mt);${atlas ? 'if(lkId==5||lkId==2||lkId==13)g*=.45;else if(lkId==1)g*=.35;else if(lkId==4)g*=.3;' : ''}return min(F*vec3(1.,.8,.55)*g*${kind ? '.3' : '1.5'},vec3(${kind ? '.2' : '1.1'}));}
 void main() {`)
     frag(s, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 #define lkSpec(N,V,D,f) lkSpecOf(N,V,D,f,lkP,max(roughnessFactor,.12),metalnessFactor,diffuseColor.rgb)*lkSh

@@ -391,6 +391,9 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(focusSeat!=null&&focusSeat!==last.me&&now-focusAt>3500&&now-lastRiffle>3200){lastRiffle=now;riffle(focusSeat,now)
  if(Math.random()<.35&&last.seats.some(p=>p.seat===last.me&&!p.fold)){riffle(last.me,now+600);armCue('touch',450)}}},700)
  // 待っている間も、ときどき誰かが目線を変える(画質「高」だけ。約1秒動いて止まる。ずっと描き続けないので電池に響きにくい)
+ // 待っている間の呼吸: ほかに動くものが無い時だけ、1秒に約20回だけ描く(部屋は使い回すので、描くのは人と卓だけ)。画面が隠れている時と、重い端末では止める
+ let breathAt=0;if(LOOK)setInterval(()=>{let now=performance.now();if(frame||simple||document.hidden||!clubOn||!last?.seats||localStorage.noirBreath==='0'||!rigsT.alive)return breathAt=0
+ requestAnimationFrame(t=>{if(frame)return;let n=performance.now(),dt=breathAt?Math.min(.2,(n-breathAt)/1000):.016;breathAt=n;rigsT.step(dt,n);draw()})},50)
  let lifeAt=0;if(LOOK)setInterval(()=>{let now=performance.now();if(simple||document.hidden||!clubOn||level()!=='high'||!last?.seats||now<lifeAt)return;lifeAt=now+2600+Math.random()*2800;rigsT.life()},400)
  function riffle(seat,t0){riffles[seat]=t0;let a=prevAn['S'+seat],pan=a?Math.max(-.7,Math.min(.7,a.pos.x/8)):0
  for(let [dt,g,rt] of [[.02,.2,1.3],[.2,.26,1.2],[.5,.3,1.05]])sfxAt('chip',Math.max(0,(t0-performance.now())/1000)+dt,g,pan,rt)   // 分ける・はさむ・まとめる(0.16・0.30・0.18秒)
