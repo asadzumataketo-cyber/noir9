@@ -1,6 +1,6 @@
 import {Hand,nextButton} from './multi.mjs'
 import {PRESETS,LEVELS,Clock,fieldInfo,chipRace,unit as T_UNIT} from './tourney.mjs'
-import {decide,advice} from './ai.mjs'
+import {advice} from './ai.mjs'
 import {ladder} from './icm.mjs'
 import {itmLine,handForHand,draw as drawSeats,worstSeat,plan,placeRound,nextBlinds,payouts} from './mtt.mjs'
 import {WebSocketServer} from 'ws'
@@ -9,7 +9,7 @@ import {randomBytes,randomInt,createHash} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import {join} from 'node:path'
-import {BotPool,botPlayer,plan as botPlan,botTurn,afterHand,BOT_CONFIG} from './bots/seats.mjs'
+import {BotPool,botPlayer,plan as botPlan,botTurn,afterHand,someStyle,BOT_CONFIG} from './bots/seats.mjs'
 import {loadCatalog} from './cosmetics/load.mjs'
 import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 import {Store,WALLET} from './store/store.mjs'
@@ -117,7 +117,7 @@ class Event{
  let r=this.tables.find(t=>t.players.length<this.size)||new Room(true,this)
  let used=new Set(this.players().map(p=>p.name)),opts=names.filter(n=>!used.has(n));if(!opts.length)opts=names.map(n=>n+'Ⅱ').filter(n=>!used.has(n))
  let seat=[0,4,7,2,5,1,6,3,8].filter(x=>x<this.size).find(x=>!r.players.some(p=>p.seat===x))
- r.players.push({seat,name:opts[randomInt(opts.length)],cash:this.cfg.stack,room:r,ai:true,ev:this})
+ r.players.push({seat,name:opts[randomInt(opts.length)],cash:this.cfg.stack,room:r,ai:true,mind:someStyle(bots.roster),ev:this})
  }
  players(){return this.tables.flatMap(r=>r.players)}
  alive(){return this.players().filter(p=>!p.out)}
@@ -305,7 +305,12 @@ class Event{
  }
  close(){this.refundAll();for(let r of this.tables)rooms.delete(r.id);events.delete(this.code)}
 }
-// AI と練習の目安が使う、手番の人から見た卓の情報(ai.mjs の decide を参照)
+// 大会のAIの判断に足す情報: 残っている全員の持ち点(画面に出ている数字)と順位ごとの仮の価値。12人より多いときは使わない(リスクの重みは1)
+function riskView(room,p){
+ let h=room.hand,ev=room.t,alive=ev.alive(),ok=alive.length<=12
+ return ok?{stacks:alive.map(q=>q.cash+(h.p.includes(q)?q.paid:0)),pay:ladder(ev.entries).slice(0,alive.length),hero:alive.indexOf(p),index:h.p.filter(q=>q!==p&&!q.fold).map(q=>alive.indexOf(q))}:null
+}
+// 練習の目安が使う、手番の人から見た卓の情報(ai.mjs の decide を参照)
 function viewOf(room,p){
  let h=room.hand,ev=room.t,l=h.limits(p),L=ev.level(),live=h.p.filter(q=>q!==p&&!q.fold)
  let alive=ev.alive(),ok=alive.length<=12,idx=q=>alive.indexOf(q)
@@ -437,10 +442,9 @@ class Room{
  if(h&&!h.end){
  let p=h.p[h.turn]
  if(p.ai){
-  // トーナメントの練習AIの手番: 少し考えてから動く。人が全員敗退した練習では速める
+  // トーナメントの練習AIの手番。打ち方は1人ずつ違い(p.mind)、判断は卓の BOT と同じ。人が全員敗退した練習では速める
   let fast=!ev.alive().some(q=>!q.ai)
-  if(h.botKey!==h.seq){h.botKey=h.seq;h.botAt=now+(fast?150:700+randomInt(900))*PACE}
-  if(now>=h.botAt){let a;try{a=decide(viewOf(this,p))}catch{a={cmd:'call'}};if(!h.move(p,a.cmd,a.n))h.move(p,h.limits(p).call?'fold':'call');this.after()}
+  if(botTurn(h,p,now,{risk:p.plan?.h===h&&p.plan.seq===h.seq?null:riskView(this,p),pace:fast?.12:.7}))this.after()
  }
  else if(p.bot){if(botTurn(h,p,now))this.after()}
  else if(p.left&&ev)h.move(p,'fold'),this.after()

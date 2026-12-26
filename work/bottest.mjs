@@ -5,7 +5,7 @@ import { loadCatalog } from './cosmetics/load.mjs'
 import { botPool, starterKit, starterEquipment, applyEquip, publicEquipment, counts } from './cosmetics/catalog.mjs'
 import { OBTAIN, CATEGORIES } from './cosmetics/defs.mjs'
 import { buildRoster, COUNTRIES, TYPES, rng } from './bots/roster.mjs'
-import { publicView, decide } from './bots/brain.mjs'
+import { publicView, decide, thinkMs } from './bots/brain.mjs'
 import { plan } from './bots/seats.mjs'
 import { Hand } from './multi.mjs'
 
@@ -59,14 +59,18 @@ for (let t = 0; t < 300; t++) {
   for (let k = 0; k < (t % 9) && !h.end; k++) h.move(h.p[h.turn], 'call')
   if (h.end) continue
   const me = h.p[h.turn], v = publicView(h, me)
-  assert.deepEqual(Object.keys(v).sort(), ['bb', 'bet', 'board', 'call', 'can', 'cards', 'late', 'max', 'min', 'opps', 'players', 'pot', 'raised', 'stack', 'unit'])
-  assert(v.opps.every(o => !('cards' in o)))
+  assert.deepEqual(Object.keys(v).sort(), ['bb', 'behind', 'bet', 'blind', 'board', 'call', 'can', 'cards', 'fresh', 'from', 'last', 'leadNext', 'limpers', 'max', 'min', 'mine', 'opened', 'opps', 'players', 'pot', 'raised', 'raises', 'stack', 'unit'])
+  // 相手について渡すのは、見えている数字と賭け方だけ。手札も、人か BOT かも入らない
+  for (const o of v.opps) assert.deepEqual(Object.keys(o).sort(), ['allin', 'bet', 'blind', 'heat', 'pre', 'stack'])
   const s = roster[t % 100].style, a = decide(v, s, rng(t + 1))
   // 相手の手札と残りの山札を入れ替える
   for (const p of h.p) if (p !== me) p.cards = h.d.splice(0, 2, ...p.cards)
   h.d.reverse()
   const b = decide(publicView(h, me), s, rng(t + 1))
   assert.deepEqual(a, b); same++
+  // 相手が人でも BOT でも、判断は同じ
+  for (const p of h.p) if (p !== me) p.bot = roster[(t + 7) % 100]
+  assert.deepEqual(decide(publicView(h, me), s, rng(t + 1)), a)
 }
 assert(same > 200)
 
@@ -115,4 +119,35 @@ console.log('台帳', cat.items.length, '種(仮素材', placeholders, ')・BOT'
   const s1 = effectiveStyle(b), p = profile(b)
   if (!(s1.noise < s0.noise) || !(level(b) > .8) || p.hands !== 2000) { console.log('成長 FAIL', s0, s1, p); process.exit(1) }
   console.log('成長 PASS', b.type, 'noise', s0.noise, '→', s1.noise, 'vpip', s0.vpip, '→', s1.vpip, '戦績', JSON.stringify(p))
+}
+
+// 打ち方: 人らしい幅に収まっているか(1つの場面を何度も判断させて割合を見る)
+{
+  const st = (t, o = {}) => ({ ...roster.find(b => b.type === t).style, ...o }), D = '23456789TJQKA'.split('').flatMap(r => '♠♥♦♣'.split('').map(s => r + s))
+  const r = rng(4242), pick2 = () => { const a = Math.floor(r() * 52); let b = Math.floor(r() * 51); if (b >= a) b++; return [D[a], D[b]] }
+  const hand = (n, dealer = 0) => new Hand(Array.from({ length: n }, (_, i) => ({ name: 'p' + i, cash: 2000 })), dealer, 20, { unit: 10 })
+  const rate = (f, n = 3000) => { let c = 0; for (let i = 0; i < n; i++) if (f(i)) c++; return c / n }
+  // 席: 上級者は、最初の席では狭く、ボタンでは広く参加する。初心者は席をあまり気にしない
+  const join = (type, folds) => rate(() => { const h = hand(6); for (let k = 0; k < folds; k++) h.move(h.p[h.turn], 'fold'); h.p[h.turn].cards = pick2(); return decide(publicView(h, h.p[h.turn]), st(type), r).cmd !== 'fold' })
+  const eU = join('expert', 0), eB = join('expert', 3), bU = join('beginner', 0), bB = join('beginner', 3)
+  assert(eB > eU * 1.7, '上級者の席の使い分け ' + eU + ' → ' + eB); assert(bB < bU * 1.45, '初心者は席を気にしない ' + bU + ' → ' + bB); assert(bU > eU * 1.8)
+  // ポットの3分の2の賭けを受けたとき: いつも付いていくことも、いつも降りることもない。フルハウスは降りない
+  const face = (type, cards, board, o) => rate(() => { const h = hand(2); h.move(h.p[h.turn], 'raise', 60); h.move(h.p[h.turn], 'call'); h.board = [...board]; h.move(h.p[h.turn], 'raise', 80); const me = h.p[h.turn]; me.cards = cards || pick2().map(c => c); if (board.some(c => me.cards.includes(c))) return false; return decide(publicView(h, me), st(type, o), r).cmd === 'fold' }, 1500)
+  for (const t of Object.keys(TYPES)) { const f = face(t, null, ['K♠', '8♦', '3♥']); assert(f > .2 && f < .75, t + ' の降りる割合 ' + f) }
+  assert.equal(face('solid', ['K♥', 'K♦'], ['K♠', '8♦', '8♥']), 0)
+  const stick = face('beginner', ['8♥', '7♥'], ['K♠', '8♦', '3♥'], { sticky: .8 }), quit = face('beginner', ['J♥', 'T♣'], ['K♠', '8♦', '3♥'], { sticky: -.8 })
+  assert(stick < .3 && quit > .6, '粘る人と、当たらなければ降りる人 ' + stick + ' / ' + quit)
+  // 負けた後: 熱くなる人は広がり、縮こまる人は狭まる
+  const tilt = (temper, mood) => rate(() => { const h = hand(6); h.p[h.turn].cards = pick2(); return decide(publicView(h, h.p[h.turn]), st('beginner', { temper }), r, mood).cmd !== 'fold' })
+  const calm = tilt(1, 0), hot = tilt(1, 1), cold = tilt(-1, 1); assert(hot > calm * 1.2 && cold < calm * .8, '負けた後 ' + calm + ' 熱 ' + hot + ' 冷 ' + cold)
+  // 考える時間: 迷うほど長い、必ず0.6〜13秒、毎回同じにならない
+  const h = hand(6); h.move(h.p[h.turn], 'fold'); const v = publicView(h, h.p[h.turn]), ms = hard => Array.from({ length: 2000 }, () => thinkMs({ ...v, board: ['K♠', '8♦', '3♥'], call: 100 }, st('balanced'), { cmd: 'call', hard }, r)).sort((a, b) => a - b)
+  const easy = ms(0), tough = ms(1); assert(tough[1000] > easy[1000] * 1.8 && easy[0] >= 600 && tough[1999] <= 13000 && new Set(easy).size > 800)
+  // 大会: 入賞の1人手前では、同じ手でも大きなコールが減る
+  const big = pay => rate(() => {
+    const v = { cards: ['A♠', 'J♦'], board: [], pot: 18300, call: 17700, min: 18000, max: 18000, can: false, bet: 300, stack: 17700, bb: 600, unit: 100, players: 4, opps: [{ index: 0, stack: 7000, bet: 18000, allin: false, pre: 'raise', heat: 0, blind: false }],
+      raised: true, raises: 1, limpers: 0, behind: 0, from: 2, blind: 2, last: true, mine: false, opened: false, leadNext: false, fresh: false, ...(pay && { stacks: [25000, 18000, 11000, 6000], pay, hero: 1 }) }
+    return decide(v, st('expert'), r).cmd !== 'fold' }, 400)
+  const chips = big(null), prize = big([5000, 3000, 2000]); assert(prize < chips - .3, '入賞の手前で慎重になる ' + chips + ' → ' + prize)
+  console.log('打ち方 PASS', '上級者 早い席', eU.toFixed(2), 'ボタン', eB.toFixed(2), '/ 初心者', bU.toFixed(2), bB.toFixed(2), '/ 粘る', stick.toFixed(2), 'すぐ降りる', quit.toFixed(2), '/ 負けた後', calm.toFixed(2), hot.toFixed(2), cold.toFixed(2), '/ 考える 中央', easy[1000], '→', tough[1000], 'ms / 入賞の手前の大きなコール', chips.toFixed(2), '→', prize.toFixed(2))
 }
