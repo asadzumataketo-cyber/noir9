@@ -25,6 +25,7 @@ import {DENOMS,breakdown,columns,columnsOf,ledger,take} from './chips.mjs'
 import {MyGrab,settleMove} from './geki/three/mygrab.mjs'
 import {chipKind,chipMove} from './geki/moves.mjs'
 import {handChip,PUSH_AT} from './geki/three/hands.mjs'
+import {HeroArms} from './geki/three/heroarms.mjs'
 import {GATHER,planFall} from './geki/fall.mjs'
 import {buttonAside,goalOf,keepOut} from './geki/keep.mjs'
 import {DealerHand} from './geki/three/dealer.mjs'
@@ -166,12 +167,13 @@ export function setup(el){
  let things=piles.map(c=>rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(c.at.x+sx*R,0,c.at.z+sz*R),P(c.at.x+sx*R,c.h,c.at.z+sz*R)]))))
  if(puck.visible)things.push(rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(puck.position.x+sx*.4,0,puck.position.z+sz*.4),P(puck.position.x+sx*.4,.13,puck.position.z+sz*.4)]))))
  const hit=(a,b)=>a.l<b.r-1&&a.r>b.l+1&&a.t<b.b-1&&a.b>b.t+1
- if(arms&&heroRoot?.visible){let me='S'+(last?.me??0);for(let s of ['L','R']){let hb3=new T.Box3().setFromObject(arms[s][0]),cs=[];for(let x of [hb3.min.x,hb3.max.x])for(let y of [hb3.min.y,hb3.max.y])for(let z of [hb3.min.z,hb3.max.z])cs.push(P(x,y,z));let hr=rb(cs);piles.forEach(c=>{if(c.k===me){let pr=rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(c.at.x+sx*R,c.h,c.at.z+sz*R)])));if(hit(hr,pr))out.push((s==='L'?'左手':'右手')+'と自分のチップ')}})}}
+ if(arms&&heroRoot?.visible){let me='S'+(last?.me??0);for(let s of ['L','R']){let hb3=my?new T.Box3().setFromPoints(my.points(s)).expandByScalar(.12):new T.Box3().setFromObject(arms[s][0]),cs=[];for(let x of [hb3.min.x,hb3.max.x])for(let y of [hb3.min.y,hb3.max.y])for(let z of [hb3.min.z,hb3.max.z])cs.push(P(x,y,z));let hr=rb(cs);piles.forEach(c=>{if(c.k===me){let pr=rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(c.at.x+sx*R,c.h,c.at.z+sz*R)])));if(hit(hr,pr))out.push((s==='L'?'左手':'右手')+'と自分のチップ')}})}}
  let names=piles.map(c=>c.k).concat(puck.visible?['ボタン']:[]);things.forEach((x,i)=>{if(hb.width&&hit(x,hand))out.push('手札と'+names[i]);boards.forEach((b,j)=>{if(hit(x,b))out.push('場の札'+j+'と'+names[i])})})
  return {n:things.length,boards:boards.length,out}};window.__noirPick=(x,y)=>{let rect=el.getBoundingClientRect();v2.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2);ray.setFromCamera(v2,cam);return ray.intersectObjects(scene.children,true).slice(0,4).map(h=>{let n=[],o=h.object;while(o){n.push(o.name||o.type);o=o.parent}return n.slice(0,4).join('<')+' @'+h.point.toArray().map(v=>v.toFixed(2)).join(',')})};window.__noirInfo=()=>{r.info.autoReset=false;r.info.reset();r.render(scene,cam);r.info.autoReset=true;let o={calls:r.info.render.calls,tris:r.info.render.triangles};if(useDof())composer.render();return o}   // 試験用(描いている人数と三角形の数)
  const hideGuestMeshes=v=>guests?.forEach(g=>g?.traverse(o=>{if(o.isMesh)o.visible=!v}))
  // 自分の腕の動き(NOIR-Nine の Hero Left / Right のキーを短くしたもの)。bet=チップの山がある左の手で前へ押す、peek=両手で手札をのぞく
- let arms=null,armAnim=[],armHand=null,armBet=0
+ let arms=null,armAnim=[],armHand=null,armBet=0,my=null   // my: 骨の入った自分の腕(geki/three/heroarms.mjs)。無い時は、腕ごとずらす今までの動き
+ const myHands=()=>my&&!simple&&heroRoot?.visible&&localStorage.noirHands!=='0'&&!(fps>0&&fps<34&&localStorage.noirHands!=='1')?my:null
  const ARM={touch:{L:[.02,-.07,-.12],R:null,up:.3,hold:.7,down:.45},bet:{L:[.05,-.05,-.3],R:null,up:.26,hold:.14,down:.4},peek:{L:[.13,-.06,-.28],R:[-.13,-.06,-.28],up:.42,hold:.55,down:.5}}
  if(LOOK)for(let c of Object.values(ARM))for(let s of ['L','R'])if(c[s]){c[s][0]*=.8;c[s][1]=.004;c[s][2]*=.72}   // 新しい腕は手のひらが布のすぐ上にあるので、下げない(下げると卓にもぐる)
  function armCue(kind,delay=0){if(!arms||simple||!heroRoot?.visible)return;armAnim.push({kind,start:performance.now()+delay});cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
@@ -182,6 +184,7 @@ export function setup(el){
  let w=u<c.up?u/c.up:u<c.up+c.hold?1:1-(u-c.up-c.hold)/c.down;w=w*w*(3-2*w)
  for(let s of ['L','R'])if(c[s])for(let i=0;i<3;i++)off[s][i]+=c[s][i]*w
  return true})
+ if(my){for(let s of ['L','R'])my.offset(s,...off[s]);let act=my.step(now);my.place(act?['R']:['L','R']);return live||act}
  for(let s of ['L','R']){let [o,b]=arms[s];o.position.set(b.x+off[s][0],b.y+off[s][1],b.z+off[s][2])}
  return live}
  // 手番の情報から腕を動かす: 新しいハンドで手札が来たら両手でのぞく、自分の賭けが増えたら左手で押す
@@ -196,7 +199,7 @@ export function setup(el){
  if(!s.seats||s.me==null)return
  let me=s.seats.find(p=>p.seat===s.me),bet=me&&!me.fold?me.bet||0:0
  if(s.no!==armHand){if(armHand!=null&&s.phase!=='end')armCue('peek',1300);armHand=s.no;armBet=bet;return}
- if(bet>armBet&&s.phase!=='end')armCue('bet');armBet=bet}
+ if(bet>armBet&&s.phase!=='end'&&!myHands())armCue('bet');armBet=bet}
  let clubOn=false,clubRoom=null,clubLoading=false,glow=null
  function showGuests(s){if(!guests)return;let occ=new Set()
  if(s?.seats)for(let p of s.seats){let k=((p.seat-s.me)%9+9)%9;if(k)occ.add(k)}
@@ -274,8 +277,9 @@ export function setup(el){
  if(l&&r)arms={L:[l,l.position.clone()],R:[r,r.position.clone()]}}   // 座った目線(案B)で手袋が手前のレールの上に見えるよう、少し前と下へ
 scene.add(s);lowSwap();redraw()},undefined,()=>{})
  // 自分の腕: 本人の NOIR9-Rig から切り出した手袋・カフス・袖(art/noir-arms.glb)。読めない時は前の腕
- if(LOOK)new GLTFLoader().load(asset('art/noir-arms.glb'),d=>{let s=d.scene;s.traverse(o=>{if(!o.isMesh)return;o.castShadow=hi;let m0=o.material,n=m0.name,own=armColor(n,/Hero_Left/.test(o.parent?.name+o.name)?'L':'R');if(own){m0=m0.clone();m0.color.set(own)}let m=m0.clone();m.name=n;person(m,n==='Dye_suit'?{cloth:1,gain:.62,at:[99,4.71]}:n==='Kidskin'?{fold:.012,gain:.8,at:[99,4.71]}:{gain:.62,at:[99,4.71]});o.userData.lk={hi:m,mid:m0};o.material=level()==='high'?m:m0})
- s.scale.setScalar(K);s.position.set(0,-1.103*K,0);heroRoot=s;let l=s.getObjectByName('Hero_Left'),r=s.getObjectByName('Hero_Right');if(l&&r)arms={L:[l,l.position.clone()],R:[r,r.position.clone()]};scene.add(s);lowSwap();redraw()},undefined,heroOld);else heroOld()
+   // 腕は骨入りで左右が1つの面になったので、パスの手袋・袖口の色は両手に同じ色で付ける(左だけ白い手袋は左右の区別ができず、今は付かない)
+ if(LOOK)new GLTFLoader().load(asset('art/noir-arms.glb'),d=>{let mats=new Map(),A=new HeroArms(d.scene,K,o=>{o.castShadow=hi;let m0=o.material,m=mats.get(m0);if(!m){let n=m0.name,own=armColor(n,'R');if(own){m0=m0.clone();m0.name=n;m0.color.set(own)}m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye_suit'?{cloth:1,gain:.62,at:[99,4.71]}:n==='Kidskin'?{fold:.012,gain:.8,at:[99,4.71]}:{gain:.62,at:[99,4.71]})}o.userData.lk={hi:m,mid:m.userData.mid};o.material=level()==='high'?m:m.userData.mid})
+ let s=heroRoot=A.root;my=A;arms={L:[s],R:[s]};scene.add(s);lowSwap();redraw()},undefined,heroOld);else heroOld()
  main.classList.add('venue');lowSwap();size()},undefined,()=>{clubLoading=false;oldVenue()})}
  if(level()!=='low')loadClub()
  // 画質「低」(自動で下がった時も)は会場とディーラーを隠し、自前の軽い卓だけにする。戻したら会場を出す(まだなら読む)
@@ -545,7 +549,7 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  if(!f)continue
  let ids=new Map();for(let [i,c] of own.entries())ids.set(B+':'+c.d+':'+had[c.d]++,i);for(let [i,c] of laid.entries())ids.set(c.id,own.length+i)
  mix[B]={n:amt[B],c:n};falls[B]={f,t0:now,ids}
- let k=((p.seat-s.me)%9+9)%9;if(k)rigsT.hand(k,{kind:'push',from:own.map(at),to:f.end,run:f.reach},now+(GATHER-PUSH_AT)*1000)}
+ let k=((p.seat-s.me)%9+9)%9;if(!k)myHands()?.push(own.map(at),q.bet,now+(GATHER-PUSH_AT)*1000,f.reach,f.end);else rigsT.hand(k,{kind:'push',from:own.map(at),to:f.end,run:f.reach},now+(GATHER-PUSH_AT)*1000)}
  }
  const fallMove=(F,i)=>({fall:F,dur:Infinity,at:(t,o)=>F.f.pose(i,o)})
  // 倒れて止まったチップを動かす時は、その傾きから平らへ起こす
@@ -562,18 +566,20 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  if(!pool.length)pool=down.filter(x=>x!==k)
  return pool.length?pool[Math.floor(hash(k+(fresh[k]||0))*pool.length)]:null
  }
- const max=k=>k==='P'?12:k[0]==='B'?7:9
+ const max=k=>k==='P'?12:k[0]==='B'?7:9,colsAt=(k,n,f)=>f.kind?colsOf(k,n,maxHeight(f.kind,n,h=>colsOf(k,n,h),f.per)):columns(n,max(k))
  // 新しい動き(work/geki/moves.mjs)に使う、動く前のチップの場所。上の段から順に渡す
  const real=animate&&clubOn&&level()!=='low',was3={},from3=(s0,k,i,n)=>{let a=was3[s0]||(was3[s0]=[...chips.values()].filter(c=>c.id.split(':')[0]===s0).map(c=>c.cur||c.to).sort((p,q)=>q.y-p.y));if(!a.length)return null;let m=Math.min(n,a.length),j=i%m;return a[chipKind(k,n)==='push'?m-1-j:j]}
  if(real&&s.seats)startFalls(s,amt,an,now)
  for(let [k,n] of Object.entries(amt)){
- let f=an[k];if(!f||n<=0)continue;let cols=f.kind?colsOf(k,n,maxHeight(f.kind,n,h=>colsOf(k,n,h),f.per)):columns(n,max(k)),grow=n>(money[k]||0),at=f.kind?columnsAt(f.kind,{x:f.pos.x,z:f.pos.z,tan:f.tan,rad:f.rad,per:f.per},cols.length):null
+ let f=an[k];if(!f||n<=0)continue;let cols=colsAt(k,n,f),grow=n>(money[k]||0),at=f.kind?columnsAt(f.kind,{x:f.pos.x,z:f.pos.z,tan:f.tan,rad:f.rad,per:f.per},cols.length):null
  let fresh3=0;if(real)cols.forEach(col=>{for(let j=0;j<col.h;j++)if(!chips.has(k+':'+col.d+':'+(col.first+j)))fresh3++})
  // 賭けるチップを、その人が自分の手で掴んで放る(多いときは手で押す)。先に「どこから・何枚」を集めて、人物に頼む
  let F=falls[k];if(F&&mix[k]?.n!==n){delete falls[k];F=null}
  let act=null,list3=[];if(!F&&real&&k[0]==='B'&&s.seats&&fresh3&&rigsT.hands){let kk=((+k.slice(1)-s.me)%9+9)%9;if(kk){let i=0,kind=chipKind(k,fresh3)
   cols.forEach(col=>{for(let j=0;j<col.h;j++){let id=k+':'+col.d+':'+(col.first+j);if(chips.has(id))continue;let s0=src(k);fresh[k]=(fresh[k]||0)+1;list3.push(s0&&from3(s0,k,i,fresh3));i++}});fresh[k]=0
   if(list3.every(p=>p))act=rigsT.hand(kk,{kind:kind==='push'?'push':'chip',from:list3.map(p=>({x:p.x,y:p.y,z:p.z})),to:{x:at?at.reduce((a,p)=>a+p.x,0)/at.length:f.pos.x,z:at?at.reduce((a,p)=>a+p.z,0)/at.length:f.pos.z}},now)}}
+ // 自分の賭けも、自分の左手の指先で挟んで放る(7枚からは手のひらで押す)
+ if(!F&&real&&k===keyB()&&fresh3&&!held&&!soft3&&myHands()){let S=keyS();act=myBet(k,cols,at,f,fresh3,amt[S]&&an[S]?colsAt(S,amt[S],an[S]):[],now)}
  cols.forEach((col,ci)=>{
  let [px,pz]=pattern[ci%pattern.length],jx=(hash(k+ci)-.5)*.03,jz=(hash(k+'z'+ci)-.5)*.03
  let base=at?new T.Vector3(at[ci].x+jx,0,at[ci].z+jz):f.pos.clone().addScaledVector(f.tan,px*GAP+jx).addScaledVector(f.rad,pz*GAP+jz)
@@ -584,11 +590,12 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  let to=new T.Vector3(base.x+(hash(id+'x')-.5)*.022,j*H*1.004,base.z+(hash(id+'y')-.5)*.022),c={d:col.d,to,ry:hash(id)*6.28,start:0,from:null,id}
  let hp=held&&takeHeld(k,id,col.d,!!old)
  if(F&&F.ids.has(id)){c.start=F.t0;c.mv=old?.mv?.fall===F?old.mv:fallMove(F,F.ids.get(id));c.cur=old?.cur}
- else if(hp){c.start=now;c.mv=settleMove(hp,to,c.ry)}
+ else if(hp){c.start=now;c.mv=settleMove(hp,to,c.ry);if(hp.id===heldTop?.id)heldTop=c}
  else if(old?.mv&&old.to.distanceToSquared(to)<1e-6){c.mv=old.mv;c.start=old.start;c.cur=old.cur}
  else if(old){let at=held?.ids.has(id)?old.to:old.cur||old.to;if(animate&&at.distanceToSquared(to)>1e-5){c.from=at.clone();c.start=now;c.lift=.12}}
  else if(animate&&grow){let s0=src(k);fresh[k]=(fresh[k]||0)+1
- let sa=s0&&(an[s0]||was[s0]),i3=fresh[k]-1,f3=real&&s0&&from3(s0,k,i3,fresh3);if(f3&&act){c.start=now;c.mv=handChip(act,i3,f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6))}
+ let sa=s0&&(an[s0]||was[s0]),i3=fresh[k]-1,f3=real&&s0&&from3(s0,k,i3,fresh3);if(f3&&act?.chip){c.start=now;let g=act.src(col.d);c.mv=act.chip(g.i,to,c.ry,1+Math.floor(hash(id+'m')*1e6))}
+ else if(f3&&act){c.start=now;c.mv=handChip(act,i3,f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6))}
  else if(f3&&soft3&&(k===keyS()||k===keyB())){c.start=now;c.mv=settleMove({...FLAT,x:f3.x,y:f3.y,z:f3.z},to,c.ry,Math.min(.2,i3*.012))}
  else if(f3){c.start=now;c.mv=fromLean(chipMove(chipKind(k,fresh3),f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6),i3),f3.lean)}
  else if(sa){c.from=sa.pos.clone().add(new T.Vector3((hash(id+'a')-.5)*.3,.05,(hash(id+'b')-.5)*.3));c.start=now+Math.min(420,(fresh[k]-1)*22)+(k[0]==='S'?260:0);c.lift=.55;if(clubOn&&level()!=='low'){c.lift=k[0]==='S'?.16:.05;c.slide=1}}   // NOIR-Club: 放物線で投げず、フェルトに沿って低く滑らせる
@@ -631,9 +638,25 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  // 離したチップを、並べ直す時の出発点にする
  function takeHeld(k,id,d,old){if(k!==held.want||!held.length)return null;let i=held.findIndex(p=>p.id===id);if(i<0&&!old){i=held.findIndex(p=>p.d===d);if(i<0)i=0}return i<0?null:held.splice(i,1)[0]}
  const FLAT={qx:0,qy:0,qz:0,qw:1}
- function drop3(){let h=grip.hold,front=h.front,from=h.k,list=grip.drop();gripEnd();list.want=front?keyB():keyS();list.ids=new Set(list.map(p=>p.id));return {front,from,list}}
+ function drop3(){let h=grip.hold,front=h.front,from=h.k,list=grip.drop();heldTop={id:list[list.length-1].id};gripEnd();list.want=front?keyB():keyS();list.ids=new Set(list.map(p=>p.id));return {front,from,list}}
  let soft3=false   // 自分が指で動かした分の並べ直しは、投げずに低く滑らせる
  function relay(){soft3=true;layout(last,!simple);soft3=false;if(!frame)frame=requestAnimationFrame(tick)}
+ // ---- 自分の手 ----
+ // 賭けた時: 手元から無くなるチップ(額面の合う物から)を、指先で挟んで放る
+ function myBet(k,cols,at,f,n,stay,now){
+ let S=keyS(),keep=new Set();for(let c of stay)for(let j=0;j<c.h;j++)keep.add(S+':'+c.d+':'+(c.first+j))
+ let had=[...chips.values()].filter(c=>c.id.startsWith(S+':')).sort((p,q)=>q.to.y-p.to.y),gone=had.filter(c=>!keep.has(c.id));for(let c of had)if(!gone.includes(c))gone.push(c)
+ let want=[];cols.forEach(col=>{for(let j=0;j<col.h;j++)if(!chips.has(k+':'+col.d+':'+(col.first+j)))want.push(col.d)})
+ if(gone.length<n)return null
+ let got=want.map(d=>{let i=gone.findIndex(c=>c.d===d);return gone.splice(i<0?0:i,1)[0]}),from=got.map(c=>{let p=c.cur||c.to;return {x:p.x,y:p.y,z:p.z}}),to={x:at?at.reduce((a,p)=>a+p.x,0)/at.length:f.pos.x,z:at?at.reduce((a,p)=>a+p.z,0)/at.length:f.pos.z}
+ if(chipKind(k,n)==='push'){let a=myHands().push(from,to,now);a.src=null;return Object.assign(a,{dst:[],chip:(i,dst,ry,seed)=>(a.dst[i]=dst,handChip(a,i,from[i],dst,ry,seed)),src:picker(want)})}
+ let left=new Map();for(let c of had)if(!got.includes(c)){let key=c.to.x.toFixed(1)+c.to.z.toFixed(1),o=left.get(key);if(!o||o.h<c.to.y+H)left.set(key,{x:c.to.x,z:c.to.z,h:c.to.y+H})}
+ let a=myHands().toss(from,to,[...left.values()],now);a.src=picker(want);return a}
+ // 額面ごとに、まだ渡していない1枚の番号を返す
+ const picker=want=>{let rest=want.map((d,i)=>({d,i}));return d=>{let j=rest.findIndex(p=>p.d===d);return rest.splice(j<0?0:j,1)[0]||{i:0}}}
+ // 指で掴んでいる間は、いちばん上のチップに手を合わせる
+ let heldTop=null;const topPose={};function myCarry(now){let h=grip.hold;if(h){if(grip.pose(h.list[h.list.length-1].id,topPose))my.carry(topPose);return}
+ let c=heldTop;if(my.act.end==null)my.drop(c?.mv?c.start+c.mv.dur*780:now);if(c?.mv&&now<my.act.end){c.mv.at(Math.max(0,(now-c.start)/1000),topPose);my.carry(topPose)}}   // 離したあとは、置き終わるまで付いていってから指を開く
  // 置いたあとの合計を決める(null で手元に戻す)。list があれば、その枚数のまま置く
  function place(total,{exact=null,keep=false}={}){
  let was=pre;if(total==null){if(grip.hold){let d=drop3();held=d.list;}else if(!was&&!held)return;if(held)held.want=keyS();pre=null;base0={};if(keep)return;mix={};armBet=posted();relay();held=null;return}
@@ -647,7 +670,7 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  main.addEventListener('pointerdown',e=>{
  if(gripId!=null||simple||e.button>0||!last?.seats||!mine?.may()||e.target.closest('button,a,input,select,textarea,label,#hand,#actions,#sheet,#edit,dialog,.dialog,.menu,[data-nolook]'))return
  let hit=grip.pick(e.clientX,e.clientY,myCols());if(!hit)return
- gripId=e.pointerId;main.setPointerCapture?.(gripId);let h=grip.start(hit,performance.now());h.k=hit.col.k;h.front=null
+ gripId=e.pointerId;main.setPointerCapture?.(gripId);let h=grip.start(hit,performance.now());h.k=hit.col.k;h.front=null;myHands()?.hold(performance.now(),h.list.length)
  h.base=piles.find(c=>c.k===h.k&&Math.hypot(c.at.x-hit.col.list[0].x,c.at.z-hit.col.list[0].z)<.1)?.at
  if(!liftEl){liftEl=document.createElement('div');liftEl.id='lift';main.append(liftEl)}
  liftEl.hidden=false;liftEl.textContent=worth(h.list).toLocaleString()
@@ -716,7 +739,8 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  if(foc.distanceToSquared(focGoal)>4e-5){foc.lerp(focGoal,simple?1:1-Math.exp(-dt/.16));more=true}else foc.copy(focGoal)
  if(rigsT.step(dt,now))more=true   // 手に持ったチップと札は人物の手に付いていくので、先に人物を動かす
  if(motion){write(now);more=true}
- if(armAnim.length&&armStep(now))more=true
+ if(my?.act?.kind==='hold')myCarry(now)
+ if((armAnim.length||my?.act)&&armStep(now))more=true
  if(shakes.length)more=true
  if(fxl?.step(now))more=true
  if(Math.abs(look.gy-look.yaw)+Math.abs(look.gp-look.pitch)>.0008){let k=look.drag?1-Math.exp(-dt/.05):1-Math.exp(-dt/.22);look.yaw+=(look.gy-look.yaw)*k;look.pitch+=(look.gp-look.pitch)*k;more=true}else{look.yaw=look.gy;look.pitch=look.gp}
