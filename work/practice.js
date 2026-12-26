@@ -63,7 +63,7 @@ function render(v){react(v.my?-.8:.8)
  }
  if(fresh||s.opp)cards('enemy',s.opp||['?','?'],0)
  cards('board',Array.from({length:5},(_,i)=>s.board[i]),fresh?0:old.board.length)
- $('seat').innerHTML='<small>'+(s.dealer?'':'Ⓓ ')+(net?'FRIEND':'ANUBIS')+'</small>'+fmt(s.them)
+ $('seat').innerHTML='<small>'+(s.dealer?'':'Ⓓ ')+(net?'FRIEND':'ANUBIS<i class="aitag" title="AIのプレイヤー">AI</i>')+'</small>'+fmt(s.them)
  $('hero').innerHTML='<small>'+(s.dealer?'Ⓓ ':'')+'YOU</small>'+fmt(s.me)
  $('pot').innerHTML='<small>POT</small>'+fmt(s.pot)
  $('street').textContent=['PRE-FLOP','','','FLOP','TURN','RIVER'][s.board.length]

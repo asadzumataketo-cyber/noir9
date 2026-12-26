@@ -37,6 +37,7 @@ export class Extras {
 
   setBody() {}
   setOutfit() {}
+  setGear() {}
   setHat(look = null) {
     if (!look) return this.layer('hat', [])
     const c = mat(look.color, { rough: .7, metal: look.shape === 'crown' ? .9 : 0, emissive: look.glow ? look.color : null }), H = [], at = (g, p, r, s) => H.push(this.attach('Hat', mesh(g, c, p, r, s)))

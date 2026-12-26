@@ -34,7 +34,7 @@ export class LoungeScene {
     // 絵と同じ灯り: 真上から細く落ちる暖かい灯り(影はこの1つだけ)、後ろの壁灯2つの縁の光、正面の弱い返し
     const spot = (c, i, p, t, a, pen) => { const l = new T.SpotLight(c, i, 9, a, pen, 1.6); l.position.set(...p); l.target.position.set(...t); s.add(l, l.target); return l }
     const k = this.key = spot(LIGHT.top, 58, [-.14, 3.7, 1.15], [0, .8, 0], .30, .9)
-    k.castShadow = true; k.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); k.shadow.camera.near = 1.6; k.shadow.camera.far = 5; k.shadow.bias = -.0004; k.shadow.normalBias = .006; k.shadow.radius = 6
+    k.castShadow = true; k.shadow.autoUpdate = false; k.shadow.mapSize.setScalar(quality === 'low' ? 1024 : 2048); k.shadow.camera.near = 1.6; k.shadow.camera.far = 5; k.shadow.bias = -.0004; k.shadow.normalBias = .006; k.shadow.radius = 6
     // 壁灯は椅子の背にさえぎられる。影は向きや服が変わったときだけ描き直す
     this.sconces = [-1.7, 1.7].map(x => { const l = spot(LIGHT.sconce, 9.5, [x, 1.75, -1.9], [0, 1.0, 0], .55, .9), h = l.shadow; l.castShadow = true; h.mapSize.setScalar(512); h.camera.near = 1; h.camera.far = 5; h.bias = -.001; h.normalBias = .012; h.autoUpdate = false; h.needsUpdate = true; return l })
     spot(LIGHT.fill, 5.5, [-1.7, 1.35, 3.2], [0, .95, 0], .4, 1)
@@ -59,16 +59,19 @@ export class LoungeScene {
   // 部屋は絵なので動かさず、人物(品物)を回す
   drag(dx) { this.spin = clamp(this.spin + dx * .009, -1.25, 1.25) }
   zoom(f) { this.zoomBy = clamp(this.zoomBy * f, .62, 1.4) }
+  // 寄りや回転の途中か
+  get moving() { return !!this.move || this.yaw !== this.spin }
   // いま画面に入れる、絵の中の四角(px)。人物は、選ぶ欄に隠れない側の真ん中に来る
   crop() {
     const [t, b] = this.cam, m = PHOTO.f / PHOTO.d, y = v => PHOTO.hy + (PHOTO.eye - v) * m, z = this.zoomBy, mid = (t + b) / 2, half = (t - b) / 2 * z
     const h = 2 * half * m / (BAND[1] - BAND[0]), w = h * this.w / this.h
     return { x: PHOTO.rug - w * this.free / 2, y: y(mid + half) - BAND[0] * h, w, h }
   }
-  render(dt, raw) {
+  render(dt, raw, calm = false) {
     const m = this.move, st = STATIONS[this.station]
     if (m) { m.t = Math.min(1, m.t + (raw ?? dt) / .8); const k = m.t < .5 ? 4 * m.t ** 3 : 1 - (2 - 2 * m.t) ** 3 / 2; this.cam = m.from.map((v, i) => v + (m.to[i] - v) * k); if (m.t >= 1) this.move = null }
-    this.yaw += (this.spin - this.yaw) * Math.min(1, (raw ?? dt) * 7)
+    this.yaw += (this.spin - this.yaw) * Math.min(1, (raw ?? dt) * 7); if (Math.abs(this.spin - this.yaw) < .0006) this.yaw = this.spin
+    this.key.shadow.needsUpdate = !calm
     if ((this.stale = (this.stale || 0) - (raw ?? dt)) < 0 || Math.abs(this.yaw - (this.lit ?? 9)) > .02) { this.lit = this.yaw; this.stale = 1; for (const l of this.sconces) l.shadow.needsUpdate = true }
     this.turn.rotation.y = this.yaw; this.items.rotation.y = this.yaw
     for (const f of this.anims) f(dt)
