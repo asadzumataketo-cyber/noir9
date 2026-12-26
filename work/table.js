@@ -1,3 +1,4 @@
+import {salon,lightDealer} from './salon.mjs'
 import {deck3d} from './cards'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -115,7 +116,8 @@ export function setup(el){
  scene.environment=pm.fromScene(room,.03).texture;scene.environmentIntensity=.5;pm.dispose()
  }
  // 光源: 卓の真上の吊り灯(影を落とす主光)+ 手前からの弱い補助光 + 空間の回り込み
- scene.add(new T.HemisphereLight(0xffdcb4,0x140d10,.22))
+ const salonOn=LOOK&&localStorage.noirSalon!=='0'
+ scene.add(new T.HemisphereLight(0xffdcb4,0x140d10,salonOn?.32:.22))
  const key=new T.SpotLight(0xffd3a0,4.4,0,.7,.75,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
  key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=7;key.shadow.camera.far=17;key.shadow.bias=-.0004;key.shadow.normalBias=.012
  const fill=new T.DirectionalLight(0xffd9b0,.38);fill.position.set(2,5,12);scene.add(fill)
@@ -201,6 +203,7 @@ export function setup(el){
  if(s.no!==armHand){if(armHand!=null&&s.phase!=='end')armCue('peek',1300);armHand=s.no;armBet=bet;return}
  if(bet>armBet&&s.phase!=='end'&&!myHands())armCue('bet');armBet=bet}
  let clubOn=false,clubRoom=null,clubLoading=false,glow=null
+ if(salonOn)salon(scene,asset('art/noir-salon.webp'),roomPass,redraw)
  function showGuests(s){if(!guests)return;let occ=new Set()
  if(s?.seats)for(let p of s.seats){let k=((p.seat-s.me)%9+9)%9;if(k)occ.add(k)}
  for(let k=1;k<9;k++)if(guests[k])guests[k].visible=occ.has(k)}
@@ -220,6 +223,13 @@ export function setup(el){
  // 本人の NOIR-Club(会場と楕円の卓が一体)。卓の上に作り込まれたチップとカードは外してある(noir-club.glb)。
  // 卓面(床から1.103m)を y=0、卓の奥行きの半径 1.92m を 6.1 に合わせる。自前の卓・レール・椅子は隠す。読めない時は前の会場に戻る
  main.classList.add('club')   // 名前の枠の並びは、会場があってもなくても座った目線用
+ // ディーラーを見分けやすくする(本人 Dec 25「ディーラーとプレイヤーが少しややこしい」)。比べるための切り替え localStorage.noirDealerLook
+ // 0=今のまま、1=ディーラーだけの見た目(白い上着と金の仮面。プレイヤーの衣装と仮面には無い色)、2=卓に「DEALER」の札、3=1と2の両方
+ function dealerLook(s){if(DLOOK!==1&&DLOOK!==3)return
+ s.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,m=null
+ if(n==='Midnight'||n==='Velvet 2')m=new T.MeshStandardMaterial({color:new T.Color(.82,.79,.72),roughness:.6})          // 上着: 白に近いアイボリー
+ else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshStandardMaterial({color:new T.Color(.85,.6,.22),roughness:.28,metalness:.95})   // 仮面: 金
+ if(m)o.material=m})}
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset(SEAT_GAP===5&&localStorage.noirFull!=='1'?'art/noir-club-seat.glb':'noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
  g.scene.userData.chairs=moveChairs(g.scene)   // 椅子を spots.mjs の並びへ(work/seats.mjs)
@@ -238,13 +248,6 @@ export function setup(el){
  for(let i=0;i<arr.length;i+=3)if(inside(arr[i])&&inside(arr[i+1])&&inside(arr[i+2])){arr[i+1]=arr[i+2]=arr[i];cut++}
  if(cut)idx.needsUpdate=true});g.scene.userData.cut=cut}
  table.visible=false;railMeshes.forEach(o=>o.visible=false);chairs.forEach(c=>c.visible=false);placeChairs=()=>{}
- // ディーラーを見分けやすくする(本人 Dec 25「ディーラーとプレイヤーが少しややこしい」)。比べるための切り替え localStorage.noirDealerLook
- // 0=今のまま、1=ディーラーだけの見た目(白い上着と金の仮面。プレイヤーの衣装と仮面には無い色)、2=卓に「DEALER」の札、3=1と2の両方
- function dealerLook(s){if(DLOOK!==1&&DLOOK!==3)return
- s.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,m=null
- if(n==='Midnight'||n==='Velvet 2')m=new T.MeshStandardMaterial({color:new T.Color(.82,.79,.72),roughness:.6})          // 上着: 白に近いアイボリー
- else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshStandardMaterial({color:new T.Color(.85,.6,.22),roughness:.28,metalness:.95})   // 仮面: 金
- if(m)o.material=m})}
  // ディーラーの光(work/look.mjs)。相手と同じ灯り・照り返し・影にそろえる。形にしわが無いので、上着にゆるいしわの凹凸を足す
  function dealerLight(s,mask){s.updateMatrixWorld(true);let b=new T.Box3().setFromObject(mask),z=(b.min.z+b.max.z)/2-.35,k=Math.max(3,b.min.y/.386),seen=new Map()
  s.traverse(o=>{if(!o.isMesh)return;let m0=o.material,inMask=false;for(let p=o;p;p=p.parent)if(p===mask)inMask=true
@@ -281,12 +284,19 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  let s=heroRoot=A.root;my=A;arms={L:[s],R:[s]};scene.add(s);lowSwap();redraw()},undefined,heroOld);else heroOld()
  main.classList.add('venue');lowSwap();size()},undefined,()=>{clubLoading=false;oldVenue()})}
  if(level()!=='low')loadClub()
- // 画質「低」(自動で下がった時も)は会場とディーラーを隠し、自前の軽い卓だけにする。戻したら会場を出す(まだなら読む)
+ // 画質「低」(自動で下がった時も)は会場を隠し、自前の軽い卓だけにする。戻したら会場を出す(まだなら読む)
  const lowSwap=()=>{let low=level()==='low';if(!clubOn){if(!low)loadClub();return}
- clubRoom.visible=!low;if(dealer)dealer.visible=!low;if(rigsT.loaded){let v=rigWanted();rigsT.enable(v);hideGuestMeshes(v);if(v)rigsT.update(last,guests,handAt,MUCK)}else if(rigWanted()&&guests)rigsT.load().then(()=>{if(!rigWanted())return;rigsT.enable(true);hideGuestMeshes(true);rigsT.update(last,guests,handAt,MUCK);redraw()},()=>{});if(guestRoot)guestRoot.visible=!low;if(heroRoot)heroRoot.visible=!low;table.visible=low;railMeshes.forEach(o=>o.visible=low);main.classList.toggle('venue',!low);r.shadowMap.needsUpdate=true}
+ clubRoom.visible=!low;if(dealer)dealer.visible=salonOn||!low;if(rigsT.loaded){let v=rigWanted();rigsT.enable(v);hideGuestMeshes(v);if(v)rigsT.update(last,guests,handAt,MUCK)}else if(rigWanted()&&guests)rigsT.load().then(()=>{if(!rigWanted())return;rigsT.enable(true);hideGuestMeshes(true);rigsT.update(last,guests,handAt,MUCK);redraw()},()=>{});if(guestRoot)guestRoot.visible=!low;if(heroRoot)heroRoot.visible=!low;table.visible=low;railMeshes.forEach(o=>o.visible=low);main.classList.toggle('venue',!low);r.shadowMap.needsUpdate=true}
  onQuality(lowSwap);if(LOOK)onQuality(()=>{let h=level()==='high';swapLook(scene,h);if(glow)glow.visible=h;roomPass.again?.()})
  // ジャッカルのディーラー: 卓の奥、05と06の椅子の間の後ろに立つ(club.glb の仮面と上着だけを使う)
- new GLTFLoader().load(asset('club.glb'),g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
+ if(salonOn && level()==='low') {
+   new GLTFLoader().load(asset('noir-dealer.glb'),g=>{
+     if(clubOn||dealer)return
+     dealerLook(g.scene)
+     dealer=lightDealer(g.scene,K_CLUB)
+     if(dealer){scene.add(dealer);redraw()}
+   },undefined,()=>{})
+ } else if(!salonOn) new GLTFLoader().load(asset('club.glb'),g=>{let mask=g.scene.getObjectByName('Mask'),suit=g.scene.getObjectByName('Jacket');if(!mask||!suit)return
  if(clubOn)return;dealer=new T.Group();dealer.add(suit,mask);g.scene.traverse(o=>{if(o.isMesh){o.material.side=T.DoubleSide;o.material.metalness=Math.min(.5,o.material.metalness);o.material.emissive?.copy(o.material.color).multiplyScalar(.12)}})  // 明かりを足すと卓全体の計算が増えるので、ほんの少し自分で光らせる
  dealer.scale.setScalar(.62);dealer.position.set(0,-3.4,-16.5);dealer.userData={mask,suit};scene.add(dealer);redraw()},undefined,()=>{})}
  // ディーラーの視線: 誰かが動いた直後の約2.5秒だけ顔を向けて描き直す。それ以外は止めて、卓全体を描き直す回数を増やさない(電池と発熱のため)
