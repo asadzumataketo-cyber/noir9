@@ -37,7 +37,7 @@ export function handPeek(scene, map) {
         m.visible = true; p.o.visible = false
       })
       return true
-    }, hide, each(f) { if (cards) for (const k of cards) f(k.mesh) },
+    }, hide, warm() { if (!cards) make() }, each(f) { if (cards) for (const k of cards) f(k.mesh) },
   }
 }
 const LEAN = 0.95, X = new T.Vector3(1, 0, 0), a2 = new T.Quaternion(), Y = new T.Vector3(0, 1, 0)
