@@ -178,7 +178,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   // すぐとなりの席(奥の2人組)。となりの番が来たら、ついていたひじを引いて場所をあける
   const mate = k => [k - 1, k + 1].find(j => rigs[j]?.p.root.visible && rigs[k] && rigs[j].p.root.position.distanceTo(rigs[k].p.root.position) < 4.1)
   function relax(k, now) { const r = rigs[k], h = r.habit ??= habit(r.name), c = choose(h, r.sit?.name ?? null, watch != null && mate(k) === watch); pose(k, c.name, c.m, (r.sit?.name ? 1.9 : 1.5) * h.slow, now) }
-  function change(k, now) { if (!sits() || now - (rigs[k].since ?? 0) < HOLD || rigs[k].act || now < (rigs[k].clip || 0)) return; relax(k, now) }
+  function change(k, now) { if (!sits() || now - (rigs[k].since ?? 0) < HOLD || rigs[k].act || now < (rigs[k].clip || 0)) return false; relax(k, now); return true }
   // ---- 視線(首と頭だけ。手・腕・腰は動かさないので、掴む・投げる動きの位置は変わらない) ----
   // 番の人の方を見る。ときどき隣や自分の札、場の札に目をやる。人ごとに始まる時刻・速さ・首のかしげ方を少しずつ変える
   const H = 1.25 - .744, gv = new T.Vector3(), gq = new T.Quaternion(), gp = new T.Quaternion(), ge = new T.Euler(), rq = new T.Quaternion()
@@ -196,8 +196,8 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   function gaze(k) { const old = watch; watch = k; if (k) { sitUp(k, .7); const j = mate(k), n = rigs[j]?.sit?.name; if (n && !LEAN.has(n) && !rigs[j].act) pose(j, 'back', 1, .95) } if (old && old !== k) rest(old, 2200 + Math.random() * 4500); if (!gazeOn()) return; for (let i = 1; i < 9; i++) if (rigs[i]?.p.root.visible) aim(i, k == null || i === k ? (i === k ? 'own' : 'board') : rnd(i, k) < .72 ? k : 'board', 80 + rnd(i, k + 5) * 520) }
   // 待っている間の小さな動き(1〜2人が目線を変え、少しして戻る)。呼ぶ間隔は table.js が決める
   function life(n) {
-    if (!gazeOn()) return; const list = []; for (let k = 1; k < 9; k++) if (rigs[k]?.p.root.visible && !rigs[k].act && k !== watch) list.push(k)
-    for (let i = 0; i < 2 && list.length; i++) { const k = list.splice(Math.floor(Math.random() * list.length), 1)[0], c = Math.random(), nb = k + (Math.random() < .5 ? -1 : 1); aim(k, c < .35 ? 'own' : c < .6 ? 'board' : c < .85 && rigs[nb]?.p.root.visible ? nb : watch ?? 'board', i * 350); if (!i && Math.random() < .5) change(k, performance.now()) }
+    if (!gazeOn()) return 0; const list = []; for (let k = 1; k < 9; k++) if (rigs[k]?.p.root.visible && !rigs[k].act && k !== watch) list.push(k)
+    for (let i = 0; i < 2 && list.length; i++) { const k = list.splice(Math.floor(Math.random() * list.length), 1)[0], c = Math.random(), nb = k + (Math.random() < .5 ? -1 : 1); aim(k, c < .35 ? 'own' : c < .6 ? 'board' : c < .85 && rigs[nb]?.p.root.visible ? nb : watch ?? 'board', i * 350); if (!i && Math.random() < .5 && change(k, performance.now())) return 1700 }   // 姿勢を変えた時は、動いているのを1人だけにし、次までの間も空ける(描く時間を増やさない)
   }
   function turn(r, k, dt, now) {
     const g = r.g; if (!g) return; if (g.next && now >= g.next.t) { g.ty = g.next.y; g.tp = g.next.p; g.next = null }
