@@ -130,3 +130,19 @@ main.club .seat:nth-child(1){--x:7%;--y:46%}main.club .seat:nth-child(2){--x:7%;
 /* 端の席の枠(table.js が beside を付ける): 「CALL」などを枠の横に出す */
 #game .seat.beside em{position:absolute!important;left:100%!important;right:auto!important;top:50%!important;bottom:auto!important;margin:0 0 0 .35em!important;transform:translateY(-50%)!important;translate:none!important;white-space:nowrap}
 #game .seat.beside.r em{left:auto!important;right:100%!important;margin:0 .35em 0 0!important}
+/* 卓の右上は ☰ と ☺ だけ(本人 Dec 26)。卓情報・履歴・視点は ☰ の中へ。元のボタンは動きを残すために隠すだけ */
+#game #top #invite,#game #top #history,#game #top #cam{display:none!important}
+/* ☰ から開く窓は、卓の右側の板にする。下の操作バーの上で止めるので、自分の番・残り時間・操作ボタンは見えたまま押せる */
+dialog.side{position:fixed;inset:auto;margin:0;top:calc(max(1.6dvh,env(safe-area-inset-top)) + 11.5dvh);bottom:calc(clamp(54px,18dvh,92px) + max(0px,env(safe-area-inset-bottom)) + 6px);right:max(2vw,env(safe-area-inset-right));width:min(48vw,460px);height:fit-content;max-height:calc(100dvh - max(1.6dvh,env(safe-area-inset-top)) - 11.5dvh - clamp(54px,18dvh,92px) - max(0px,env(safe-area-inset-bottom)) - 6px);padding:0 0 10px;font-size:max(13px,3.4dvh);overflow:auto;overscroll-behavior:contain;z-index:30;box-shadow:inset 0 0 0 3px #050c09,inset 0 0 0 4px #d9ab5a40,0 12px 34px #000c}
+dialog.side>*{margin-left:12px!important;margin-right:12px!important}
+dialog.side h2{height:44px;padding:0 150px 0 12px;white-space:nowrap;font-size:15px;margin-bottom:4px!important}
+dialog.side h2[data-en]:before{display:none}
+dialog.side #close{height:44px;padding:0 12px;font-size:14px;white-space:nowrap}
+dialog.side .sturn{position:sticky;bottom:-10px;z-index:3;margin:8px 0 -10px!important;padding:8px 12px;text-align:center;font-weight:700;color:#1a1206;background:linear-gradient(#f3d58f,#d6a95a);border-radius:0 0 8px 8px;letter-spacing:.04em}
+dialog.side .mback{position:sticky;top:0;z-index:4;grid-area:1/5/2/10;justify-self:end;height:44px;min-height:44px;margin:0!important;padding:0 10px;font-size:14px;color:#ecca82;background:none;border:0;box-shadow:none}
+dialog.side .sets{grid-template-columns:1fr}
+dialog.side #log{max-height:none;font-size:13px}
+dialog.side #qr{max-width:30dvh}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mgrid button{margin:0;min-height:max(64px,19dvh);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:8px 12px;text-align:left}
+.mgrid b{font-size:1.05em;color:#f3dcaa;font-weight:700}.mgrid small{font-size:.8em;line-height:1.3}

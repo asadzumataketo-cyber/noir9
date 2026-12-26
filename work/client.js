@@ -21,10 +21,27 @@ const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let socket,s,table,angle=0,deadline=0,leaving=false,historyLog=[],fxTimer,tAt=0,stage=null,raceSeen=0
 function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a;setScene(id==='game'?'table':'lobby')}
 // 窓の題名に添える英語と、「名前　値」の形のボタンを左右に分ける整え(押したときの動きは同じ)
-const TITLES=[['設定','SETTINGS'],['トーナメントを作る','CREATE'],['トーナメントクロック','CLOCK'],['トーナメント','TOURNAMENT'],['友達の卓','JOIN'],['招待コード','INVITE'],['公開マッチ','TABLE'],['ハンド履歴','HISTORY'],['最終順位','RESULT'],['順位','RANKING']]
+const TITLES=[['設定','SETTINGS'],['トーナメントを作る','CREATE'],['トーナメントクロック','CLOCK'],['トーナメント','TOURNAMENT'],['友達の卓','JOIN'],['招待コード','INVITE'],['公開マッチ','TABLE'],['ハンド履歴','HISTORY'],['最終順位','RESULT'],['順位','RANKING'],['メニュー','MENU']]
 function dress(){const h=modal.querySelector('h2'),t=h&&TITLES.find(([k])=>h.textContent.startsWith(k));if(t)h.dataset.en=t[1]
  for(const b of modal.querySelectorAll('button:not(.gold)')){const m=!b.children.length&&/^([^　]+)　([^　]+)$/.exec(b.textContent);if(m){b.innerHTML='<span></span><i hidden>　</i><b></b>';b.firstChild.textContent=m[1];b.lastChild.textContent=m[2];b.classList.add('kv');b.dataset.v=m[2]}}}
-function dialog(body){modal.innerHTML=body+'<button id="close">閉じる</button>';dress();if(!modal.open)modal.showModal();$('close').onclick=()=>modal.close()}
+// 卓の ☰ から開いた窓(メニュー・卓情報・ハンド履歴・設定)は、卓の右側に寄せて開く。下の操作バーは隠さず押せるので、自分の番と残り時間も見える
+let sideNext=false
+function dialog(body){const h=body.slice(0,body.indexOf('</h2>')+5),side=sideNext||(modal.open&&modal.classList.contains('side')&&modal.dataset.page===h)
+ const top=side&&modal.open&&modal.dataset.page===h?modal.scrollTop:0;sideNext=false
+ if(modal.open&&modal.classList.contains('side')!==side)modal.close()
+ modal.classList.toggle('side',side);modal.dataset.page=side?h:''
+ modal.innerHTML=(side&&!h.includes('id="mtitle"')?h+'<button id="mback" class="mback">‹ メニュー</button>'+body.slice(h.length):body)+(side?'<div id="sturn" class="sturn" hidden></div>':'')+'<button id="close">閉じる</button>';dress()
+ if(!modal.open)side?modal.show():modal.showModal();modal.scrollTop=top
+ $('close').onclick=()=>modal.close();if($('mback'))$('mback').onclick=tmenu}
+// 卓の右上は ☰ と ☺ だけ(本人 Dec 26「履歴、卓情報、視点はまとめてもっと見やすく」)。今までのボタンは隠して、同じ動きを ☰ の中から呼ぶ
+const VIEWN=['座った目線','高め','その間']
+function infoSub(){const t=s?.t;return t?.official?esc(t.name):s?.priv?'招待コード・退席':'公開卓 '+(s?.seats?.length||0)+'/9・退席'}
+function tmenu(){closeStk()
+ sideNext=true;dialog('<h2 id="mtitle">メニュー</h2><div class="mgrid"><button id="m-info"><b>卓情報</b><small>'+infoSub()+'</small></button><button id="m-hist"><b>ハンド履歴</b><small>'+(historyLog.length?'終わったハンド '+historyLog.length:'このハンドの流れ')+'</small></button><button id="m-cam"><b>視点　'+(angle+1)+' / 3</b><small>'+VIEWN[angle]+'　押すと切り替え</small></button><button id="m-set"><b>設定・遊び方</b><small>音・画質・演出</small></button></div>')
+ const sub=f=>()=>{sideNext=true;f()}
+ $('m-info').onclick=sub(()=>$('invite').onclick());$('m-hist').onclick=sub(()=>$('history').onclick());$('m-set').onclick=sub(settings)
+ $('m-cam').onclick=()=>{$('cam').onclick();tmenu()}}
+addEventListener('pointerdown',e=>{if(modal.open&&modal.classList.contains('side')&&!e.target.closest('dialog,#menu,#bar,#sheet,#stkbar,#emote'))modal.close()},true)
 function faces(el,cards,from=9,peel=-1){
  el.replaceChildren()
  cards.forEach((c,i)=>{
@@ -49,7 +66,8 @@ function settings(){
  $('o-guide').onclick=()=>{toggle('guide');settings()}
  if(s)$('exit').onclick=leave
 }
-$('settings').onclick=$('menu').onclick=settings
+$('settings').onclick=settings
+$('menu').onclick=()=>modal.open&&modal.classList.contains('side')?modal.close():tmenu()
 function send(cmd,n){if(socket?.readyState===1)socket.send(JSON.stringify({cmd,n,seq:s?.seq,no:s?.no}))}
 function leave(){
  leaving=true;stopSpin();dropStage();closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;dayGot=[];setTimeout(loadDaily,400);historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
@@ -465,7 +483,7 @@ function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
  let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat))}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
- if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits)modal.close();stop();clearTimeout(fxTimer)}
+ if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits&&!modal.classList.contains('side'))modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  gekiSetup();table.grab?.({may:mayGrab,put})
  // 自分の番が終わった・状況が変わった: 置きかけのチップは、届いた状態の並びに合わせる(勝手に賭けにはしない)
@@ -580,6 +598,7 @@ function tick(){
  if(t?.official&&!t.started&&Date.now()-awake>240000){awake=Date.now();fetch(server().http+'/healthz',{cache:'no-store'}).catch(()=>{})}
  $('clock').style.transform='scaleX('+(s.phase==='play'?sec/25:0)+')'
  if($('now')?.className==='mine'&&s.phase==='play')$('now').innerHTML='あなたの番<small>残り '+sec+' 秒</small>'   // 自分の番の残り時間は下の帯に
+ const st=$('sturn');if(st){const mine=!!s.limits&&s.phase==='play';st.hidden=!mine;if(mine)st.textContent='あなたの番　残り '+sec+' 秒'}   // ☰ の板の下にも出す(狭い画面では帯に出ないため)
 }
 setInterval(tick,250)
 if(/^#[A-Z2-9]{8}$/.test(location.hash))join(location.hash.slice(1))
