@@ -137,7 +137,7 @@ export function bindQuality(after) {
 }
 
 // アプリ版の端末機能(Capacitor のプラグイン)。ブラウザ版では何もしないか、ブラウザの機能で代わりにする。
-const plug = name => typeof window !== 'undefined' && window.Capacitor?.Plugins?.[name]
+export const plug = name => typeof window !== 'undefined' && window.Capacitor?.Plugins?.[name]
 export function haptic(kind = 'light') {
   try {
     const h = plug('Haptics')
