@@ -40,7 +40,7 @@ export const MUCK={x:0,z:-2.95}   // ディーラーの前、ポットの奥
 // 置き場所の比率(楕円のふちを1とした、中央からの距離)
 const WIDE=SEAT_GAP>=3   // いちばん離した並びは席どうしが近いので、山は横2本ずつにして細く高く積む
 const NEAR={hand:.82,stack:.83,bet:.59,button:.66,g:.08,b:.1},FAR=WIDE?{3:{hand:.847,stack:.837,bet:.605,button:.692,g:.051,b:.15},4:{hand:.843,stack:.813,bet:.6,button:.686,g:.049,b:.021},5:{hand:.855,stack:.801,bet:.56,button:.67,g:.06,b:-.044}}[SEAT_GAP]:NEAR   // g: 手札と持ちチップのすき間、b: 賭けと D の印のすき間
-export const HERO_BET={x:+(globalThis.localStorage?.noirHeroBetX??1.4),z:+(globalThis.localStorage?.noirHeroBetZ??3.0)}
+export const HERO_BET={x:+(globalThis.localStorage?.noirHeroBetX??1.6),z:+(globalThis.localStorage?.noirHeroBetZ??3.0)}
 
 const ell=(x,z)=>Math.hypot(x/A,z/B)
 // 自分から見て k 番目の席の、卓のふちの点(楕円上)

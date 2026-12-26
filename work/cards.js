@@ -255,6 +255,10 @@ w=w*w*(3-2*w)
  if(club&&!simple&&peek.key===main.dataset.hand)hand3.update(hp,peek.amt,peek.bias);else hand3.hide()
  hooks.after?.([...pieces.values()])   // 演出(work/geki)が札を動かす口
  }
+ // 試験用: 札(自分の手札・場の札)が画面のどこに見えているか。peek は、のぞいている量(0=伏せたまま 1=開いた)
+ window.__noirPeek=v=>{peek.goal=peek.amt=v;peek.key=main.dataset.hand;request(200)}
+ window.__noirCards=()=>{let out=[],q=new T.Vector3(),R=el.getBoundingClientRect(),c=hooks.cam||cam0,add=(o,id)=>{if(!o.visible)return;o.updateWorldMatrix(true,true);let g=o.geometry||null,b=[1e9,1e9,-1e9,-1e9];o.traverse(m=>{let p=m.geometry?.attributes.position;if(!p)return;for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).project(c);let x=R.left+(q.x+1)/2*R.width,y=R.top+(1-q.y)/2*R.height;b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}});out.push({id,b:b.map(Math.round)})}
+ for(let p of pieces.values())add(p.o,p.id);hand3.each?.(m=>add(m,'hand'));if(guard.visible)add(guard,'hand');return out}
  hooks.open=()=>{let now=performance.now(),t=0;for(let p of pieces.values())if(p.id==='board')t=Math.max(t,p.start+(p.peel?1500:450)-now);return t}   // 場の札が全部開くまでの残り(ミリ秒)
  main.boardOpenIn=hooks.open   // 試験(leaktest.mjs)からも見る
  hooks.map=c=>face(c).map;hooks.tilt=BOARD_TILT

@@ -103,7 +103,7 @@ main.looking #pot,main.looking #street,main.looking #banner,main.looking #status
 main.looking #board{opacity:.12}
 /* ピーク: NOIR-Club では手札の上を上へドラッグして少しずつめくる(タップで開く) */
 main.card3d.peekable #hand{pointer-events:auto;touch-action:none;cursor:grab}
-main.peekwait #hand::after{content:'上へドラッグでめくる ・ タップで開く';position:absolute;left:50%;top:40%;z-index:3;padding:.2em .7em;border-radius:1em;background:rgba(0,0,0,.55);translate:-50% 0;font-size:min(2.6cqw,3.4cqh);color:#e8d9b0;opacity:.85;letter-spacing:.06em;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+main.peekwait #hand::after{content:'上へドラッグでめくる ・ タップで開く';position:absolute;left:50%;top:48%;z-index:3;padding:.2em .7em;border-radius:1em;background:rgba(0,0,0,.55);translate:-50% 0;font-size:min(2.6cqw,3.4cqh);color:#e8d9b0;opacity:.85;letter-spacing:.06em;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
 /* オールインとショーダウン: 周りを暗くして卓の中央に光、勝率の棒、リバー直後の一瞬、役名の帯、役の5枚の金縁 */
 main::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse 46% 52% at 50% 50%,rgba(255,214,150,.06) 0,rgba(0,0,0,0) 55%,rgba(0,0,0,.72) 100%)}
 main.sd-dim::after{opacity:1}
