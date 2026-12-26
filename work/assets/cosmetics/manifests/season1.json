@@ -1,0 +1,429 @@
+{
+ "category": "mixed",
+ "version": 1,
+ "items": [
+  {
+   "id": "cards.s1-ink",
+   "name": "墨色のN",
+   "category": "cards",
+   "slot": "cards",
+   "description": "自分の画面の伏せ札の裏。上下を逆にしても同じ絵",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 500,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-5"
+   }
+  },
+  {
+   "id": "cards.s1-gold",
+   "name": "金箔のN",
+   "category": "cards",
+   "slot": "cards",
+   "description": "自分の画面の伏せ札の裏。上下を逆にしても同じ絵",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 501,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-5"
+   }
+  },
+  {
+   "id": "titles.s1-night-guest",
+   "name": "夜の来客",
+   "category": "titles",
+   "slot": "title",
+   "description": "卓の名札に出る称号",
+   "rarity": "COMMON",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 502,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-15"
+   }
+  },
+  {
+   "id": "titles.s1-moon-guest",
+   "name": "月下の客人",
+   "category": "titles",
+   "slot": "title",
+   "description": "卓の名札に出る称号",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 503,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-15"
+   }
+  },
+  {
+   "id": "chips.s1-line",
+   "name": "白線",
+   "category": "chips",
+   "slot": "chips",
+   "description": "自分の画面のチップの縁。額面と色は変わらない",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 504,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-20"
+   }
+  },
+  {
+   "id": "chips.s1-seal",
+   "name": "刻印",
+   "category": "chips",
+   "slot": "chips",
+   "description": "自分の画面のチップの縁。額面と色は変わらない",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 505,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-20"
+   }
+  },
+  {
+   "id": "cuffs.s1-ivory",
+   "name": "アイボリー",
+   "category": "cuffs",
+   "slot": "cuffs",
+   "description": "自分の画面の袖口",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 506,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-25"
+   }
+  },
+  {
+   "id": "tables.s1-moss",
+   "name": "モスグリーン",
+   "category": "tables",
+   "slot": "table",
+   "description": "自分の画面の卓の布",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 507,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-30"
+   }
+  },
+  {
+   "id": "tables.s1-midnight",
+   "name": "ミッドナイト",
+   "category": "tables",
+   "slot": "table",
+   "description": "自分の画面の卓の布",
+   "rarity": "RARE",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 508,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-30"
+   }
+  },
+  {
+   "id": "gloves.s1-half",
+   "name": "片手ブラック",
+   "category": "gloves",
+   "slot": "gloves",
+   "description": "自分の画面の手袋",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 509,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-40"
+   }
+  },
+  {
+   "id": "gloves.s1-wine",
+   "name": "ワインレッド",
+   "category": "gloves",
+   "slot": "gloves",
+   "description": "自分の画面の手袋",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 510,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-40"
+   }
+  },
+  {
+   "id": "winfx.s1-line",
+   "name": "細い光",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "勝った時に、自分の画面で光る",
+   "rarity": "EPIC",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 511,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-45"
+   }
+  },
+  {
+   "id": "winfx.s1-crown",
+   "name": "王冠",
+   "category": "winfx",
+   "slot": "winfx",
+   "description": "勝った時に、自分の画面で光る",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 512,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-45"
+   }
+  },
+  {
+   "id": "cards.s1-crown",
+   "name": "S1王冠",
+   "category": "cards",
+   "slot": "cards",
+   "description": "自分の画面の伏せ札の裏。上下を逆にしても同じ絵",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_free"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 513,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "free-50"
+   }
+  },
+  {
+   "id": "tables.s1-royal",
+   "name": "Royal Noir",
+   "category": "tables",
+   "slot": "table",
+   "description": "自分の画面の卓の布",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "pass_premium"
+   },
+   "season": "royal-noir-s1",
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 514,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "plus-50"
+   }
+  },
+  {
+   "id": "cards.founder",
+   "name": "FOUNDER",
+   "category": "cards",
+   "slot": "cards",
+   "description": "自分の画面の伏せ札の裏。上下を逆にしても同じ絵",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "founder"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 515,
+   "version": 1,
+   "art": "game",
+   "look": {
+    "pic": "founder"
+   }
+  },
+  {
+   "id": "titles.founder",
+   "name": "創設メンバー",
+   "category": "titles",
+   "slot": "title",
+   "description": "卓の名札に出る称号",
+   "rarity": "LEGENDARY",
+   "model": null,
+   "texture": null,
+   "thumbnail": null,
+   "animation": null,
+   "obtain": {
+    "type": "founder"
+   },
+   "season": null,
+   "starter": false,
+   "published": true,
+   "rig": null,
+   "order": 516,
+   "version": 1,
+   "art": "game",
+   "look": {}
+  }
+ ]
+}

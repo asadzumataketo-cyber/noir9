@@ -2,7 +2,7 @@ const fs=require('fs'),es=require('esbuild'),dir='outputs/NOIR9/'
 // スマホ対応(2026-12-23): mobile.css を足し、PWA用のファイルと、アプリ版(Capacitor)用の app-web/ も作る。
 // アプリ版の接続先は NOIR_SERVER(例: https://noir9.onrender.com)。未指定なら app-web/ は作らない。
 fs.mkdirSync(dir,{recursive:true});fs.copyFileSync('work/club.glb',dir+'club.glb');fs.copyFileSync('work/venue.glb',dir+'venue.glb');fs.copyFileSync('work/noir-club.glb',dir+'noir-club.glb');fs.copyFileSync('work/noir-dealer.glb',dir+'noir-dealer.glb');fs.copyFileSync('work/noir-guests.glb',dir+'noir-guests.glb');fs.copyFileSync('work/noir-hero.glb',dir+'noir-hero.glb');fs.cpSync('work/art',dir+'art',{recursive:true})
-const css=fs.readFileSync('work/wide.css','utf8')+fs.readFileSync('work/mobile.css','utf8')+fs.readFileSync('work/bar.css','utf8')+fs.readFileSync('work/studio.css','utf8')+fs.readFileSync('work/home.css','utf8')
+const css=fs.readFileSync('work/wide.css','utf8')+fs.readFileSync('work/mobile.css','utf8')+fs.readFileSync('work/bar.css','utf8')+fs.readFileSync('work/studio.css','utf8')+fs.readFileSync('work/home.css','utf8')+fs.readFileSync('work/spin.css','utf8')
 const built={}
 function pack(file,html,script){
  let js=es.buildSync({entryPoints:['work/'+script],bundle:true,write:false,minify:true,target:'es2020'}).outputFiles[0].text
@@ -16,6 +16,10 @@ pack('NOIR.html',base.replace('<main>', '<main><canvas style="position:absolute;
 {const lj=es.buildSync({entryPoints:['work/lounge/main.js'],bundle:true,write:false,minify:true,target:'es2020'}).outputFiles[0].text
  built['Lounge.html']=fs.readFileSync('work/lounge.html','utf8').replace('APP_SCRIPT',()=>lj.replace(/<\/script/gi,'<\\/script'))
  fs.writeFileSync(dir+'Lounge.html',built['Lounge.html'].replace('<!--NOIR_CONFIG-->',''))}
+// シーズン(ROYAL NOIR)のページ。3Dは使わない
+{const sj=es.buildSync({entryPoints:['work/season/main.js'],bundle:true,write:false,minify:true,target:'es2020'}).outputFiles[0].text
+ built['Season.html']=fs.readFileSync('work/season.html','utf8').replace('APP_SCRIPT',()=>sj.replace(/<\/script/gi,'<\\/script'))
+ fs.writeFileSync(dir+'Season.html',built['Season.html'].replace('<!--NOIR_CONFIG-->',''))}
 es.buildSync({entryPoints:['work/room.mjs'],platform:'node',format:'cjs',bundle:true,minify:true,outfile:dir+'server.cjs',external:['pg-native']})
 // PWA
 const manifest={name:'NOIR 9',short_name:'NOIR 9',lang:'ja',start_url:'/',scope:'/',display:'fullscreen',orientation:'landscape',background_color:'#0b090c',theme_color:'#0b090c',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]}
@@ -35,6 +39,7 @@ if(process.env.NOIR_SERVER){
  fs.rmSync(app,{recursive:true,force:true});fs.mkdirSync(app,{recursive:true})
  fs.writeFileSync(app+'index.html',built['Lobby.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.writeFileSync(app+'lounge.html',built['Lounge.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
+ fs.writeFileSync(app+'season.html',built['Season.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.writeFileSync(app+'solo.html',built['NOIR.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.copyFileSync('work/club.glb',app+'club.glb')
  fs.rmSync(app+'avatars',{recursive:true,force:true});fs.cpSync('work/avatars',app+'avatars',{recursive:true,filter:f=>!/README/.test(f)})

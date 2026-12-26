@@ -33,22 +33,24 @@ export const SLOTS = {
   chips:      { shared: false, label: 'チップスキン' },
   cards:      { shared: false, label: 'カードスキン' },
   table:      { shared: false, label: 'テーブルスキン' },
+  gloves:     { shared: false, label: '手袋' },
+  cuffs:      { shared: false, label: '袖口' },
 }
 // エモートは「装備」ではなく持っている中から最大4つを選んで使う
 export const EMOTE_SLOTS = 4
 
-// カテゴリー → 部位と初期の目標数(指示書 5節、合計235)
+// カテゴリー → 部位と初期の目標数(指示書 5節の235に、エモートなどの追加と、シーズン1・古参の17を足した数)
 export const CATEGORIES = {
   avatars:     { slot: 'avatar',     target: 30, dir: 'avatars',     label: '3Dアバター' },
   frames:      { slot: 'frame',      target: 12, dir: 'frames',      label: 'アイコンフレーム' },
-  chips:       { slot: 'chips',      target: 10, dir: 'chips',       label: 'チップスキン' },
-  cards:       { slot: 'cards',      target: 10, dir: 'cards',       label: 'カードスキン' },
-  tables:      { slot: 'table',      target: 6,  dir: 'tables',      label: 'テーブルスキン' },
+  chips:       { slot: 'chips',      target: 12, dir: 'chips',       label: 'チップスキン' },
+  cards:       { slot: 'cards',      target: 14, dir: 'cards',       label: 'カードスキン' },
+  tables:      { slot: 'table',      target: 9,  dir: 'tables',      label: 'テーブルスキン' },
   nameplates:  { slot: 'nameplate',  target: 12, dir: 'nameplates',  label: 'ネームプレート' },
   backgrounds: { slot: 'background', target: 10, dir: 'backgrounds', label: 'プロフィール背景' },
-  titles:      { slot: 'title',      target: 30, dir: null,          label: '称号' },
+  titles:      { slot: 'title',      target: 33, dir: null,          label: '称号' },
   emotes:      { slot: 'emote',      target: 20, dir: 'emotes',      label: 'エモート' },
-  winfx:       { slot: 'winfx',      target: 5,  dir: 'effects',     label: '勝利演出' },
+  winfx:       { slot: 'winfx',      target: 7,  dir: 'effects',     label: '勝利演出' },
   allinfx:     { slot: 'allinfx',    target: 5,  dir: 'effects',     label: 'オールイン演出' },
   outfits:     { slot: 'outfit',     target: 20, dir: 'outfits',     label: 'スーツ・衣装セット' },
   hairstyles:  { slot: 'hair',       target: 15, dir: 'hairstyles',  label: '髪型' },
@@ -57,6 +59,8 @@ export const CATEGORIES = {
   rings:       { slot: 'ring',       target: 10, dir: 'accessories', label: '指輪' },
   shoes:       { slot: 'shoes',      target: 10, dir: 'shoes',       label: '靴' },
   hats:        { slot: 'hat',        target: 12, dir: 'accessories', label: '帽子' },
+  gloves:      { slot: 'gloves',     target: 2,  dir: null,          label: '手袋' },
+  cuffs:       { slot: 'cuffs',      target: 1,  dir: null,          label: '袖口' },
 }
 
 // 入手方法。bot=true の方法で手に入るものだけ BOT が装備できる
@@ -69,6 +73,7 @@ export const OBTAIN = {
   ranking:     { bot: false, label: 'ランキング報酬' },
   achievement: { bot: false, label: '実績' },
   event:       { bot: false, label: 'イベント' },
+  founder:     { bot: false, label: '古参' },
 }
 
 // アバターの共通骨格。衣装・髪型・小物はこの骨格に合わせて作る

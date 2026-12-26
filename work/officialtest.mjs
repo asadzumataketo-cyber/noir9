@@ -1,0 +1,63 @@
+// NOIR 9 が開く大会(9人卓・5人卓・3人卓)の予定・進行と、賞金のルーレットの試験(サーバー・ブラウザ不要)
+import assert from 'node:assert/strict'
+import {Official,cleanPlan,cleanRow,hours,keyOf,DEFAULT,BUYINS,SIZES,RULES} from './official.mjs'
+import {WHEEL,POCKETS,SPLIT,TAKEALL,spin,share,odds,total,allRate} from './roulette.mjs'
+import {chips} from './money.mjs'
+const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
+{ // 盤: 目の数=確率。平均はちょうど1倍
+ assert.equal(POCKETS.length,100);for(let {m,n} of WHEEL)assert.equal(POCKETS.filter(x=>x===m).length,n)
+ assert.equal(WHEEL.reduce((a,x)=>a+x.n,0),100);assert.equal(WHEEL.reduce((a,x)=>a+x.n*x.m,0),1000,'平均1倍')
+ // 7種類×3種類の全部の目で、合計はぴったり、1万単位、上の順位ほど多く、入賞すれば参加費より必ず増える
+ for(let size of SIZES)for(let fee of BUYINS)for(let slot=0;slot<100;slot++)for(let r2 of [0,99]){
+  let k=0,s=spin(size,fee*size,()=>k++?r2:slot);assert.equal(s.m,POCKETS[slot]);assert.equal(s.total,fee*size/10*s.m)
+  assert.equal(s.prizes.reduce((a,b)=>a+b,0),s.total);assert(s.prizes.every((p,i)=>p%1e4===0&&p>fee&&(!i||s.prizes[i-1]>=p)),size+' '+fee+' '+s.prizes)
+  assert.equal(s.all,r2===0||size===3);assert.equal(s.prizes.length,s.all?1:SPLIT[size].length)
+ }
+ assert.equal(odds(9,1e8).at(-1).total,45e8);assert.equal(allRate(3),100);assert.equal(allRate(9),TAKEALL)
+ // 何回も回すと、確率どおりで、平均は1倍に寄る
+ let N=200000,sum=0,all=0,c={};for(let i=0;i<N;i++){let s=spin(9,9e5*2,n=>Math.floor(Math.random()*n));sum+=s.total/s.fees;all+=s.all;c[s.m]=(c[s.m]||0)+1}
+ assert(Math.abs(sum/N-1)<.01);assert(Math.abs(all/N-.1)<.005);for(let {m,n} of WHEEL)assert(Math.abs(c[m]/N-n/100)<.006)
+ assert.deepEqual(share(1000000,[100/3,100/3,100/3]),[340000,330000,330000])
+}
+{ // 予定: 曜日と時刻は日本時間。終日は切れ目なく開く
+ let p=cleanPlan(null),r=k=>p.rows.find(r=>keyOf(r.size,r.buyIn)===k)
+ assert(hours(r('3x200000'),at('2026-12-28T04:00')).open);assert.equal(hours(r('3x200000'),at('2026-12-28T23:59')).until,null)
+ let h=hours(r('3x1000000'),at('2026-12-28T19:59'));assert(!h.open);assert.equal(h.next,at('2026-12-28T20:00'))
+ h=hours(r('3x1000000'),at('2026-12-28T20:00'));assert(h.open);assert.equal(h.until,at('2026-12-29T00:00'));assert(!hours(r('3x1000000'),at('2026-12-29T00:00')).open)
+ assert.equal(hours(r('9x500000'),at('2026-12-28T12:00')).next,at('2027-01-03T21:00'));assert.equal(hours({...r('9x500000'),on:false},at('2027-01-03T21:30')).open,false)
+ assert.equal(hours({...DEFAULT[0],on:true,days:[6,0]},at('2026-12-26T10:00')).until,at('2026-12-28T00:00'),'土日の終日は続けて開く')
+ for(let bad of [{size:6},{size:2},{buyIn:123},{buyIn:0},{days:[]},{days:[7]},{from:'24:00'},{from:'9:00'},{to:'24:01'},{from:'20:00',to:'20:00'}])assert.equal(cleanRow({...DEFAULT[0],...bad}),null,JSON.stringify(bad))
+ assert.equal(cleanPlan({rows:[DEFAULT[0],{...DEFAULT[0],on:false}]}).rows.length,1)
+}
+// 作り物の大会と保存先で、時計を進める
+class Ev{constructor(o){Object.assign(this,{...o,code:'C'+Ev.all.length,n:0,started:false,over:false,closed:false,places:[],title:'x'});Ev.all.push(this)}
+ players(){return Array(this.n)}ready(){return this.n===this.size}start(){this.started=true;return true}cancel(w){this.why=w;this.closed=true}close(){this.closed=true}}
+Ev.all=[]
+const mem=()=>{let kv=new Map();return {kv,async setting(k){return kv.get(k)??null},async saveSetting(k,v){kv.set(k,v)},async markRun(k,v){kv.set('t:'+k,v)}}}
+const boot=async(store,rows)=>{let f=new Official({make:o=>new Ev(o),store});if(rows)f.plan=cleanPlan({rows});await f.load();return f}
+let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(now)}
+{ // 席がそろうと始まり、次の卓がすぐ開く。終わると5分後に片付く。待っている卓は種類ごとに1つだけ
+ let st=mem(),f=await boot(st);f.tick(now);assert.deepEqual([...f.open.keys()],['3x200000','3x500000'])
+ let e=f.open.get('3x200000');e.n=2;run(f,at('2026-12-28T19:10'));assert(!e.started,'2人では始まらない');e.n=3;run(f,at('2026-12-28T19:11'))
+ assert(e.started);let e2=f.open.get('3x200000');assert(e2!==e&&!e2.started);assert.equal(Ev.all.length,3)
+ e2.n=3;run(f,at('2026-12-28T19:12'));assert(e2.started&&f.live.size===2,'同じ種類が同時に何卓でも進む')
+ e.over=true;e.places=[{place:1,name:'ルナ'}];e.spin={m:7};run(f,at('2026-12-28T19:13'));assert.equal(st.kv.get('t:'+e.code).state,'done');assert.equal(st.kv.get('t:'+e.code).m,7);assert(!e.closed);run(f,at('2026-12-28T19:19'));assert(e.closed);assert.equal(f.live.size,1)
+ // 20時に100万の3人卓と5人卓が開き、24時に閉じる。待っていた人には返す。始まった卓は最後まで続く
+ run(f,at('2026-12-28T20:01'));assert(f.open.has('3x1000000')&&f.open.has('5x200000')&&!f.open.has('9x200000'))
+ let w=f.open.get('5x200000'),g=f.open.get('3x1000000');w.n=4;g.n=3;run(f,at('2026-12-28T23:59')+59000);assert(!w.closed&&g.started)
+ run(f,at('2026-12-29T00:01'));assert(w.closed);assert.match(w.why,/全部戻しました/);assert(!g.closed&&!f.open.has('5x200000')&&f.open.has('3x200000'))
+ // これからの種類
+ let soon=f.soon(now);assert.equal(soon[0].at,at('2026-12-29T20:00'));assert(soon.some(t=>t.size===9&&t.at===at('2027-01-02T21:00')));assert(!soon.some(t=>t.key==='3x200000'))
+}
+{ // 運営の変更: 開く・閉じる。再起動しても残る。待っている人がいる種類を休みにすると返す
+ let st=mem(),f=await boot(st);now=at('2026-12-28T12:00');f.tick(now);let e=f.open.get('3x500000');e.n=1
+ let v=await f.admin({op:'row',row:{size:3,buyIn:5e5,on:false,days:[0],from:'00:00',to:'24:00'}},now);assert(e.closed);assert.equal(v.rows.find(r=>r.size===3&&r.buyIn===5e5).open,false)
+ v=await f.admin({op:'row',row:{size:9,buyIn:1e8,days:[1],from:'10:00',to:'14:00'}},now);assert.equal(v.rows.at(-1).open,true);assert(f.open.has('9x100000000'))
+ assert((await f.admin({op:'row',row:{size:4,buyIn:5e5,days:[0],from:'00:00',to:'24:00'}})).error);assert((await f.admin({op:'x'})).error)
+ let g=await boot(st);g.tick(now);assert(g.open.has('9x100000000')&&!g.open.has('3x500000'))
+}
+{ // 予定を読めるまでは何も開かない
+ let f=new Official({make:o=>new Ev(o),store:{setting:async()=>{throw Error('down')}}});await assert.rejects(f.load());f.tick(now);assert.equal(f.open.size,0);assert.deepEqual(f.soon(now),[]);assert((await f.admin({op:'row'})).error)
+}
+for(let [n,t] of [[0,'0'],[2000,'2,000'],[200000,'20万'],[1234567,'123万4,567'],[5e6,'500万'],[1e7,'1,000万'],[1e8,'1億'],[1.2e8,'1億2,000万'],[3000000050,'30億50'],[-50000,'-5万']])assert.equal(chips(n),t)
+console.log('PASS officialtest: ルーレットの確率と配分・開く時間・席がそろうと開始・払い戻し・運営の変更・大きい数')
