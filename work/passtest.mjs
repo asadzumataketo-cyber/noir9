@@ -40,7 +40,7 @@ const J = s => Date.parse(s + '+09:00')
 assert.equal(P.monthId(J('2027-01-31T23:59:59')), '2027-01'); assert.equal(P.monthId(J('2027-02-01T00:00:00')), '2027-02')
 assert.deepEqual(P.monthRange('2027-12'), { start: J('2027-12-01T00:00:00'), end: J('2028-01-01T00:00:00') })
 assert.equal(P.seasonAt(J('2027-01-15T00:00:00'), {}), null)
-{ const s = P.seasonAt(J('2027-01-01T00:00:00'), { first: '2027-01' }), o = d => P.openLevels(s, J('2027-01-' + d)); assert.equal(o('01T00:00:00'), 4); assert.equal(o('01T23:59:59'), 4); assert.equal(o('02T00:00:00'), 6); assert.equal(o('23T12:00:00'), 48); assert.equal(o('24T00:00:00'), 50); assert.equal(o('31T00:00:00'), 50) }
+{ const s = P.seasonAt(J('2027-01-01T00:00:00'), { first: '2027-01' }), o = d => P.openLevels(s, J('2027-01-' + d)); assert.equal(o('01T00:00:00'), 50); assert.equal(o('31T00:00:00'), 50); assert.equal(P.openLevels({ ...s, state: 'soon' }, 0), 0) }
 const S1 = { first: '2027-01' }; for (const [t, st] of [['2026-12-31T23:59:59', 'soon'], ['2027-01-01T00:00:00', 'open'], ['2027-01-31T23:59:59', 'open'], ['2027-02-01T00:00:00', 'ended']]) assert.equal(P.seasonAt(J(t), S1).state, st)
 assert.equal(REWARDS.length, 20); for (const r of REWARDS) if (r.ready) assert(cat.byId.get(r.item)?.published, r.item)
 
@@ -74,9 +74,8 @@ async function suite(name, mk) {
   for (let i = 7; i <= 10; i++) r = await solve('M' + String(i).padStart(2, '0')); assert.equal(r.me.level, 10); assert.deepEqual(r.got, []); assert.deepEqual(r.me.paid, ['chips-4', 'chips-8'])
   // 卓で届いた報酬は、次に開いた時に1回だけ見せる
   for (let i = 0; i < 14; i++) await book.hand(k, 'q:' + i, now); v = await book.view(k); assert.equal(v.me.level, 15); assert.deepEqual(v.me.fresh, ['chips-12', 'free-15']); await book.seen(k); assert.deepEqual((await book.view(k)).me.fresh, [])
-  // 1日の上限(10日目は22段階まで)。遊んだ分はなくならず、次の日に進む。自分で解く課題も、上限の先は進まない
-  for (let i = 0; i < 30; i++) await book.hand(k, 'c:' + i, now); v = await book.view(k); assert.equal(v.me.open, 22); assert.equal(v.me.level, 22); assert.equal(v.me.carry, 9); assert(/明日/.test((await solve('M40')).error))
-  now += 864e5; v = await book.view(k); assert.equal(v.me.level, 24); assert.equal(v.me.carry, 3); assert(v.me.paid.includes('chips-24'))
+  // 1日の上限はない(本人の決定)。遊んだ分だけ、その日のうちに進む
+  for (let i = 0; i < 30; i++) await book.hand(k, 'c:' + i, now); v = await book.view(k); assert.equal(v.me.open, 50); assert.equal(v.me.level, 25); assert.equal(v.me.carry, 0); assert(v.me.paid.includes('chips-24'))
   // 月末で止まる(前の月に配られた対戦は、前の月に数える)
   now = J('2027-02-01T00:00:05'); assert.equal((await book.hand(k, 'z:1', J('2027-01-31T23:59:58')))?.me.level, 25); r = await book.hand(k, 'z:2', now)
   if (book.conf.rolling) { assert.equal(r.me.level, 0); assert.equal(r.me.carry, 1) } else { assert.equal(r, null); assert((await solve('M20')).error) } // お試し用は次の月が新しく始まる

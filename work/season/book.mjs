@@ -77,7 +77,7 @@ export class Book {
     const m = byId.get(id), season = this.season(); if (!m || !season) return { error: '課題が見つかりません' }
     const r = await this.run(key, season, st => {
       if (!mayAnswer(season, st.premium)) return { error: season.state === 'soon' ? 'シーズンはまだ始まっていません' : 'シーズンは終わりました' }
-      if (!st.clears.has(id) && season.state === 'open' && st.clears.size >= openLevels(season, this.now())) return { error: '今日進める分は終わりました。明日また開きます' }
+      if (!st.clears.has(id) && season.state === 'open' && st.clears.size >= openLevels(season, this.now())) return { error: '今日進める分は終わりました' }
       const ok = m.opts ? correct(m, String(key), choice) : st.eq?.cards === m.pic.wear
       // 卓で遊んで埋まった課題も、あとから解いてよい(段階は増えない)
       if (ok && !st.clears.has(id)) st.clears.set(id, 'answer')

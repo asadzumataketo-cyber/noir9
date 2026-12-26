@@ -2,9 +2,9 @@
 import { MISSIONS } from './missions.mjs'
 import { REWARDS, CHIPS } from './rewards.mjs'
 export const LEVELS = MISSIONS.length, HANDS_PER_LEVEL = 3
-// 進める段階の上限(案。本人の返事待ち): 初日に4段階、そのあと1日に2段階ずつ開く。来なかった日の分はたまるので、毎日来なくてよい。24日目に50段階まで開く。
-// 上限をなくす時は OPEN を [LEVELS, 0] にする
-export const OPEN = [4, 2]
+// 1日に進める段階の上限は付けない(本人の決定 2026-12-26)。遊んだ分だけ、その日のうちに進む。
+// あとで付ける時は OPEN を [初日の段階, 1日に増える段階] にする(例 [4, 2])
+export const OPEN = [LEVELS, 0]
 export const openLevels = (season, now) => !season || season.state === 'soon' ? 0 : Math.min(LEVELS, OPEN[0] + OPEN[1] * Math.max(0, Math.floor((now - season.start) / 864e5)))
 const JST = 9 * 3600e3
 

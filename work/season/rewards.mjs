@@ -21,7 +21,7 @@ export const REWARDS = [
   [45, 'free', 'winfx.s1-line', '勝った時の光・細い光', 'me', true],
   [45, 'plus', 'winfx.s1-crown', '勝った時の光・王冠', 'me', true],
   [50, 'free', 'cards.s1-crown', 'カード裏・S1王冠', 'me', true],
-  [50, 'plus', 'tables.s1-royal', '卓一式・Royal Noir', 'me', true],
+  [50, 'plus', 'tables.s1-royal', '卓・Royal Noir', 'me', true],
 ].map(([level, track, item, name, see, ready]) => ({ key: track + '-' + level, level, track, item, name, see, ready }))
 // 保有チップ: 4段階ごとに12回(本人の希望 2026-12-26)。量を変えるのはこの1行だけ。
 // だれでも同じ量で、パスを買っても増えない(買った物で大会に出られる額を増やさないため)。
