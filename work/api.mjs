@@ -10,6 +10,7 @@
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
 //   GET  /api/daily              毎日の課題3つの進み(daily.mjs)
+//   GET  /api/ticket             くじのチケットの枚数と、全部の確率(ticket/box.mjs)。POST /api/ticket/open {rarity,key,v} で1枚削る。閉じている間は 404
 //   GET  /api/season             シーズンの段階・課題の一覧・報酬(正解は送らない)。/api/season/q?id=M18 は出題1問
 //   POST /api/season/answer {id,choice} | wear {item,off} | seen
 //   POST /api/shop/ready {birth?} | shop/purchase {jws} | apple/link・apple/login {token,nonce} | account/delete {confirm}
@@ -19,7 +20,7 @@ import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
 
 // 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
-const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10 }, OTHER = 60, WINDOW = 60000
+const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10, '/api/ticket/open': 120 }, OTHER = 60, WINDOW = 60000
 const hits = new Map()
 export function limited(ip, path, now = Date.now()) {
   const max = LIMITS[path] || OTHER, key = (LIMITS[path] ? path : '*') + ' ' + ip
@@ -36,7 +37,7 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null }) {
+export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null, tickets = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
@@ -71,6 +72,17 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
     if (daily && path === '/api/daily' && req.method === 'GET') {
       try { const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), id = store ? token && (await store.auth(token))?.id : trialKey(token); if (store && id) await store.wallet(id); return send(200, await daily.view(id)) }
       catch (e) { console.warn('NOIR daily', e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
+    }
+    // くじのチケット。閉じている間は、あることも知らせない
+    if (path === '/api/ticket' || path === '/api/ticket/open') {
+      if (!tickets?.on || req.method !== (path === '/api/ticket' ? 'GET' : 'POST')) return send(404, { error: 'not found' })
+      try {
+        const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), id = store ? token && (await store.auth(token))?.id : trialKey(token)
+        if (req.method === 'GET') return send(200, await tickets.view(id))
+        if (!id) return send(401, { error: 'アカウントを作ると使えます' })
+        const body = await readJson(req).catch(() => null); if (!body) return send(400, { error: 'JSON が不正' })
+        const r = await tickets.open(id, body); return send(r.stale ? 409 : r.error ? 400 : 200, r)
+      } catch (e) { console.warn('NOIR ticket', e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
     }
     if (book && path.startsWith('/api/season')) return season(req, path, send)
     if (!store) return send(503, { error: 'アカウントの保存先が設定されていません', offline: true })

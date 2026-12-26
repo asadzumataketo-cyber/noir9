@@ -19,11 +19,13 @@ import {spin,odds,share,SPLIT,splitTxt} from './roulette.mjs'
 import {Official,HOST,FORM,BUYINS,SIZES,titleOf} from './official.mjs'
 import {Book,trialKey} from './season/book.mjs'
 import {Daily} from './daily.mjs'
+import {Box} from './ticket/box.mjs'
 import {Shop,BUNDLE} from './shop/shop.mjs'
 import {AppleId} from './shop/apple.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))],['/season',readFileSync(join(__dirname,'Season.html'))]]}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','season')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/season/'+f,readFileSync(join(__dirname,'art','season',f))])}catch{return []}})(),   // シーズンの報酬の絵と、着けた時の柄
+ ...(()=>{try{return [['/ticket',readFileSync(join(__dirname,'Ticket.html'))],...readdirSync(join(__dirname,'art','ticket')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/ticket/'+f,readFileSync(join(__dirname,'art','ticket',f))])]}catch{return []}})(),   // くじのチケット。閉じている間は pack.cjs がファイルを作らないので、配る物が無い
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.(webp|glb|woff2)$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
  ...(()=>{try{return readdirSync(join(__dirname,'art','cards')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/cards/'+f,readFileSync(join(__dirname,'art','cards',f))])}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','geki')).filter(f=>/^[\w-]+\.(woff2|txt)$/.test(f)).map(f=>['/art/geki/'+f,readFileSync(join(__dirname,'art','geki',f))])}catch{return []}})(),
@@ -54,7 +56,7 @@ const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers[
 let api=null
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
- if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop,daily}))(req,res,path)
+ if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop,daily,tickets}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  // NOIR 9 が開く大会の一覧と詳細。list=受付中と進行中、soon=これからの回。アプリ版からも読めるよう、許可した送り元には CORS を返す
  if(path==='/tournaments'||path.startsWith('/tournaments/')){
@@ -94,12 +96,14 @@ const shop=store?new Shop({store,book,apple:new AppleId({aud:BUNDLE}),sandbox:pr
 // 進みに数える対戦: 公開の卓とBOT卓で、自分で1回以上操作した対戦(時間切れだけの席は数えない)。友達の卓と大会は、仲間どうしで回数を稼げるので数えない
 // 毎日の課題(daily.mjs)。どの卓でも、自分で1回以上操作した対戦を数える。終わった課題は本人だけに送り、画面は次の対戦が配られてから知らせる(勝ち負けを先に見せない)
 const daily=new Daily(process.env.NOIR_DAILY==='off'?{}:{store,trial:book.trial})   // NOIR_DAILY=off は賞金の試験用
+// くじのチケット(ticket/)。中身と配り方が決まって table.mjs の OPEN を true にするまで閉じている
+const tickets=new Box({store,trial:book.trial})
 const countDaily=(p,x,n=0)=>daily.hand(p.sk,x).then(got=>{if(got.length)send(p.c,{daily:{got:got.map(({title,chips})=>({title,chips})),trial:daily.trial}})}).catch(e=>{if(n<3)setTimeout(()=>countDaily(p,x,n+1),4000*(n+1)).unref();else console.warn('NOIR daily',e.message)})
 const countHand=(p,id,at,n=0)=>book.hand(p.sk,id,at).catch(e=>{if(n<3)setTimeout(()=>countHand(p,id,at,n+1),4000*(n+1)).unref();else console.warn('NOIR season hand',e.message)})
 if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
  // 運営が DB で変えた BOT の装備と稼働停止を反映する
  for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment;if(r.growth?.hands)b.growth=r.growth}
- console.log('NOIR DB ready');loadOfficial()
+ console.log('NOIR DB ready');loadOfficial();tickets.init().catch(e=>console.warn('NOIR ticket',e.message))
  // 再起動で消えた大会(賞金を配る前に止まった大会)の参加費を払い戻す
  store.refundOrphans(BOOT).then(n=>{if(n)console.log('NOIR refunded',n)}).catch(e=>console.warn('NOIR refund',e.message))
  // BOT の戦績は1分ごとにまとめて保存する

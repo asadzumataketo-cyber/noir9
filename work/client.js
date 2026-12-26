@@ -2,6 +2,7 @@ import {react,roomAngle} from './hall'
 import {chips} from './money.mjs'
 import {seasonView,seasonToken} from './season/link.mjs'
 import {winLight} from './season/gear.mjs'
+import {OPEN as TICKET} from './ticket/table.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {score} from './game.mjs'
@@ -135,7 +136,10 @@ async function dailyView(back=null){
  if($('dacc'))$('dacc').onclick=()=>$('lounge').onclick();if(back)$('dback').onclick=()=>{modal.close();back()}
 }
 $('daily').onclick=()=>dailyView()
-loadSeason().then(loadDaily)   // お試し用の合言葉はシーズンが作るので、そのあとに読む
+// くじのチケット(ticket/)。閉じている間は、ボタンも作らず、サーバーにも聞かない
+async function loadTicket(){try{let t=seasonToken(),r=await fetch(server().http+'/api/ticket',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});if(!r.ok)return
+ let v=await r.json(),n=v.me?Object.values(v.me.left).reduce((a,x)=>a+x,0):0,b=$('ticket');if(!b){b=document.createElement('button');b.id='ticket';b.onclick=()=>{location.href=window.NOIR_SERVER?'ticket.html':'/ticket'};$('season').after(b)}b.innerHTML='<span>チケット'+(n?'　'+n+'枚':'')+'</span>'}catch{}}
+loadSeason().then(loadDaily).then(()=>TICKET&&loadTicket())   // お試し用の合言葉はシーズンが作るので、そのあとに読む
 $('create').onclick=()=>connect({cmd:'create'})
 // 大会(トーナメント)。一覧に載るのは NOIR 9 が開く大会だけ。遊ぶ人が作れるのは、招待コードの友達戦とAI練習(どちらも参加費なし)
 const PRESETS=[['turbo','ターボ','20,000点・5分ごとにブラインドが上がる'],['hyper','ハイパーターボ','10,000点・3分ごと・短時間で決着'],['standard','スタンダード','30,000点・10分ごと・6レベルごとに5分休憩'],['deep','ディープスタック','50,000点・12分ごと・5レベルごとに5分休憩']]
