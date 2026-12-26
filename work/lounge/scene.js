@@ -8,10 +8,10 @@ const PHOTO = { w: 2400, h: 1080, cx: 960, hy: 575, f: 2500, rug: 932, eye: .85,
 // 展示ごとの寄り方: top〜bot(m)が、上の見出しと下の帯の間に収まる
 export const STATIONS = {
   avatar:  { label: '仮面',         top: 1.55, bot: .60, yaw: .10 },
-  closet:  { label: '衣装',         top: 1.46, bot: .28, yaw: -.22 },
+  closet:  { label: '衣装',         top: 1.49, bot: -.13, yaw: -.22 },
   crown:   { label: '王冠',         top: 1.64, bot: .92, yaw: .20 },
   table:   { label: 'カードとチップ', top: 1.40, bot: .40, yaw: 0, item: true, at: [0, .03, 0], h: .235 },
-  stage:   { label: 'エモート',     top: 1.48, bot: .30, yaw: 0 },
+  stage:   { label: 'エモート',     top: 1.49, bot: -.13, yaw: 0 },
 }
 // 部屋に入ったときの全景(座った姿の全身と敷物が見える)
 export const WIDE = [1.56, -.08]
