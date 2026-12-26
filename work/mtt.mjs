@@ -44,12 +44,3 @@ export function placeRound(busted,left){
  let base=left-busted.length+1
  return busted.map(b=>({...b,place:base+busted.filter(o=>o.table===b.table&&o.startStack>b.startStack).length}))
 }
-
-// 賞金の配分(ゲーム内通貨の保有チップ。換金なし)。参加費の総額 pool を入賞ライン paid 人に、上の順位ほど多く配る。
-// 重みは 1/順位^1.15(上位厚め)。10単位で切り捨て、残りは1位へ。合計は必ず pool と同じ
-export function payouts(pool,paid,exp=1.15,unit=10){
- if(pool<=0||paid<1)return []
- let w=Array.from({length:paid},(_,i)=>1/Math.pow(i+1,exp)),sum=w.reduce((a,b)=>a+b,0)
- let p=w.map(x=>Math.floor(pool*x/sum/unit)*unit);p[0]+=pool-p.reduce((a,b)=>a+b,0)
- return p
-}

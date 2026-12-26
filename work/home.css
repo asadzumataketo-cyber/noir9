@@ -88,3 +88,13 @@ main #gallery,main.real #gallery{background:url(art/home/felt.webp) center botto
 #gallery .surface{grid-area:3/1;--w:min(8.2cqw,17cqh)!important;gap:1.2cqh;justify-content:flex-start}#gallery .surface .card{background-size:100% 100%;border-radius:.7cqh}#gallery .surface .art{font-size:0;color:#0000}#gallery .surface .art *{display:none}
 main #options{grid-area:1/2/4/3;margin:0;gap:1.6cqh 1.4cqw;align-self:center}main #gallery #options button{height:max(11.4cqh,40px);font-size:max(12.5px,3.4cqh);border-radius:6px;background:linear-gradient(#16251ee0,#0a130fe0);border:1px solid #d9ab5a80;margin:0}
 main #gallery #back{grid-area:4/2;width:auto;height:max(11.4cqh,44px);background:linear-gradient(#0b0a07,#1f1a10 55%,#0b0a07);border:1px solid #d9ab5a;border-radius:6px;margin:0;font-size:max(13px,3.6cqh)}}
+/* 運営の大会の一覧: 参加費 × 卓の人数 の表 */
+.tgrid{display:grid;grid-template-columns:minmax(74px,.62fr) repeat(3,1fr);gap:6px;align-items:stretch}.tgrid .th{align-self:end;text-align:center;line-height:1.25;color:#f3dcaa}.tgrid .th b,.tgrid .th small{display:block}.tgrid .th b{font-size:1.12em}
+.tgrid .fee{display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-weight:700;font-size:1.12em;color:#f6dfa6;white-space:nowrap}.tgrid .fee.no{color:#8f9a92}
+dialog .tcell{position:relative;margin:0;min-height:46px;padding:4px 6px;line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}.tcell b{font-size:.94em}.tcell small{font-size:.82em}
+.tcell.open{border-color:#ecca82;background:linear-gradient(#24563c,#12331f);box-shadow:0 0 12px #58d39a2e}.tcell.off{opacity:.5;border-color:#d9ab5a33}.tcell.off b{font-weight:500}
+.tcell em{position:absolute;right:5px;top:3px;font:600 .68em var(--n-ja);color:#9fe3c0}
+.dots{font-style:normal;letter-spacing:.12em;color:#ffd98a;line-height:1}.dots s{text-decoration:none;color:#ffffff30}
+.otab td,.otab th{white-space:nowrap}.otab .x20 td{color:#ffd98a}.otab .x50 td{color:#ff9c8a;font-weight:700}
+dialog h2 small{font-size:.72em}dialog .fh{align-items:center}dialog .fh label{flex:1;white-space:nowrap}dialog select{font:inherit;color:#f3dcaa;background:#0a130f;border:1px solid #d9ab5a66;border-radius:6px;min-height:44px;padding:0 10px}
+dialog #tlist{max-height:none;overflow:visible}dialog .otab{width:calc(100% - 40px);line-height:1.7}dialog #tjoin{position:sticky;bottom:6px;z-index:2}dialog .btab{width:calc(100% - 40px)}

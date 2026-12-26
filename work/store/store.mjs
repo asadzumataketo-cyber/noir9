@@ -9,10 +9,12 @@ const sha = s => createHash('sha256').update(s).digest('hex')
 const STARTER_KEY = 'starter:v1'
 // dye: ラウンジの「衣装の色」(0 は衣装そのまま、1〜8 は avatar/noir-rig.mjs の DYES)
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4, dye: 8 }
-export const WALLET = { start: 10000, refill: 2000 }
-// 保有チップが増える理由。ここに無い種類(購入など)では、サーバーのどこから呼んでも増えない(wallet-guard と同じ決まりに、シーズンの無料の報酬 season を足した)
-export const FREE_KINDS = ['start', 'refill', 'refund', 'prize', 'season']
-// 日本時間の日付(補充を1日1回にするため)
+// 保有チップの配り方(案。参加費20万〜1億に合わせた桁)。最初の分と、1日1回(日本時間)のログインの分
+export const WALLET = { start: 200000, login: 50000 }
+// 保有チップが増える理由は、ここにあるものだけ。mission=毎日と週の課題、season=シーズンパスの無料の報酬、ticket=くじの当たり(買ったチケットの分も。本人 2026-12-26「大会に使える」)。
+// チップを直接売る道と、ほかの買い物から増やす道は作らない
+export const FREE_KINDS = ['start', 'login', 'refund', 'prize', 'mission', 'season', 'ticket']
+// 日本時間の日付(ログインの分を1日1回にするため)
 const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)
 const NAMES = ['Orion', 'Sirius', 'Luna', 'Atlas', 'Nova', 'Leo', 'Vega', 'Rigel', 'Sol', 'Mira', 'Altair', 'Spica', 'Polaris', 'Zeno', 'Ares', 'Nero', 'Kronos', 'Io']
 
@@ -198,7 +200,7 @@ export class Store {
     })
   }
 
-  // 保有チップ(ゲーム内通貨)。はじめて読むときに初期の 10,000 を入れ、1日1回(日本時間)、2,000 未満なら 2,000 まで補充する
+  // 保有チップ(ゲーム内通貨)。はじめて読むときに最初の分、1日1回(日本時間)ログインの分を入れる。today は今それを受け取ったか
   async wallet(playerId) {
     return this.tx(async c => {
       await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
@@ -207,10 +209,11 @@ export class Store {
       const add = async (amount, kind, ref) => {
         const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref) values($1,$2,$3,$4,$5) on conflict do nothing returning id', [playerId, amount, chips + amount, kind, ref])
         if (t.rowCount) { chips += amount; await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [playerId, chips]) }
+        return t.rowCount > 0
       }
       await add(WALLET.start, 'start', 'start:v1')
-      if (chips < WALLET.refill) await add(WALLET.refill - chips, 'refill', 'refill:' + jstDay())
-      return { chips }
+      const today = await add(WALLET.login, 'login', 'login:' + jstDay())
+      return { chips, ...(today && { today: WALLET.login }) }
     })
   }
   // 支払い(参加費)。残高が足りなければ ok:false。同じ ref は1回だけ
@@ -227,6 +230,7 @@ export class Store {
     })
   }
   // 入金(払い戻し・賞金)。同じ ref は1回だけ
+  // 増える理由は FREE_KINDS だけ(上の決まり)
   async credit(playerId, amount, ref, kind, event = null, tx = null) {
     if (!FREE_KINDS.includes(kind)) throw new Error('保有チップに入れられない種類 ' + kind)
     const run = async c => {
@@ -256,11 +260,23 @@ export class Store {
   // 起動時: 精算されていない大会(再起動で消えた大会)の参加費を払い戻す。走っている大会がない起動直後にだけ呼ぶ
   async refundOrphans(before = new Date()) {
     const r = await this.q(`select t.player_id,t.amount,t.ref,t.event from wallet_transactions t
-      where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event)
+      where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event and s.entries>0)
       and not exists (select 1 from wallet_transactions x where x.player_id=t.player_id and x.ref=t.ref||':refund')`, [before])
-    for (const x of r.rows) await this.credit(x.player_id, -Number(x.amount), x.ref + ':refund', 'refund', x.event)
-    return r.rowCount
+    // 戻した大会には「精算済み(参加者0)」の印を先に付ける。入れ替えの間に前のサーバーで大会が終わっても、払い戻しと賞金の両方は入らない
+    let n = 0
+    for (const ev of new Set(r.rows.map(x => x.event))) {
+      const m = await this.q('insert into tourney_settlements(event,pool,entries) values($1,0,0) on conflict(event) do update set settled_at=now() where tourney_settlements.entries=0 returning event', [ev])
+      if (m.rowCount) for (const x of r.rows.filter(x => x.event === ev)) { await this.credit(x.player_id, -Number(x.amount), x.ref + ':refund', 'refund', x.event); n++ }
+    }
+    return n
   }
+
+  // 運営の設定(admin_settings)。大会の予定表に使う
+  async setting(key) { return (await this.q('select value from admin_settings where key=$1', [key])).rows[0]?.value ?? null }
+  async saveSetting(key, value) { await this.q('insert into admin_settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated_at=now()', [key, JSON.stringify(value)]) }
+  // 運営の大会の記録(ルーレットの結果と順位)。1つの大会に1行
+  async markRun(run, value) { await this.saveSetting('tourney:' + run, value) }
+  async pruneRuns() { await this.q("delete from admin_settings where key like 'tourney:%' and updated_at<now()-interval '90 days'") }   // 90日より古い記録は片付ける
 
   // 卓で他の人に見せる装備(共有する部位だけ)
   async publicLook(user) {
