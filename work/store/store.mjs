@@ -11,7 +11,7 @@ const STARTER_KEY = 'starter:v1'
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4, dye: 8 }
 // 保有チップの配り方(案。参加費20万〜1億に合わせた桁)。最初の分と、1日1回(日本時間)のログインの分
 export const WALLET = { start: 200000, login: 50000 }
-// 保有チップが増える理由は、ここにあるものだけ。mission=毎日と週の課題、season=シーズンパスの無料の報酬、ticket=くじの当たり(買ったチケットの分も。本人 2026-12-26「大会に使える」)。
+// 保有チップが増える理由は、ここにあるものだけ。mission=毎日と週の課題、season=シーズンパスの無料の報酬、ticket=くじの当たり(チケットはログインと無料の課題でだけ配り、売らない。ticket/box.mjs)。
 // チップを直接売る道と、ほかの買い物から増やす道は作らない
 export const FREE_KINDS = ['start', 'login', 'refund', 'prize', 'mission', 'season', 'ticket']
 // 日本時間の日付(ログインの分を1日1回にするため)

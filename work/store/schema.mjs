@@ -208,4 +208,23 @@ create table if not exists daily_progress (
   last text not null default ''    -- 最後に数えた対戦(同じ対戦を2回数えない)
 );
 `],
+  // くじのチケット(ticket/box.mjs)。1枚1行。表を足すだけで、今のデータには触らない。
+  // source: 配った理由。ログインの日数と無料の課題の日数だけを受け付け、買い物・パス・おわびなど、ほかの理由の行は表が断る
+  ['006_tickets', `
+create table if not exists tickets (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references players(id),
+  rarity text not null check (rarity in ('COMMON','RARE','EPIC','LEGENDARY','MYTHIC')),
+  source text not null check (source ~ '^(login|clear):[0-9]{4}-[0-9]{2}:[0-9]{1,2}$'),   -- 例 login:2027-02:5(その月の5日目)
+  created_at timestamptz not null default now(),
+  opened_at timestamptz,           -- 空なら、まだ削っていない
+  grade int check (grade between 1 and 7),
+  chips bigint check (chips > 0),
+  n int,                           -- 引いた番号(0〜99999)
+  table_version text,              -- 引いた時の確率の表の番号
+  draw_key text,                   -- 画面が作った合言葉(同じ合言葉では1回だけ)
+  unique (player_id, source), unique (player_id, draw_key),
+  check ((opened_at is null) = (chips is null) and (chips is null) = (grade is null) and (chips is null) = (draw_key is null))
+);
+`],
 ]
