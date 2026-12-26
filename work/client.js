@@ -138,7 +138,7 @@ async function dailyView(back=null){
 $('daily').onclick=()=>dailyView()
 // くじのチケット(ticket/)。閉じている間は、ボタンも作らず、サーバーにも聞かない
 async function loadTicket(){try{let t=seasonToken(),r=await fetch(server().http+'/api/ticket',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});if(!r.ok)return
- let v=await r.json(),n=v.me?Object.values(v.me.left).reduce((a,x)=>a+x,0):0,b=$('ticket');if(!b){b=document.createElement('button');b.id='ticket';b.onclick=()=>{location.href=window.NOIR_SERVER?'ticket.html':'/ticket'};$('season').after(b)}b.innerHTML='<span>チケット'+(n?'　'+n+'枚':'')+'</span>'}catch{}}
+ let v=await r.json(),n=v.me?Object.values(v.me.left).reduce((a,x)=>a+x,0):0,b=$('ticket');if(!b){b=document.createElement('button');b.id='ticket';b.onclick=()=>{location.href=window.NOIR_SERVER?'ticket.html':'/ticket'};$('season').after(b)}b.innerHTML='<span>チケット'+(n?'<i>　'+n+'枚</i>':'')+'</span>'}catch{}}
 loadSeason().then(loadDaily).then(()=>TICKET&&loadTicket())   // お試し用の合言葉はシーズンが作るので、そのあとに読む
 $('create').onclick=()=>connect({cmd:'create'})
 // 大会(トーナメント)。一覧に載るのは NOIR 9 が開く大会だけ。遊ぶ人が作れるのは、招待コードの友達戦とAI練習(どちらも参加費なし)
