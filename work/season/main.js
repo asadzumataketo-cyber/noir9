@@ -33,7 +33,7 @@ function draw() {
   $('next').innerHTML = L >= 50 ? '<b>全部の段階を<br>終えました</b>' : `あと${first.level - L}段階で<br><b>${first.chips ? man(first.chips) + 'チップ' : esc(short(first)) + (coin?.level === first.level ? 'と' + man(coin.chips) : '')}</b>`
   $('pips').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${L >= 50 || i < L % 5 ? 'on' : ''}"></i>`).join('')
   const today = me.open - L
-  $('hands').textContent = L >= 50 || S.season.state !== 'open' ? '' : today > 0 ? `今日はあと${today}段階　卓で${3 - me.carry % 3}回遊んでも進む` : '今日の分は終わり。明日また2段階開きます'
+  $('hands').textContent = L >= 50 || S.season.state !== 'open' ? '' : today > 0 ? `課題を1つ解くか、卓であと${3 - me.carry % 3}回遊ぶと1段階進む` : '今日の分は終わりました'
   $('toq').textContent = canPlay() && L < 50 ? '課題をする' : '課題を見る'
   $('tob').textContent = me.premium ? 'パスを使用中' : S.sale.on ? 'パス ' + S.sale.price + '円' : 'パスを見る'
   $('founder').hidden = !S.founder?.items.length
