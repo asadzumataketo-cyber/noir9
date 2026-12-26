@@ -4,7 +4,7 @@ const assert=require('assert/strict'),{serve,wait,send,until,fund}=require('./te
 if(!process.env.NOIR_TEST_DB){console.log('NOIR_TEST_DB がないので省略');process.exit(0)}
 const row=(size,buyIn)=>({size,buyIn,days:[0,1,2,3,4,5,6],from:'00:00',to:'24:00'})
 ;(async()=>{
- let sv=await serve({plan:{rows:[row(3,1e8),row(9,5e7),row(5,5e7),row(3,2e5),row(5,1e8),row(9,2e5)]},env:{DATABASE_URL:process.env.NOIR_TEST_DB,RENDER:'1',NOIR_PACE:'0.05',NOIR_CLOCK_SCALE:'0.0005'}}),{client,api,host}=sv
+ let sv=await serve({plan:{rows:[row(3,1e8),row(9,5e7),row(5,5e7),row(3,2e5),row(5,1e8),row(9,2e5)]},env:{DATABASE_URL:process.env.NOIR_TEST_DB,RENDER:'1',NOIR_DAILY:'off',NOIR_PACE:'0.05',NOIR_CLOCK_SCALE:'0.0005'}}),{client,api,host}=sv
  let list=async()=>(await sv.get('/tournaments')).body.list
  await until(async()=>(await list()).length===6,20000,'一覧')
  // ラウンジで作るのと同じゲスト登録。最初の分 20万と、今日のログインの 5万(1日1回だけ)

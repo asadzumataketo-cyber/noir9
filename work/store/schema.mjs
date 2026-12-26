@@ -197,4 +197,15 @@ create table if not exists player_identities (
   primary key (provider, subject), unique (provider, player_id)
 );
 `],
+  // 毎日の課題の進み(daily.mjs)。1人1行で、日が変わると同じ行を使い回す。もらったチップは wallet_transactions に残る
+  ['005_daily_progress', `
+create table if not exists daily_progress (
+  player_id bigint primary key references players(id),
+  day text not null,               -- 'YYYY-MM-DD'(日本時間)
+  hands int not null default 0,
+  won boolean not null default false,
+  mode boolean not null default false,
+  last text not null default ''    -- 最後に数えた対戦(同じ対戦を2回数えない)
+);
+`],
 ]

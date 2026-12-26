@@ -107,7 +107,7 @@ export class Shop {
   async leave(user) {
     return this.store.tx(async c => {
       const id = user.id, p = (await c.query("select status from players where id=$1 for update", [id])).rows[0]; if (p?.status !== 'active') return { error: 'もう退会しています' }
-      for (const t of ['player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
+      for (const t of ['player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'daily_progress', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
       await c.query("update players set status='deleted',display_name='退会した人',public_id='x'||id::text||'-'||substr(md5(random()::text),1,12) where id=$1", [id])
       return { ok: true }
     })

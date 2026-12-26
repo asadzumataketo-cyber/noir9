@@ -18,7 +18,7 @@ async function serve({plan,rules,env={}}={}){
   client:async msg=>{
    let c=new WS('ws://'+host+'/play',{origin:'http://'+host});c.log=[]
    c.on('open',()=>c.send(JSON.stringify(msg)))
-   c.on('message',x=>{let d=JSON.parse(x);if(d.token)c.token=d.token;else if(d.error){c.err=d.error;c.note=d.note}else if(d.notice)c.notice=d.notice;else if(d.rail)c.rail=d.rail;else{c.s=d;c.log.push(d)}})
+   c.on('message',x=>{let d=JSON.parse(x);if(d.token)c.token=d.token;else if(d.error){c.err=d.error;c.note=d.note}else if(d.notice)c.notice=d.notice;else if(d.daily)(c.daily||=[]).push(...d.daily.got);else if(d.rail)c.rail=d.rail;else{c.s=d;c.log.push(d)}})
    for(let i=0;!c.s&&!c.err&&!c.rail&&i<300;i++)await wait(30);return c
   }}
 }

@@ -2,7 +2,7 @@
 // 試験用の空のDBで実行する(本番のDBには向けないこと。ほかの試験と同じDBを同時に使わない): NOIR_TEST_DB=postgres://.../noirtest node work/officialflow.cjs
 const assert=require('assert/strict'),{Client}=require('pg'),{serve,wait,send,until}=require('./testserver.cjs')
 if(!process.env.NOIR_TEST_DB){console.log('NOIR_TEST_DB がないので省略');process.exit(0)}
-const DB=process.env.NOIR_TEST_DB,env={DATABASE_URL:DB,RENDER:'1',NOIR_PACE:'0.05',NOIR_CLOCK_SCALE:'0.0005'},DAY=[0,1,2,3,4,5,6]
+const DB=process.env.NOIR_TEST_DB,env={DATABASE_URL:DB,RENDER:'1',NOIR_DAILY:'off',NOIR_PACE:'0.05',NOIR_CLOCK_SCALE:'0.0005'},DAY=[0,1,2,3,4,5,6]
 ;(async()=>{
  let db=new Client(DB);await db.connect()
  let clear=()=>db.query("delete from admin_settings where key like 'tourney%'").catch(()=>{});await clear()
