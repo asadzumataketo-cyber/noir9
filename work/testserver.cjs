@@ -13,7 +13,7 @@ async function serve({plan,rules,env={}}={}){
  return {host,log,kill:()=>new Promise(r=>{p.on('exit',r);p.kill()}),
   get:async x=>{let r=await fetch('http://'+host+x);return {status:r.status,body:await r.json()}},
   // 登録などのAPI
-  api:async(x,token,body)=>{let r=await fetch('http://'+host+x,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body&&JSON.stringify(body)});return {status:r.status,...await r.json()}},
+  api:async(x,token,body)=>{let r=await fetch('http://'+host+x,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','cf-connecting-ip':'10.0.0.'+Math.floor(Math.random()*250),...(token?{Authorization:'Bearer '+token}:{})},body:body&&JSON.stringify(body)});return {status:r.status,...await r.json()}},
   // 卓につなぐ人
   client:async msg=>{
    let c=new WS('ws://'+host+'/play',{origin:'http://'+host});c.log=[]
