@@ -4,6 +4,7 @@
 //   自分の腕: 本人の NOIR9-Rig から切り出した手袋・カフス・袖(art/noir-arms.glb、作り方は tools/arms.mjs)
 // 外の画像は使わない。切り替え: localStorage.noirLook='0' で前の見た目(比べる用)。人の光と部屋の光は画質「高」だけ
 import * as T from 'three'
+import {Pass, FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {K_CLUB, A} from './spots.mjs'
 
 export const LOOK = typeof localStorage === 'undefined' || localStorage.noirLook !== '0'
@@ -149,3 +150,47 @@ export const FINISH = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float 
  vec2 d=(vUv-vec2(.5,.52))*vec2(1.02,1.12);c.rgb*=1.-.34*smoothstep(.16,.62,dot(d,d)*1.55);
  c.rgb+=c.rgb*(gr(gl_FragCoord.xy)-.5)*.035+(gr(gl_FragCoord.xy+7.)-.5)*.0009;
  gl_FragColor=vec4(c.rgb,1.);}`
+
+
+// ---- 動かない部屋の使い回し ----
+// 席に座っている間は視点が動かないので、壁・カーテン・灯り・椅子(部屋の部分)は毎回同じ絵になる。1度だけ描いてぼかし、その絵を下に敷いて、
+// 人・卓・札・チップだけを描く。見回している間、寄っている間、演出の間は、今までどおり全部描く
+const ROOM = 1                                        // 部屋の部分だけが入る描画の層
+const CLEAN = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float amount;varying vec2 vUv;
+ const vec2 P[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
+ float gr(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+ void main(){vec4 c=texture2D(tDiffuse,vUv);float t=1.-clamp(c.a,0.,1.);
+ if(t>.02){float g=gr(gl_FragCoord.xy)*6.2832,cs=cos(g),sn=sin(g);mat2 M=mat2(cs,sn,-sn,cs);vec3 s=c.rgb*.02;float w=.02;for(int i=0;i<12;i++){vec4 q=texture2D(tDiffuse,vUv+M*P[i]*amount*1.1*px);float k=step(q.a,.04);s+=q.rgb*k;w+=k;}c.rgb=mix(c.rgb,s/w,t);}
+ gl_FragColor=vec4(c.rgb,1.);}`
+const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}'
+export class RoomPass extends Pass {
+  constructor(scene, cam, blur, rest) {
+    super(); this.needsSwap = false; Object.assign(this, {scene, cam, blur, rest, key: [], same: 0, ready: false, room: false})
+    this.bg = new T.WebGLRenderTarget(2, 2, {type: T.HalfFloatType, depthBuffer: false})
+    this.soft = new FullScreenQuad(new T.ShaderMaterial({uniforms: {tDiffuse: {value: null}, px: blur.uniforms.px, amount: blur.uniforms.amount}, vertexShader: VS, fragmentShader: CLEAN, depthTest: false, depthWrite: false, blending: T.NoBlending}))
+    this.copy = new FullScreenQuad(new T.ShaderMaterial({uniforms: {tDiffuse: {value: this.bg.texture}}, vertexShader: VS, fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}', depthTest: false, depthWrite: false, blending: T.NoBlending}))
+  }
+  // root: 会場。部屋の部分(アルファ 0 の印が付く材質)と、灯りのにじみを部屋の層へ移す
+  take(root, glow) {
+    root.traverse(o => { if (o.isMesh && /^look-/.test(o.material.name)) o.layers.set(ROOM) }); glow?.layers.set(ROOM)
+    this.scene.traverse(o => { if (o.isLight) o.layers.enableAll() }); this.cam.layers.enable(ROOM); this.room = true
+  }
+  again() { this.ready = false; this.same = 0 }
+  setSize(w, h) { if (w === this.bg.width && h === this.bg.height) return; this.bg.setSize(w, h); this.again() }
+  render(r, write, read) {
+    const {scene, cam} = this, old = r.autoClear; let use = false
+    if (this.room && this.rest()) {
+      const k = [...cam.matrixWorld.elements, ...cam.projectionMatrix.elements, lit.value, this.blur.uniforms.amount.value]; let eq = k.length === this.key.length
+      for (let i = 0; eq && i < k.length; i++) if (Math.abs(k[i] - this.key[i]) > 1e-4) eq = false
+      if (!eq) { this.key = k; this.again() } else if (++this.same >= 1) use = true
+    } else this.again()
+    r.autoClear = false
+    if (use && !this.ready) {
+      const a = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; cam.layers.set(ROOM); r.setRenderTarget(read); r.clear(); r.render(scene, cam); r.shadowMap.needsUpdate = a
+      this.soft.material.uniforms.tDiffuse.value = read.texture; r.setRenderTarget(this.bg); this.soft.render(r); this.ready = true
+    }
+    r.setRenderTarget(read); r.clear()
+    if (use) { this.copy.render(r); cam.layers.set(0) } else cam.layers.enable(0)
+    r.render(scene, cam); cam.layers.enable(0); cam.layers.enable(ROOM); r.autoClear = old
+  }
+}
