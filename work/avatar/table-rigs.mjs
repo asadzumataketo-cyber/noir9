@@ -78,13 +78,13 @@ function lift(root) {
   })
 }
 // 画質「高」: 平らな発光をやめ、灯り・照り返し・縁の光で立体に見せる(work/look.mjs)。「中」は今までの lift のまま
-const lookOf = new Map()
+const lookOf = new Map(), KIND = { suit: 'wool', jacket: 'velvet', tank: 'rib' }   // 布の種類(ラウンジの work/lounge/fabric.js と同じ考え方)
 function dress(root) {
   lift(root); if (!LOOK) return
   root.traverse(o => {
     if (!o.isMesh || !o.material) return
     const m0 = o.material, dye = m0.name.startsWith('Dye'); let m = dye ? null : lookOf.get(m0.uuid)
-    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: 1, gain: .58 } : { gain: .82 }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(m0.uuid, m) }
+    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: 1, gain: .62, kind: KIND[m0.name.slice(4)] || 'wool' } : { gain: .82, atlas: !!m.map }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(m0.uuid, m) }
     o.userData.lk = { hi: m, mid: m0, base: dye ? m0.color.clone() : null }; if (level() === 'high') o.material = m
   })
 }
@@ -184,6 +184,23 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     }
   }
   let kick = () => {}
+  // 手と卓が触れる所の影(画質「高」「中」)。相手の体は影を落とさないので、手のひらの真下だけ、丸くぼけた影を置く。手が上がると薄く小さくなって消える
+  let pads = null; const pm = new T.Matrix4(), ps = new T.Vector3(), pq = new T.Quaternion(), pv = new T.Vector3(), pw = new T.Vector3(), upY = new T.Vector3(0, 1, 0), BASE = .02
+  function contact() {
+    if (!LOOK) return
+    if (!pads) {
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(0,0,0,.78)'); q.addColorStop(.45, 'rgba(0,0,0,.5)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64)
+      const geo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+      pads = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 16); pads.frustumCulled = false; pads.renderOrder = 1; pads.name = 'hand-shadow'; scene.add(pads)
+    }
+    let n = 0
+    for (let k = 1; k < 9; k++) { const r = rigs[k]; if (!on || !r?.p.root.visible) continue
+      for (const side of ['Left', 'Right']) { const h = r.p.bones['mixamorig' + side + 'Hand'], f = r.p.bones['mixamorig' + side + 'HandMiddle1']; if (!h) continue
+        h.getWorldPosition(pv); f ? f.getWorldPosition(pw) : pw.copy(pv); const up = Math.max(0, Math.min(pv.y, pw.y) - .28), a = Math.max(0, 1 - up / 1.1); if (a <= .02) continue
+        ps.copy(pw).sub(pv); const L = Math.hypot(ps.x, ps.z); pq.setFromAxisAngle(upY, Math.atan2(ps.x, ps.z)); pv.lerp(pw, .9).setY(BASE)
+        pads.setMatrixAt(n++, pm.compose(pv, pq, ps.set(.62 * a, 1, (L + .62) * a))) } }
+    pads.count = n; pads.instanceMatrix.needsUpdate = true
+  }
   return {
     get active() { return on && !!data },
     get loaded() { return !!data },
@@ -235,6 +252,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         if (r.act) { r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null } }
         if (look) turn(r, k, dt, now)
       }
+      contact()
       return performance.now() < busyUntil
     },
     // 試験用: 各席の腰と右手の位置(卓面 y=0、卓の中心が原点)

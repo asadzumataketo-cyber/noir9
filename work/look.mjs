@@ -109,31 +109,71 @@ export function lampGlow(scene) {
 }
 
 // ---- 人 ----
+// 部品ごとの質感(画質「高」だけ)。模様はすべて着席の元の形の位置から計算するので、絵の読み込みは増えず、動いてもずれない。1画素より細かい模様は消してちらつきを防ぐ
+const PART = `
+int lkId=-1;
+float lkFade(vec3 p,float freq){return 1.-smoothstep(.35,.9,length(fwidth(p))*freq);}
+float lkGl(vec3 N,vec3 H,float r){float p=min(2./max(r*r*r*r,.0008)-2.,900.);return pow(max(dot(N,H),0.),p)*(p+8.)*.02;}
+`
+const WEAVE = {
+  wool: `{float k=lkFade(lkb,820.),j=lkFade(lkb,280.);diffuseColor.rgb*=(.9+.2*lkNo(lkb*vec3(30.,22.,30.)))*(1.+(lkNo(lkb*820.)-.5)*.6*k+(lkNo(lkb*vec3(240.,390.,240.))-.5)*.35*j);}`,
+  velvet: `{lkN1=lkNo(lkb*vec3(22.,14.,22.)+lkNo(lkb*9.)*2.);diffuseColor.rgb*=.45+.75*lkN1;}`,
+  rib: `{float q=sin(lkb.x*1400.);diffuseColor.rgb*=(.88+.24*lkNo(lkb*vec3(26.,18.,26.)))*(1.+q*.08*lkFade(lkb,450.)+(lkNo(lkb*480.)-.5)*.18*lkFade(lkb,480.));}`
+}
+// 服の折りじわ: 腕と脇に寄る細長いしわ(形に付いているしわに、弱く重ねる)
+const CREASE = `{vec3 q=lkb*vec3(8.,20.,11.)+lkNo(lkb*6.)*2.4;float el=smoothstep(.12,.24,abs(lkb.x));float h=(lkNo(q)*.7+lkNo(q*2.3+7.)*.3)*mix(.35,1.,el);normal=lkBump(normal,-vViewPosition,h,.02);}`
+// 1枚絵のますの番号: 0 黒い漆 1 肌 2 手袋の口 3 金 4 古い銅 5 手袋 7 黒いジャッカル 8 淡い金 9 磁器 10 赤い漆 11 赤い石 12 馬の革 13 サテン 15 シャツ
+const PARTC = `if(lkId==1)diffuseColor.rgb*=vec3(1.03,.97,.94)*(.9+.2*lkNo(lkb*42.));
+else if(lkId==9){float n=lkNo(lkb*30.)*.6+lkNo(lkb*75.)*.4;diffuseColor.rgb*=vec3(.95,.92,.86)*(.88+.18*lkNo(lkb*14.))*(1.-.14*(1.-smoothstep(0.,.022,abs(n-.5)))*lkFade(lkb,60.));}
+else if(lkId==10)diffuseColor.rgb*=.62+.6*lkNo(lkb*vec3(22.,16.,22.));
+else if(lkId==12){float g=lkNo(lkb*vec3(60.,14.,26.)+lkNo(lkb*8.)*2.5);diffuseColor.rgb*=.6+.7*g;}
+else if(lkId==15){float d=length(fwidth(lkb)),l=abs(fract(lkb.x*95.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.82+.2*l,(1.-smoothstep(.09,.11,abs(lkb.x)))*(1.-smoothstep(.002,.006,d)));}`
+const PARTR = `{float w=lkNo(lkb*46.),c=lkNo(lkb*vec3(620.,60.,620.))*lkFade(lkb,500.);
+if(lkId==3||lkId==4||lkId==8){metalnessFactor=1.;roughnessFactor=clamp(.34+(w-.5)*.22+(c-.5)*.2,.24,.55);}
+else if(lkId==0||lkId==7||lkId==11)roughnessFactor=clamp(.2+(w-.5)*.16,.12,.4);
+else if(lkId==10)roughnessFactor=clamp(.26+(w-.5)*.2,.14,.45);
+else if(lkId==9)roughnessFactor=clamp(.3+(w-.5)*.16,.18,.5);
+else if(lkId==12)roughnessFactor=clamp(.4+(w-.5)*.26,.24,.6);
+else if(lkId==1)roughnessFactor=clamp(.5+(w-.5)*.16,.38,.62);
+else if(lkId==13)roughnessFactor=.42+(c-.5)*.16;
+else if(lkId==5||lkId==2)roughnessFactor=clamp(.5+(w-.5)*.24,.34,.7);}`
+const PARTN = `if(lkId==1)normal=lkBump(normal,-vViewPosition,lkNo(lkb*520.),.0009*lkFade(lkb,520.));
+else if(lkId==12||lkId==5)normal=lkBump(normal,-vViewPosition,lkNo(lkb*340.)*.6+lkNo(lkb*620.)*.4,.0010*lkFade(lkb,520.));`
 // 光の計算は世界の向きで行う。b は「着席の元の形」での位置(m、卓面 0.744)で、動いても影の場所がずれない
 // cloth: 布の強さ(0 で布の質感なし)。fold: しわの凹凸(もとの形にしわが無いディーラー用)
-export function person(m, {cloth = 0, fold = 0, at = null, gain = 1, rough = null} = {}) {
-  const key = 'lkman' + [cloth, fold, at ? at.join('_') : '', gain, rough].join('|')
+// kind: 布の種類(wool 毛織 / velvet ベルベット / rib 綿)。atlas: 1枚絵(5×5の色のます)の材質で、ますの番号から仮面・金・肌・シャツを見分ける
+export function person(m, {cloth = 0, fold = 0, at = null, gain = 1, rough = null, kind = '', atlas = false} = {}) {
+  const key = 'lkman' + [cloth, fold, at ? at.join('_') : '', gain, rough, kind, atlas].join('|')
   if (m.emissiveMap) { m.emissiveMap = null; m.emissive.setScalar(0) }
   return hook(m, key, s => {
     s.uniforms.lkLit = lit; vert(s)
-    frag(s, '#include <common>', '#include <common>\n' + VARY + 'uniform float lkLit;' + NOISE)
+    frag(s, '#include <common>', '#include <common>\n' + VARY + 'uniform float lkLit;' + NOISE + PART)
     const B = at ? `(lkP-vec3(0.,0.,${at[0].toFixed(2)}))/${at[1].toFixed(3)}+vec3(0.,.744,0.)` : 'lkB'
     frag(s, '#include <color_fragment>', `#include <color_fragment>
 vec3 lkb=${B};float lkSh=1.,lkAO=1.;
 {float neck=smoothstep(.19,.05,length(vec2(lkb.x*.85,(lkb.y-1.10)*1.25)))*smoothstep(1.16,1.12,lkb.y);lkSh-=.72*neck;lkAO-=.34*neck;
  lkAO*=mix(.5,1.,smoothstep(.735,.9,lkb.y));
  lkAO*=1.-.42*smoothstep(.05,.0,abs(abs(lkb.x)-.195))*smoothstep(1.06,.94,lkb.y)*smoothstep(.29,.2,lkb.z);}
-${cloth ? `{float w=lkNo(lkb*vec3(420.,420.,420.))*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*${(cloth * .55).toFixed(3)};}` : ''}`)
+lkId=${atlas ? 'int(floor(vMapUv.y*5.)*5.+floor(vMapUv.x*5.)+.5)' : '-1'};float lkN1=1.;
+${kind ? WEAVE[kind] : cloth ? `{float w=lkNo(lkb*vec3(420.,420.,420.))*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*${(cloth * .55).toFixed(3)};}` : ''}
+${atlas ? PARTC : ''}`)
     if (cloth || rough != null) frag(s, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=${rough != null ? rough.toFixed(2) : `mix(roughnessFactor,.88,${cloth.toFixed(2)})`};`)
+    if (atlas) { frag(s, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + PARTR); frag(s, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + PARTN) }
+    if (kind) frag(s, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + CREASE)
     if (fold) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 q=lkb*vec3(9.,17.,9.)+vec3(lkNo(lkb*7.)*1.6);float h=lkNo(q)*.65+lkNo(q*2.1)*.35;float el=smoothstep(.13,.3,abs(lkb.x))*.8+.35;normal=lkBump(normal,-vViewPosition,h*el,${fold.toFixed(3)});}`)
+    if (atlas || kind) s.fragmentShader = s.fragmentShader.replace('void main() {', `vec3 lkSpecOf(vec3 N,vec3 V,vec3 D,float f,vec3 P,float r,float mt,vec3 base){
+ vec3 A=normalize(normalize(vec3(-6.35,4.6,19.)-P)+V),B=normalize(normalize(vec3(6.35,4.6,19.)-P)+V),C=normalize(normalize(vec3(0.,8.5,1.2)-P)+V);
+ float w=min(1.,r*2.1),g=lkGl(N,A,r)+lkGl(N,B,r)+lkGl(N,C,r)*1.3+(lkGl(N,A,w)+lkGl(N,B,w)+lkGl(N,C,w))*2.2*(1.-mt);vec3 F=mix(vec3(.045+.5*pow(f,4.)),base,mt);return min(F*vec3(1.,.8,.55)*g*${kind ? '.3' : '1.5'},vec3(${kind ? '.2' : '1.1'}));}
+void main() {`)
     frag(s, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#define lkSpec(N,V,D,f) lkSpecOf(N,V,D,f,lkP,max(roughnessFactor,.12),metalnessFactor,diffuseColor.rgb)*lkSh
 {vec3 N=inverseTransformDirection(normal,viewMatrix),V=normalize(cameraPosition-lkP),L=vec3(0.,8.5,1.2)-lkP;L=normalize(L);
- float a=max(dot(N,L)*.62+.38,0.);a*=a*lkSh;
+ float a=max(dot(N,L)*.62+.38,0.);a*=a*lkSh${kind ? '*mix(.62,1.12,clamp(N.y*.6+.5,0.,1.))' : ''};
  vec3 G=normalize(vec3(-lkP.x,-3.2,-lkP.z));float g=max(dot(N,G)*.6+.4,0.);g*=g*exp(-max(lkP.y,0.)*.5);
  float f=1.-max(dot(N,V),0.);vec3 R=normalize(vec3(lkP.x*.6+sign(lkP.x)*2.,5.,lkP.z*1.1));float r=f*f*f*max(dot(N,R)*.75+.25,0.);
  vec3 D=diffuseColor.rgb*(1.-.55*metalnessFactor);
- totalEmissiveRadiance+=lkLit*${gain.toFixed(2)}*(D*(vec3(1.,.83,.62)*a*1.12+vec3(.32,.62,.42)*g*.42+vec3(.10,.09,.12))
+ totalEmissiveRadiance+=lkLit*${gain.toFixed(2)}*(D*(vec3(1.,.83,.62)*a*1.12+vec3(.32,.62,.42)*g*.42+vec3(.10,.09,.12))${atlas || kind ? ' + lkSpec(N,V,D,f)' : ''}${kind === 'velvet' ? ' + (D*2.6+.006)*vec3(1.,.82,.72)*f*f*lkN1*.55' : ''}${atlas ? ' + (lkId==1?D*vec3(1.,.30,.16)*smoothstep(.0,.16,a)*smoothstep(.55,.16,a)*.22:vec3(0.))' : ''}
   +(D*1.6+.045)*vec3(1.,.6,.3)*r*1.5${cloth ? `+(D*1.1+.004)*vec3(1.,.9,.78)*f*f*.22*${cloth.toFixed(2)}` : ''});}`)
     frag(s, '#include <opaque_fragment>', 'outgoingLight*=lkAO;\n#include <opaque_fragment>')
   })
