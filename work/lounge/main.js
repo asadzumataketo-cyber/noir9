@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { StillLife, FxPreview } from './props.js'
 import { chairStyle } from './fabric.js'
 import { initMobile, server, renderScale, level } from '../mobile.mjs'
+import { keepGear } from '../season/link.mjs'
 
 initMobile()
 const $ = id => document.getElementById(id)
@@ -29,11 +30,12 @@ const PANELS = {
 for (const k in PANELS) PANELS[k] = PANELS[k].filter(t => TEMP || !t[2])
 // 並べてよい物か: 本物の形と質感で見せられるもの。衣装は、いまの3つの型(タキシード・立ち襟・タンク)で名前どおりに見えるものだけ
 const OUTFIT_OK = new Set(['suit', 'tux', 'jacket']), OUTFIT_NG = new Set(['outfits.knit-blazer', 'outfits.marble-suit'])
-const real = it => it.id === 'cards.classic-4' ? false : it.category === 'avatars' ? true :   // 4色の札は卓でまだ使えないので出さない
+const real = it => it.look?.pic ? !!me?.inventory.includes(it.id) :   // シーズンと古参の報酬は、持っている人にだけ並べる
+   it.id === 'cards.classic-4' ? false : it.category === 'avatars' ? true :   // 4色の札は卓でまだ使えないので出さない
    it.category === 'outfits' ? OUTFIT_OK.has(it.look.cut) && !OUTFIT_NG.has(it.id) : it.art === 'game'
 // 実物を撮った小さな画像(作り方は noir9/home/tools/thumbs.cjs)
 const pic = n => base + 'art/home/lg-' + n + '.webp'
-const thumb = it => it.category === 'avatars' ? pic('mask-' + maskOf(it.look)) : it.category === 'emotes' ? base + it.thumbnail : real(it) ? pic(it.id.split('.')[1]) : null
+const thumb = it => it.look?.pic ? base + 'art/season/' + it.look.pic + '.webp' : it.category === 'avatars' ? pic('mask-' + maskOf(it.look)) : it.category === 'emotes' ? base + it.thumbnail : real(it) ? pic(it.id.split('.')[1]) : null
 const DYE_NAMES = ['そのまま', '黒', '炭', '紺', '深緑', '焦茶', 'ワイン', '生成り', '金茶']
 const RAR_JA = { COMMON: 'コモン', RARE: 'レア', EPIC: 'エピック', LEGENDARY: 'レジェンド', MYTHIC: 'ミシック' }
 const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring'])
@@ -185,7 +187,7 @@ $('save').onclick = async () => {
     if (offline) throw Object.assign(new Error('お試しモードなので保存できません'), { offline: true })
     if (Object.keys(change).length) me = await api('equip', { change })
     if (trial._avatar) me = await api('avatar', { settings: avatarSettings })
-    saved = me.equipment; avatarSettings = { ...me.avatar }; trial = {}; wear(saved); list(); toast('装備しました')
+    keepGear(me.equipment); saved = me.equipment; avatarSettings = { ...me.avatar }; trial = {}; wear(saved); list(); toast('装備しました')
   } catch (e) { toast(e.message) }
 }
 $('reset').onclick = () => {
@@ -241,7 +243,8 @@ function goOffline(picks = {}) {
   $('offline').hidden = false
 }
 function start(m) {
-  me = m; saved = m.equipment; avatarSettings = { ...m.avatar }; trial = {}
+  me = m; saved = m.equipment; if (!offline) keepGear(saved)   // 卓が使う控え
+  avatarSettings = { ...m.avatar }; trial = {}
   $('who').textContent = m.name + (offline ? '(お試し)' : '')
   wear(saved); openStation(scene.station || 'avatar')
 }

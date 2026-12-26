@@ -35,6 +35,7 @@ function draw() {
   $('hands').textContent = L >= 50 || S.season.state !== 'open' ? '' : today > 0 ? `今日はあと${today}段階　卓で${3 - me.carry % 3}回遊んでも進む` : '今日の分は終わり。明日また2段階開きます'
   $('toq').textContent = canPlay() && L < 50 ? '課題をする' : '課題を見る'
   $('tob').textContent = me.premium ? 'パスを使用中' : S.sale.on ? 'パス ' + S.sale.price + '円' : 'パスを見る'
+  $('founder').hidden = !S.founder?.items.length
   const coinCell = c => { const own = has(c), far = c.level > L && c !== coin
     return `<button class="it c${far ? ' far' : ''}${c === coin && c.level < (nextLv ?? 99) ? ' near' : ''}" data-k="${c.key}" aria-label="レベル${c.level} 保有チップ${man(c.chips)}${own ? ' 受け取り済み' : ''}"><img src="${base}art/season/chips-${c.chips / 1e4}.webp" alt="" loading="lazy">${own ? `<i class="mk ok">${OK}</i>` : ''}<span class="pl"><small>チップ</small><b>${man(c.chips)}</b></span></button>` }
   const cell = r => { const own = has(r), far = r.level > L && r.level !== nextLv, near = r.level === nextLv
@@ -125,6 +126,14 @@ function got(keys, then) {
   show()
 }
 
+// ── 古参の特典 ──
+function founder() {
+  const f = S.founder, no = 'No.' + String(f.no).padStart(4, '0'), on_ = id => id === me.title || me.gear.cards === id
+  $('info').innerHTML = `<div class="bx"><img src="${base}art/season/founder.webp" alt=""><div class="t"><p>シーズン1が終わるまでに始めた人だけの特典</p><b class="en no">${no}</b><h2>創設メンバー</h2><p>会員番号は、始めた順です。ずっと変わりません。</p><div class="bt"><button class="line t1">称号を${on_('titles.founder') ? '外す' : '着ける'}</button><button class="red c1">カード裏を${on_('cards.founder') ? '戻す' : '着ける'}</button></div><button class="x cl">閉じる</button></div></div>`
+  open_('info'); on('info', '.t1', async b => { if (await wear({ item: 'titles.founder' }, b)) founder() }); on('info', '.c1', async b => { if (await wear({ item: 'cards.founder' }, b)) founder() })
+}
+$('founder').onclick = founder
+
 // ── パスの確認。押す前に、値段・もらえる物・返金を1画面で見せる ──
 function buy() {
   const p = S.rewards.filter(r => r.track === 'plus'), now = p.filter(r => r.level <= me.level).length, on_ = S.sale.on && !me.premium
@@ -147,5 +156,5 @@ async function start() {
     if (me.fresh?.length) got(me.fresh, () => api('season/seen', {}).catch(() => {}))
   } catch (e) { $('msg').innerHTML = `<div>${esc(e.message)}<br><button class="line" style="margin-top:12px">もう一度読み込む</button></div>`; $('msg').querySelector('button').onclick = () => location.reload() }
 }
-if (location.search.includes('shoot')) window.__s = { quest, got, buy, detail } // 画像を撮るとき用
+if (location.search.includes('shoot')) window.__s = { quest, got, buy, detail, founder } // 画像を撮るとき用
 start()

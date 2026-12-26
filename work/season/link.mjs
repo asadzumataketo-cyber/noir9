@@ -9,4 +9,4 @@ export async function seasonView() {
   if (v.me) keepGear(v.me.gear)
   return v
 }
-export const keepGear = g => { const s = JSON.stringify(g); if (localStorage.noirGear !== s) localStorage.noirGear = s }
+export const keepGear = eq => { const s = JSON.stringify(Object.fromEntries(['cards', 'chips', 'table', 'gloves', 'cuffs', 'winfx'].map(k => [k, eq?.[k] || null]))); if (localStorage.noirGear !== s) localStorage.noirGear = s }
