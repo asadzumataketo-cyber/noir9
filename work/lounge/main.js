@@ -67,7 +67,7 @@ async function seat() {
     scene.turn.add(chair, ga.root); avatar = ga
     if (me) wear(current()); else if (catalog) wear(saved)
     w.hidden = true
-    if (scene.turn.visible) { scene.cam = [...WIDE]; scene.yaw = -.5; scene.go(scene.station) }   // 部屋の全景から、ゆっくり寄る
+    if (scene.turn.visible) { scene.cam = [...WIDE]; scene.yaw = -.5; scene.go(scene.station) }; kick()   // 部屋の全景から、ゆっくり寄る
   } catch (e) { console.warn('人物を読めませんでした', e); w.disabled = false; w.textContent = 'もう一度読み込む' }
 }
 $('wait').onclick = seat; seat()
@@ -76,13 +76,34 @@ const still = new StillLife(scene.items, base)
 if (new URLSearchParams(location.search).has('shoot')) window.__shoot = { T, STATIONS, scene, still, loadGlb, get avatar() { return avatar }, get byId() { return byId } }   // 一覧の小さな画像を撮るとき用
 const fx = new FxPreview(scene.scene, new T.Vector3(0, 1.25, .1))
 scene.anims.add(dt => { avatar.update(dt); fx.update(dt) })
-const fit = () => { const a = document.querySelector('aside').getBoundingClientRect(); scene.free = a.left / innerWidth; document.documentElement.style.setProperty('--mid', a.left / 2 + 'px'); scene.resize(innerWidth, innerHeight) }; addEventListener('resize', fit); fit()
+const fit = () => { const a = document.querySelector('aside').getBoundingClientRect(); scene.free = a.left / innerWidth; document.documentElement.style.setProperty('--mid', a.left / 2 + 'px'); scene.resize(innerWidth, innerHeight) }; addEventListener('resize', () => { fit(); kick() }); fit()
 
-// 描画: 画面が裏に回ったら止める
-let last = performance.now(), running = true
-function frame(now) { if (!running) return; const d = (now - last) / 1000; scene.render(Math.min(.05, d), Math.min(.3, d)); last = now; requestAnimationFrame(frame) }
-document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); requestAnimationFrame(frame) } })
-requestAnimationFrame(frame)
+// 描画: 動いている間(試着、回転、ズーム、寄り、エモート)は画面と同じ速さで描く。止まったら、人物は呼吸の分だけゆっくり描き、
+// 品物だけの画面は描くのをやめる。次に描く予約はいつも1つだけで、裏に回ったら予約ごと消す(消さないと、戻るたびに二重に描く)
+const REST = 80   // 止まっている間の間隔(ミリ秒)
+let last = performance.now(), raf = 0, timer = 0, awake = 0, calm = 0
+const busy = () => performance.now() < awake || scene.moving || (!STATIONS[scene.station].item && avatar.moving) || fx.parts.length > 0
+const cancel = () => { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0 }
+function frame(now) {
+  raf = 0
+  const d = Math.max(0, now - last) / 1000, quick = busy(); last = now; calm = quick ? 0 : calm + 1
+  scene.render(Math.min(.12, d), Math.min(.3, d), calm % 4 > 0)   // 止まっている間は、影の描き直しも4回に1回
+  if (document.hidden || raf) return
+  if (busy()) raf = requestAnimationFrame(frame)
+  else if (!STATIONS[scene.station].item && avatar.rig) timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame) }, REST)
+}
+// 何かが変わったとき: すぐ描き、しばらく速いままにする
+function kick(ms = 400) {
+  awake = Math.max(awake, performance.now() + ms); if (document.hidden || raf) return
+  if (!timer) last = Math.max(last, performance.now() - 50)
+  cancel(); raf = requestAnimationFrame(frame)
+}
+const wake = () => { cancel(); if (!document.hidden) { last = performance.now(); kick() } }
+document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake() })
+for (const t of ['pointerdown', 'click', 'keydown']) document.addEventListener(t, () => kick(), true)
+{ const m = T.DefaultLoadingManager; m.onProgress = m.onLoad = () => kick() }   // 絵や形が届いたら描き直す
+still.changed = kick
+kick()
 
 // 操作: ドラッグで視点(部屋は絵なので、人物と品物が回る)、ピンチ・ホイールで拡大縮小
 {
@@ -90,13 +111,13 @@ requestAnimationFrame(frame)
   el.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId) })
   el.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...pts.values()]; const d1 = Math.hypot(c[0] - d[0], c[1] - d[1]); if (pinch) scene.zoom(d0 / d1); pinch = 1; return }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...pts.values()]; const d1 = Math.hypot(c[0] - d[0], c[1] - d[1]); if (pinch) scene.zoom(d0 / d1); pinch = 1; return kick() }
     const dx = e.clientX - p[0]; pts.set(e.pointerId, [e.clientX, e.clientY])
-    scene.drag(dx)
+    scene.drag(dx); kick(150)
   })
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0 }
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
-  el.addEventListener('wheel', e => { e.preventDefault(); scene.zoom(e.deltaY > 0 ? 1.08 : .93) }, { passive: false })
+  el.addEventListener('wheel', e => { e.preventDefault(); scene.zoom(e.deltaY > 0 ? 1.08 : .93); kick() }, { passive: false })
 }
 
 // --- 通信 ---
@@ -118,14 +139,14 @@ function wear(eq) {
   avatar.setOutfit(L(eq.outfit), eq.outfit)
   avatar.setHat(eq.hat ? L(eq.hat) : null); avatar.setEyewear(eq.eyewear ? L(eq.eyewear) : null)
   avatar.setGear({ gloves: eq.gloves, cuffs: eq.cuffs }); avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null)
-  showcase(eq)
+  showcase(eq); kick()
 }
 // カードとチップと卓の布(開いたときに作る)
 function showcase(eq) { if (STATIONS[scene.station].item) still.show(eq) }
 
 // --- 一覧 ---
 function openStation(key) {
-  scene.go(key)
+  scene.go(key); kick()
   for (const b of $('stations').children) b.classList.toggle('on', b.dataset.k === key)
   tab = null; list(); showcase(current())
 }

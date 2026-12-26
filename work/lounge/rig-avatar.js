@@ -86,6 +86,8 @@ export class RigAvatar extends Extras {
     b.quaternion.premultiply(turnQ.setFromEuler(turnE.set(x * w, y * w, z * w)).multiply(p).premultiply(p.clone().invert()))
     b.updateMatrixWorld(true)
   }
+  // エモートの途中か、ひじ掛けに腕を戻している途中か
+  get moving() { return this.busy > 0 || (this.rest ?? 1) < .995 }
   update(dt) {
     this.pose ??= Object.values(this.rig.bones).map(b => [b, b.quaternion.clone()])
     for (const [b, q] of this.pose) b.quaternion.copy(q)
