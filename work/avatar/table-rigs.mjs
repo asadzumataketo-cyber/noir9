@@ -7,7 +7,8 @@
 // 描き直しは動きの間だけ続ける(待機中は止めて電池を減らさない)。影は落とさない(動くたびに影を描き直すと重いため)
 import * as T from 'three'
 import { loadRig, createRig, DYES, CLUB_SCALE } from './noir-rig.mjs'
-import { TableHands } from '../geki/three/hands.mjs'
+import { FREE, TableHands } from '../geki/three/hands.mjs'
+import { clearRail } from '../geki/three/rail.mjs'
 import { LOOK, person } from '../look.mjs'
 import { level } from '../mobile.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -118,6 +119,9 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     a.before = before; r.act = a; wait.delete(k); if (r.p.now !== 'Idle') r.p.play('Idle', .2)
     busyUntil = Math.max(busyUntil, now + a.dur * 1000 + 300); kick(); return a
   }
+  // となりの席との境(ひじが当たらないように)。左どなりは k+1、右どなりは k-1。人がいない側は null
+  const wall = (k, n, side) => { const a = rigs[k], b = rigs[n]; if (!b?.p.root.visible) return null; const p = a.p.root.position, q = b.p.root.position, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1; return { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, nx: dx / l, nz: dz / l, busy: () => b.act ? hands.holding(b.act, side, performance.now()).busy : 0 } }
+  const walls = k => (rigs[k].walls ??= { Left: wall(k, k + 1, 'Right'), Right: wall(k, k - 1, 'Left') })
   const rigOf = r => ({ root: r.p.root, bones: r.p.bones })
   // mixer は、手で書きかえた骨を自分では戻さない。次のコマの前に、mixer が書いた値へ戻しておく
   const put = r => { if (r.keep) { for (const [b, q] of r.keep) b.quaternion.copy(q); r.keep = null } }
@@ -210,6 +214,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         seen.add(k); const r = ensure(k, guests?.[k], looks.get(p.seat)); if (r) r.p.root.visible = true
       }
       for (let k = 1; k < 9; k++) if (rigs[k] && !seen.has(k)) rigs[k].p.root.visible = false
+      for (const r of rigs) if (r) r.walls = null
       const fresh = s.no !== prev.no
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
@@ -233,6 +238,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       for (let k = 1; k < rigs.length; k++) { const r = rigs[k]; if (!r?.p.root.visible) continue
         put(r); r.p.mixer.update(dt)
         if (r.act) { r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null } }
+        { const a = r.act, b = r.p.bones; r.keep ??= []; r.deep = clearRail(b, s => a ? hands.holding(a, s, now) : FREE, o => { if (!r.keep.some(x => x[0] === o)) r.keep.push([o, o.quaternion.clone()]) }, walls(k)) }   // 前腕を木枠の上に通す
         if (look) turn(r, k, dt, now)
       }
       return performance.now() < busyUntil

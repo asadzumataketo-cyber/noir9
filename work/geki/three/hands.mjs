@@ -21,6 +21,7 @@ export const PUSH_AT = 0.2                                             // 押し
 const OUT = [...RIGHT, ...LEFT, 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...FINGERS.flatMap(f => [1, 2, 3].map(i => 'RightHand' + f + i))]
 export const side = (n, m) => m > 0 ? n : n.startsWith('Right') ? 'Left' + n.slice(5) : n.startsWith('Left') ? 'Right' + n.slice(4) : n, flip = q => { q.y *= -1; q.z *= -1; return q }
 export const BOTH = [...new Set(OUT.flatMap(n => [n, side(n, -1)]))]
+export const FREE = {fix: 0, pinch: 0, busy: 0}
 const WALL = {Index: [12, 14, 8], Middle: [12, 14, 8], Ring: [14, 16, 10], Pinky: [18, 20, 12]}
 
 export class TableHands {
@@ -92,6 +93,8 @@ export class TableHands {
     for (const n of OUT) { const o = rig.bones[PRE + side(n, a.f.m)]; if (!o) continue; o.quaternion.copy(b[n].quaternion); if (a.f.m < 0) flip(o.quaternion); if (mix > 0 && a.before[side(n, a.f.m)]) o.quaternion.slerp(a.before[side(n, a.f.m)], mix) }
     return true
   }
+  // side の手の場所を変えられない度合い(0〜1)。木枠をよける時に使う(rail.mjs)。fix: 掴む・押す間、pinch: 指で挟んでいる間(押す時は、木枠に当たる分だけ手を上げてよい)、busy: 手をのばしている間(となりの人がよける)
+  holding(a, side, now) { if (side !== (a.f.m < 0 ? 'Left' : 'Right')) return FREE; const t = (now - a.t0) / 1000, r = a.kind === 'push' ? PUSH_AT : HAND.reach, fix = smooth(t / r) * (1 - smooth((t - a.release) / HAND.back)); return {fix, pinch: a.kind === 'push' ? 0 : fix, busy: smooth(t / r * 2) * (1 - smooth((t - a.release - HAND.back * 0.5) / HAND.back))} }
   bones(rig) { return BOTH.flatMap(n => { const b = rig.bones[PRE + n]; return b ? [[b, b.quaternion.clone()]] : [] }) }
   now(rig) { return Object.fromEntries(BOTH.map(n => [n, rig.bones[PRE + n]?.quaternion.clone()])) }
   pose(rig, a, t) {

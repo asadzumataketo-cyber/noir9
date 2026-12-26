@@ -642,15 +642,17 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  function relay(){soft3=true;layout(last,!simple);soft3=false;if(!frame)frame=requestAnimationFrame(tick)}
  // ---- 自分の手 ----
  // 賭けた時: 手元から無くなるチップ(額面の合う物から)を、指先で挟んで放る
+ // 山ごとの場所と高さ
+ function heaps(list){let m=new Map();for(let c of list){let key=c.to.x.toFixed(1)+c.to.z.toFixed(1),o=m.get(key);if(!o||o.h<c.to.y+H)m.set(key,{x:c.to.x,z:c.to.z,h:c.to.y+H})}return [...m.values()]}
  function myBet(k,cols,at,f,n,stay,now){
  let S=keyS(),keep=new Set();for(let c of stay)for(let j=0;j<c.h;j++)keep.add(S+':'+c.d+':'+(c.first+j))
  let had=[...chips.values()].filter(c=>c.id.startsWith(S+':')).sort((p,q)=>q.to.y-p.to.y),gone=had.filter(c=>!keep.has(c.id));for(let c of had)if(!gone.includes(c))gone.push(c)
  let want=[];cols.forEach(col=>{for(let j=0;j<col.h;j++)if(!chips.has(k+':'+col.d+':'+(col.first+j)))want.push(col.d)})
  if(gone.length<n)return null
  let got=want.map(d=>{let i=gone.findIndex(c=>c.d===d);return gone.splice(i<0?0:i,1)[0]}),from=got.map(c=>{let p=c.cur||c.to;return {x:p.x,y:p.y,z:p.z}}),to={x:at?at.reduce((a,p)=>a+p.x,0)/at.length:f.pos.x,z:at?at.reduce((a,p)=>a+p.z,0)/at.length:f.pos.z}
- if(chipKind(k,n)==='push'){let a=myHands().push(from,to,now);a.src=null;return Object.assign(a,{dst:[],chip:(i,dst,ry,seed)=>(a.dst[i]=dst,handChip(a,i,from[i],dst,ry,seed)),src:picker(want)})}
- let left=new Map();for(let c of had)if(!got.includes(c)){let key=c.to.x.toFixed(1)+c.to.z.toFixed(1),o=left.get(key);if(!o||o.h<c.to.y+H)left.set(key,{x:c.to.x,z:c.to.z,h:c.to.y+H})}
- let a=myHands().toss(from,to,[...left.values()],now);a.src=picker(want);return a}
+ let left=heaps(had.filter(c=>!got.includes(c)))
+ if(chipKind(k,n)==='push'){let a=myHands().push(from,to,now);a.src=null;a.near=left;a.piles=()=>heaps([...chips.values()].filter(c=>c.id.startsWith(S+':')));return Object.assign(a,{dst:[],chip:(i,dst,ry,seed)=>(a.dst[i]=dst,handChip(a,i,from[i],dst,ry,seed)),src:picker(want)})}
+ let a=myHands().toss(from,to,left,now);a.src=picker(want);return a}
  // 額面ごとに、まだ渡していない1枚の番号を返す
  const picker=want=>{let rest=want.map((d,i)=>({d,i}));return d=>{let j=rest.findIndex(p=>p.d===d);return rest.splice(j<0?0:j,1)[0]||{i:0}}}
  // 指で掴んでいる間は、いちばん上のチップに手を合わせる
