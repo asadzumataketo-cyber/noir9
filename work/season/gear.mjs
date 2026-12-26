@@ -24,7 +24,7 @@ export function chipEdge(tex, part, done) {
 export function armColor(part, side) {
   const g = gear()
   if (part === 'Kidskin') return g.gloves === 'gloves.s1-wine' ? '#4a0a18' : g.gloves === 'gloves.s1-half' && side === 'L' ? '#e9e2d2' : null
-  if (part === 'Cotton') return g.cuffs === 'cuffs.s1-ivory' ? '#d8c8a6' : null
+  if (part === 'Cotton') return g.cuffs === 'cuffs.s1-ivory' ? '#d0b88a' : null
   return null
 }
 
