@@ -349,7 +349,13 @@ class Event{
  let list=[...this.players(),...this.rail];this.close()
  for(let p of list){sessions.delete(p.token);p.left=true;let c=p.c;p.c=null;if(c){c.p=null;send(c,{error:why,note:true})}}
  }
- close(){this.closed=true;this.refundAll();for(let p of [...this.players(),...this.rail])if(!p.c)sessions.delete(p.token);for(let r of this.tables)rooms.delete(r.id);events.delete(this.code)}
+ // 始まったあとに全員が席を立った時: 参加費は戻さず、その時の持ち点の順で順位を決めて賞金を配る(総額を見てからやり直せないように)
+ finish(){
+ let base=this.alive().sort((a,b)=>b.cash-a.cash)
+ base.forEach((p,i)=>{let place=1+base.findIndex(q=>q.cash===p.cash);p.out=place;this.places.push({name:p.name,place,p})})
+ this.over=true;this.clock.pause(Date.now());this.places.sort((a,b)=>a.place-b.place);this.settle()
+ }
+ close(){if(this.spin&&!this.over&&!this.closed)this.finish();this.closed=true;this.refundAll();for(let p of [...this.players(),...this.rail])if(!p.c)sessions.delete(p.token);for(let r of this.tables)rooms.delete(r.id);events.delete(this.code)}
 }
 // 大会のAIの判断に足す情報: 残っている全員の持ち点(画面に出ている数字)と順位ごとの仮の価値。12人より多いときは使わない(リスクの重みは1)
 function riskView(room,p){

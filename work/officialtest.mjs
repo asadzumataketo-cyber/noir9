@@ -1,97 +1,63 @@
-// NOIR 9 が開く大会の予定と進行の試験(サーバー・ブラウザ不要)
+// NOIR 9 が開く大会(9人卓・5人卓・3人卓)の予定・進行と、賞金のルーレットの試験(サーバー・ブラウザ不要)
 import assert from 'node:assert/strict'
-import {Official,occurrences,cleanPlan,cleanRow,cleanExtra,decide,DEFAULT,RULES} from './official.mjs'
+import {Official,cleanPlan,cleanRow,hours,keyOf,DEFAULT,BUYINS,SIZES,RULES} from './official.mjs'
+import {WHEEL,POCKETS,SPLIT,TAKEALL,spin,share,odds,total,allRate} from './roulette.mjs'
+import {chips} from './money.mjs'
 const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
-{ // 予定 → 回。曜日と時刻は日本時間(サーバーの時刻帯によらない)
- let p=cleanPlan(null),w=occurrences(p,at('2026-12-28T00:00'),at('2027-01-04T00:00'))   // 月〜日
- assert.equal(w.filter(o=>o.row==='daily').length,6);assert.equal(w.length,10)
- let f=w.find(o=>o.row==='c50');assert.equal(f.at,at('2027-01-01T22:00'));assert.equal(f.key,'c50@2027-01-01T22:00');assert.equal(f.buyIn,5e5)
- // 月の最後・第2の曜日
- let big=occurrences(p,at('2027-01-01T00:00'),at('2027-07-01T00:00')).filter(o=>o.row==='c500').map(o=>o.key.slice(5,15));assert.deepEqual(big,['2027-01-31','2027-02-28','2027-03-28','2027-04-25','2027-05-30','2027-06-27'])
- let second=occurrences({rows:[{...DEFAULT[0],days:[0],week:2}],extra:[]},at('2027-01-01T00:00'),at('2027-04-01T00:00')).map(o=>o.key.slice(6,16));assert.deepEqual(second,['2027-01-10','2027-02-14','2027-03-14'])
- for(let i=1;i<w.length;i++)assert(w[i].at>=w[i-1].at)
- let e=cleanPlan({rows:[{...DEFAULT[0],days:[0],time:'00:05'}]});assert.equal(occurrences(e,at('2026-12-26T23:50'),at('2026-12-27T00:06'))[0].at,at('2026-12-27T00:05'))   // 日付をまたぐ
- assert.equal(occurrences({rows:[{...DEFAULT[0],on:false}],extra:[]},0,30*D).length,0)
+{ // 盤: 目の数=確率。平均はちょうど1倍
+ assert.equal(POCKETS.length,100);for(let {m,n} of WHEEL)assert.equal(POCKETS.filter(x=>x===m).length,n)
+ assert.equal(WHEEL.reduce((a,x)=>a+x.n,0),100);assert.equal(WHEEL.reduce((a,x)=>a+x.n*x.m,0),1000,'平均1倍')
+ // 7種類×3種類の全部の目で、合計はぴったり、1万単位、上の順位ほど多く、入賞すれば参加費より必ず増える
+ for(let size of SIZES)for(let fee of BUYINS)for(let slot=0;slot<100;slot++)for(let r2 of [0,99]){
+  let k=0,s=spin(size,fee*size,()=>k++?r2:slot);assert.equal(s.m,POCKETS[slot]);assert.equal(s.total,fee*size/10*s.m)
+  assert.equal(s.prizes.reduce((a,b)=>a+b,0),s.total);assert(s.prizes.every((p,i)=>p%1e4===0&&p>fee&&(!i||s.prizes[i-1]>=p)),size+' '+fee+' '+s.prizes)
+  assert.equal(s.all,r2===0||size===3);assert.equal(s.prizes.length,s.all?1:SPLIT[size].length)
+ }
+ assert.equal(odds(9,1e8).at(-1).total,45e8);assert.equal(allRate(3),100);assert.equal(allRate(9),TAKEALL)
+ // 何回も回すと、確率どおりで、平均は1倍に寄る
+ let N=200000,sum=0,all=0,c={};for(let i=0;i<N;i++){let s=spin(9,9e5*2,n=>Math.floor(Math.random()*n));sum+=s.total/s.fees;all+=s.all;c[s.m]=(c[s.m]||0)+1}
+ assert(Math.abs(sum/N-1)<.01);assert(Math.abs(all/N-.1)<.005);for(let {m,n} of WHEEL)assert(Math.abs(c[m]/N-n/100)<.006)
+ assert.deepEqual(share(1000000,[100/3,100/3,100/3]),[340000,330000,330000])
 }
-{ // 入力の確かめ
- let r=DEFAULT[0];assert(cleanRow(r))
- for(let bad of [{days:[]},{days:[7]},{time:'24:00'},{time:'9:00'},{preset:'constructor'},{size:7},{buyIn:123},{week:6},{title:''},{id:'A B'}])assert.equal(cleanRow({...r,...bad}),null,JSON.stringify(bad))
- assert.equal(cleanRow({...r,buyIn:2e5,ai:true}).ai,false,'参加費のある大会にAIは入らない')
- assert.equal(cleanRow({...r,title:'<b>あ'}).title,'bあ')
- assert.equal(cleanExtra({...r,at:NaN}),null);assert.equal(cleanExtra({...r,id:'a',at:90001}).at,M)
-}
-{ // 人数の決まり
- let o={at:1000*M},f={...o,ai:true}
- assert.equal(decide(o,o.at-1,9),'open');assert.equal(decide(o,o.at,4),'start');assert.equal(decide(o,o.at,3),'wait');assert.equal(decide(o,o.at+10*M-1,3),'wait');assert.equal(decide(o,o.at+10*M,3),'cancel')
- let big={at:o.at,buyIn:5e6};assert.equal(decide(big,o.at,5),'wait');assert.equal(decide(big,o.at,6),'start')
- assert.equal(decide(f,o.at,1),'start');assert.equal(decide(f,o.at,0),'wait');assert.equal(decide(f,o.at+10*M,0),'cancel')
+{ // 予定: 曜日と時刻は日本時間。終日は切れ目なく開く
+ let p=cleanPlan(null),r=k=>p.rows.find(r=>keyOf(r.size,r.buyIn)===k)
+ assert(hours(r('3x200000'),at('2026-12-28T04:00')).open);assert.equal(hours(r('3x200000'),at('2026-12-28T23:59')).until,null)
+ let h=hours(r('3x1000000'),at('2026-12-28T19:59'));assert(!h.open);assert.equal(h.next,at('2026-12-28T20:00'))
+ h=hours(r('3x1000000'),at('2026-12-28T20:00'));assert(h.open);assert.equal(h.until,at('2026-12-29T00:00'));assert(!hours(r('3x1000000'),at('2026-12-29T00:00')).open)
+ assert.equal(hours(r('9x500000'),at('2026-12-28T12:00')).next,at('2027-01-03T21:00'));assert.equal(hours({...r('9x500000'),on:false},at('2027-01-03T21:30')).open,false)
+ assert.equal(hours({...DEFAULT[0],on:true,days:[6,0]},at('2026-12-26T10:00')).until,at('2026-12-28T00:00'),'土日の終日は続けて開く')
+ for(let bad of [{size:6},{size:2},{buyIn:123},{buyIn:0},{days:[]},{days:[7]},{from:'24:00'},{from:'9:00'},{to:'24:01'},{from:'20:00',to:'20:00'}])assert.equal(cleanRow({...DEFAULT[0],...bad}),null,JSON.stringify(bad))
+ assert.equal(cleanPlan({rows:[DEFAULT[0],{...DEFAULT[0],on:false}]}).rows.length,1)
 }
 // 作り物の大会と保存先で、時計を進める
-const realNow=Date.now;let now=0;Date.now=()=>now
-const flush=async()=>{for(let i=0;i<20;i++)await null}
-class Ev{constructor(o){Object.assign(this,{o,code:'C'+Ev.n++,n:0,ais:0,started:false,over:false,closed:false,places:[],buyIn:o.buyIn,entries:0});Ev.all.push(this)}
- present(){return this.n}players(){return Array(this.n+this.ais)}dropAbsent(){}fill(k){this.ais=k-this.n}start(){if(this.n+this.ais<2)return false;this.started=true;this.entries=this.n+this.ais;return true}cancel(w){this.why=w;this.closed=true}close(){this.closed=true}}
-Ev.n=0;Ev.all=[]
-const mem=()=>{let kv=new Map();return {kv,down:false,async setting(k){return kv.get(k)??null},async saveSetting(k,v){kv.set(k,v)},async claimRun(k,v){if(this.down)throw Error('down');if(kv.has('t:'+k))return false;kv.set('t:'+k,v);return true},async markRun(k,v){kv.set('t:'+k,v)},async dropRun(k){kv.delete('t:'+k)},async runs(){return [...kv].filter(([k])=>k.startsWith('t:')).map(([k,v])=>({key:k.slice(2),value:v}))}}}
-const boot=async(store,plan)=>{let f=new Official({make:o=>new Ev(o),store});if(plan)f.plan=cleanPlan(plan);await f.load();return f}
-const run=async(f,to,step=1000)=>{for(;now<to;now+=step){f.tick(now);await flush()}}
-{ // 受付 → 開始 → 終了 → 片付け → 次の回
- Ev.all=[];now=at('2026-12-28T20:29');let st=mem(),f=await boot(st);f.tick(now);assert.equal(f.live.size,0,'受付は30分前から')
- assert.equal(f.soon(now)[0].key,'daily@2026-12-28T21:00')
- await run(f,at('2026-12-28T20:31'));assert.equal(Ev.all.length,1);let e=Ev.all[0];assert(!f.soon(now).some(o=>o.key==='daily@2026-12-28T21:00'))
- e.n=5;await run(f,at('2026-12-28T20:59'));assert(!e.started,'時刻の前には始まらない')
- await run(f,at('2026-12-28T21:00')+2000);assert(e.started);assert.equal(e.ais,0,'4人以上ならAIは入らない');assert.equal(st.kv.get('t:daily@2026-12-28T21:00').state,'started')
- await run(f,at('2026-12-28T21:30'));e.over=true;e.places=[{name:'ルナ',place:1}];await run(f,at('2026-12-28T21:32'));assert.equal(st.kv.get('t:daily@2026-12-28T21:00').winner,'ルナ');assert(!e.closed,'終わってすぐは結果を見られる')
- await run(f,at('2026-12-28T21:45'));assert(e.closed);assert.equal(Ev.all.length,1,'同じ回は開き直さない')
- await run(f,at('2026-12-29T20:31'),M);assert.equal(Ev.all.length,2,'次の日の回');assert.equal(Ev.all[1].o.key,'daily@2026-12-29T21:00')
+class Ev{constructor(o){Object.assign(this,{...o,code:'C'+Ev.all.length,n:0,started:false,over:false,closed:false,places:[],title:'x'});Ev.all.push(this)}
+ players(){return Array(this.n)}ready(){return this.n===this.size}start(){this.started=true;return true}cancel(w){this.why=w;this.closed=true}close(){this.closed=true}}
+Ev.all=[]
+const mem=()=>{let kv=new Map();return {kv,async setting(k){return kv.get(k)??null},async saveSetting(k,v){kv.set(k,v)},async markRun(k,v){kv.set('t:'+k,v)}}}
+const boot=async(store,rows)=>{let f=new Official({make:o=>new Ev(o),store});if(rows)f.plan=cleanPlan({rows});await f.load();return f}
+let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(now)}
+{ // 席がそろうと始まり、次の卓がすぐ開く。終わると5分後に片付く。待っている卓は種類ごとに1つだけ
+ let st=mem(),f=await boot(st);f.tick(now);assert.deepEqual([...f.open.keys()],['3x200000','3x500000'])
+ let e=f.open.get('3x200000');e.n=2;run(f,at('2026-12-28T19:10'));assert(!e.started,'2人では始まらない');e.n=3;run(f,at('2026-12-28T19:11'))
+ assert(e.started);let e2=f.open.get('3x200000');assert(e2!==e&&!e2.started);assert.equal(Ev.all.length,3)
+ e2.n=3;run(f,at('2026-12-28T19:12'));assert(e2.started&&f.live.size===2,'同じ種類が同時に何卓でも進む')
+ e.over=true;e.places=[{place:1,name:'ルナ'}];e.spin={m:7};run(f,at('2026-12-28T19:13'));assert.equal(st.kv.get('t:'+e.code).state,'done');assert.equal(st.kv.get('t:'+e.code).m,7);assert(!e.closed);run(f,at('2026-12-28T19:19'));assert(e.closed);assert.equal(f.live.size,1)
+ // 20時に100万の3人卓と5人卓が開き、24時に閉じる。待っていた人には返す。始まった卓は最後まで続く
+ run(f,at('2026-12-28T20:01'));assert(f.open.has('3x1000000')&&f.open.has('5x200000')&&!f.open.has('9x200000'))
+ let w=f.open.get('5x200000'),g=f.open.get('3x1000000');w.n=4;g.n=3;run(f,at('2026-12-28T23:59')+59000);assert(!w.closed&&g.started)
+ run(f,at('2026-12-29T00:01'));assert(w.closed);assert.match(w.why,/全部戻しました/);assert(!g.closed&&!f.open.has('5x200000')&&f.open.has('3x200000'))
+ // これからの種類
+ let soon=f.soon(now);assert.equal(soon[0].at,at('2026-12-29T20:00'));assert(soon.some(t=>t.size===9&&t.at===at('2027-01-02T21:00')));assert(!soon.some(t=>t.key==='3x200000'))
 }
-{ // 足りない時: 無料はAIで6人に、参加費のある大会は10分待って中止
- Ev.all=[];now=at('2027-01-01T20:40');let f=await boot(mem());await run(f,at('2027-01-01T20:41'));Ev.all[0].n=1
- await run(f,at('2027-01-01T21:01'));assert(Ev.all[0].started);assert.equal(Ev.all[0].ais,5)
- await run(f,at('2027-01-01T21:35'));let e=Ev.all[1];assert.equal(e.o.row,'c50');e.n=3
- await run(f,at('2027-01-01T22:09')+59000);assert(!e.closed&&!e.started);await run(f,at('2027-01-01T22:10')+2000);assert(e.closed&&!e.started);assert.match(e.why,/人数が足りなかった.*参加費は戻しました/)
- await run(f,at('2027-01-01T22:30'));assert.equal(Ev.all.length,2,'中止した回は開き直さない')
-}
-{ // 待っている間に人がそろえば始まる
- Ev.all=[];now=at('2027-01-01T21:59');let f=await boot(mem(),null);f.runs.set('daily@2027-01-01T21:00',{state:'done'});await run(f,at('2027-01-01T22:05'));let e=Ev.all[0];e.n=4;await run(f,at('2027-01-01T22:05')+3000);assert(e.started)
-}
-{ // 再起動: 始まる前なら受付をやり直す。始まったあとは同じ回を開き直さない。遅れて起きても10分以内なら開く
- Ev.all=[];now=at('2026-12-28T20:50');let st=mem(),f=await boot(st);await run(f,at('2026-12-28T20:51'));assert.equal(Ev.all.length,1)
- let g=await boot(st);await run(g,at('2026-12-28T20:52'));assert.equal(Ev.all.length,2);Ev.all[1].n=4;await run(g,at('2026-12-28T21:01'));assert(Ev.all[1].started)
- let h=await boot(st);await run(h,at('2026-12-28T21:09'));assert.equal(Ev.all.length,2,'始まった回は開き直さない')
- now=at('2026-12-29T21:06');let i=await boot(st);await run(i,at('2026-12-29T21:07'));assert.equal(Ev.all.length,3)
- now=at('2026-12-30T21:11');let j=await boot(st);await run(j,at('2026-12-30T21:12'));assert.equal(Ev.all.length,3,'10分を過ぎた回は開かない')
-}
-{ // 2つのサーバーが重なっても、始まるのは1つだけ
- Ev.all=[];now=at('2026-12-28T20:50');let st=mem(),a=await boot(st),b=await boot(st);a.tick(now);b.tick(now);for(let e of Ev.all)e.n=4
- for(;now<at('2026-12-28T21:01');now+=1000){a.tick(now);b.tick(now);await flush()}
- assert.equal(Ev.all.filter(e=>e.started).length,1);assert.equal(Ev.all.filter(e=>e.closed).length,1)
-}
-{ // 保存先が止まっている間は始めず、10分で中止。戻れば始まる
- Ev.all=[];now=at('2026-12-28T20:50');let st=mem(),f=await boot(st);f.tick(now);Ev.all[0].n=4;st.down=true;await run(f,at('2026-12-28T21:03'));assert(!Ev.all[0].started);st.down=false;await run(f,at('2026-12-28T21:04'));assert(Ev.all[0].started)
- now=at('2026-12-29T20:50');f.tick(now);let e=Ev.all.at(-1);e.n=4;st.down=true;await run(f,at('2026-12-29T21:12'));assert(!e.started)
-}
-{ // 運営の操作: 中止と取り消し、予定の変更、特別な大会。再起動のあとも残る
- Ev.all=[];now=at('2026-12-28T20:50');let st=mem(),f=await boot(st);await run(f,at('2026-12-28T20:51'));let e=Ev.all[0];e.n=2
- let k='daily@2026-12-28T21:00',v=await f.admin({op:'cancel',key:k});assert.equal(v.next.find(o=>o.key===k).state,'cancelled');assert.match(e.why,/中止/)
- assert((await f.admin({op:'cancel',key:k})).error)
- let g=await boot(st);await run(g,at('2026-12-28T20:53'));assert.equal(Ev.all.length,1,'中止は再起動しても残る')
- assert(!(await g.admin({op:'restore',key:k})).error);await run(g,at('2026-12-28T20:54'));assert.equal(Ev.all.length,2)
- // 受付中に予定を変えると、前の受付は払い戻して閉じ、新しい時刻で開く
- let row={...g.plan.rows[0],time:'21:10'};assert(!(await g.admin({op:'row',row})).error);await run(g,at('2026-12-28T20:55'));assert(Ev.all[1].closed);assert.equal(Ev.all[2].o.at,at('2026-12-28T21:10'))
- assert((await g.admin({op:'row',row:{...row,id:'zzz'}})).error);assert((await g.admin({op:'row',row:{...row,preset:'x'}})).error);assert((await g.admin({op:'boom'})).error)
- assert((await g.admin({op:'add',row:{title:'x',preset:'turbo',size:9,buyIn:0,at:now-H}})).error)
- v=await g.admin({op:'add',row:{title:'お正月杯',preset:'turbo',size:6,buyIn:1e6,ai:true,at:at('2027-01-01T13:00')}});assert(v.next.some(o=>o.title==='お正月杯'&&o.ai===false))
- let h=await boot(st);assert.equal(h.plan.rows[0].time,'21:10');assert(h.soon(now,20).some(o=>o.title==='お正月杯'))
- // 始まった回は中止できない
- Ev.all[2].n=4;await run(g,at('2026-12-28T21:11'));assert(Ev.all[2].started);assert((await g.admin({op:'cancel',key:Ev.all[2].o.key})).error)
+{ // 運営の変更: 開く・閉じる。再起動しても残る。待っている人がいる種類を休みにすると返す
+ let st=mem(),f=await boot(st);now=at('2026-12-28T12:00');f.tick(now);let e=f.open.get('3x500000');e.n=1
+ let v=await f.admin({op:'row',row:{size:3,buyIn:5e5,on:false,days:[0],from:'00:00',to:'24:00'}},now);assert(e.closed);assert.equal(v.rows.find(r=>r.size===3&&r.buyIn===5e5).open,false)
+ v=await f.admin({op:'row',row:{size:9,buyIn:1e8,days:[1],from:'10:00',to:'14:00'}},now);assert.equal(v.rows.at(-1).open,true);assert(f.open.has('9x100000000'))
+ assert((await f.admin({op:'row',row:{size:4,buyIn:5e5,days:[0],from:'00:00',to:'24:00'}})).error);assert((await f.admin({op:'x'})).error)
+ let g=await boot(st);g.tick(now);assert(g.open.has('9x100000000')&&!g.open.has('3x500000'))
 }
 { // 予定を読めるまでは何も開かない
- let f=new Official({make:o=>new Ev(o),store:{setting:async()=>{throw Error('down')}}});await assert.rejects(f.load());assert.equal(f.tick(now),undefined);assert.deepEqual(f.soon(now),[]);assert((await f.admin({op:'add'})).error)
+ let f=new Official({make:o=>new Ev(o),store:{setting:async()=>{throw Error('down')}}});await assert.rejects(f.load());f.tick(now);assert.equal(f.open.size,0);assert.deepEqual(f.soon(now),[]);assert((await f.admin({op:'row'})).error)
 }
-Date.now=realNow
-{ // 大きい数の書き方
- const {chips}=await import('./money.mjs')
- for(let [n,t] of [[0,'0'],[2000,'2,000'],[200000,'20万'],[1234567,'123万4,567'],[5e6,'500万'],[1e7,'1,000万'],[1e8,'1億'],[1.2e8,'1億2,000万'],[3000000050,'30億50'],[-50000,'-5万']])assert.equal(chips(n),t)
-}
-console.log('PASS officialtest: 予定・受付・開始・中止・再起動・二重に開かない・運営の操作')
+for(let [n,t] of [[0,'0'],[2000,'2,000'],[200000,'20万'],[1234567,'123万4,567'],[5e6,'500万'],[1e7,'1,000万'],[1e8,'1億'],[1.2e8,'1億2,000万'],[3000000050,'30億50'],[-50000,'-5万']])assert.equal(chips(n),t)
+console.log('PASS officialtest: ルーレットの確率と配分・開く時間・席がそろうと開始・払い戻し・運営の変更・大きい数')

@@ -7,11 +7,20 @@ import { starterKit, starterEquipment, applyEquip, publicEquipment } from '../co
 
 const sha = s => createHash('sha256').update(s).digest('hex')
 const STARTER_KEY = 'starter:v1'
+<<<<<<< HEAD
 // dye: ラウンジの「衣装の色」(0 は衣装そのまま、1〜8 は avatar/noir-rig.mjs の DYES)
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4, dye: 8 }
 // 保有チップの配り方(案。参加費20万〜1億に合わせた桁)。最初の分と、1日1回(日本時間)のログインの分
 export const WALLET = { start: 200000, login: 50000 }
 // 日本時間の日付(ログインの分を1日1回にするため)
+=======
+const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4 }
+export const WALLET = { start: 10000, refill: 2000 }
+// 保有チップが増える理由は、ここにあるものだけ。mission=課題、pass=シーズンパスの無料の報酬、ticket=くじの当たり(買ったチケットの分も。本人 2026-12-26「大会に使える」)。
+// チップを直接売る道と、ほかの買い物から増やす道は作らない
+export const FREE_KINDS = ['start', 'login', 'refund', 'prize', 'mission', 'pass', 'ticket']
+// 日本時間の日付(補充を1日1回にするため)
+>>>>>>> origin/wallet-guard
 const jstDay = (t = Date.now()) => new Date(t + 9 * 3600e3).toISOString().slice(0, 10)
 const NAMES = ['Orion', 'Sirius', 'Luna', 'Atlas', 'Nova', 'Leo', 'Vega', 'Rigel', 'Sol', 'Mira', 'Altair', 'Spica', 'Polaris', 'Zeno', 'Ares', 'Nero', 'Kronos', 'Io']
 
@@ -218,7 +227,9 @@ export class Store {
     })
   }
   // 入金(払い戻し・賞金)。同じ ref は1回だけ
+  // 増える理由は FREE_KINDS だけ(上の決まり)
   async credit(playerId, amount, ref, kind, event = null) {
+    if (!FREE_KINDS.includes(kind)) throw new Error('保有チップに入れられない種類 ' + kind)
     return this.tx(async c => {
       await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
       const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0].chips)
