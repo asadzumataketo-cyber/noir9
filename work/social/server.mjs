@@ -32,16 +32,28 @@ async function execute(c, { user, auth, path, method, body, store }) {
   }
   // 双方向の申請や退会と競合しても同じ順番でロックする。
   const ids = target ? [id,target.id] : [id]
-  const active = await q("select id from players where id=any($1::bigint[]) and status='active' order by id for update",[ids])
+  const active = await q("select id,is_admin from players where id=any($1::bigint[]) and status='active' order by id for update",[ids])
   if (active.length !== ids.length) return reject(absent)
   const session = createHash('sha256').update(auth.split('.')[1] || '').digest('hex')
   if (!await one('select 1 from player_devices where player_id=$1 and secret_hash=$2 and revoked_at is null',[id,session])) return reject('もう一度ログインしてください。')
+  const admin = user.admin && active.some(p=>String(p.id)===String(id) && p.is_admin)
+  if (path === '/api/social/review' && method === 'POST') {
+    if (!admin) return reject('運営専用です。')
+    const { reporter, target, version } = body
+    if (![reporter,target,version].every(v=>typeof v==='string' && v.length<=64)) return reject('通報を選んでください。')
+    // 確認中に別の通報が届いた場合は、新しい内容を未確認のまま残す。
+    const row=await one(`update social_reports r set reviewed_at=now()
+      from social_profiles a,social_profiles b where a.player_id=r.player_id and b.player_id=r.peer_id
+      and a.tag=$1 and b.tag=$2 and extract(epoch from r.reported_at)::text=$3
+      and r.reviewed_at is null returning r.peer_id`,[reporter,target,version])
+    return row ? {ok:true} : reject('通報が更新されました。一覧を更新してください。')
+  }
   if (path === '/api/social/reports' && method === 'GET') {
-    if (!user.admin) return reject('運営専用です。')
-    const reports=await q(`select a.tag as reporter,b.tag as target,p.display_name as name,r.reason,r.reported_at
+    if (!admin) return reject('運営専用です。')
+    const reports=await q(`select a.tag as reporter,b.tag as target,p.display_name as name,r.reported_name,r.reason,r.reported_at,extract(epoch from r.reported_at)::text as version
       from social_reports r join social_profiles a on a.player_id=r.player_id
       join social_profiles b on b.player_id=r.peer_id join players p on p.id=r.peer_id
-      order by r.reported_at desc limit 100`,[])
+      where r.reviewed_at is null order by r.reported_at,r.player_id,r.peer_id limit 100`,[])
     return {reports}
   }
   if (path === '/api/profile/status' && method === 'GET') {
@@ -69,7 +81,7 @@ async function execute(c, { user, auth, path, method, body, store }) {
     const blocks = await q(`select ${who},'blocked' as kind from social_blocks b join players p on p.id=b.peer_id join social_profiles s on s.player_id=p.id where b.player_id=$1`)
     await q('delete from social_invites where peer_id=$1 and expires_at<=now()')
     const invites = await q(`select ${who},i.code,'invite' as kind from social_invites i join players p on p.id=i.player_id join social_profiles s on s.player_id=p.id where i.peer_id=$1 and i.expires_at>now() and p.status='active'`)
-    return { me, friends, blocks, invites }
+    return { me, friends, blocks, invites, admin }
   }
   if (method === 'POST' && path === '/api/profile/edit') {
     const n = nickname(body.name)
@@ -119,7 +131,10 @@ async function execute(c, { user, auth, path, method, body, store }) {
     case 'report':
       if (!reasons.includes(body.reason)) return reject('通報理由を選んでください。')
       if (!await cooldown('reported_at')) return reject(wait)
-      await q('insert into social_reports(player_id,peer_id,reason) values($1,$2,$3) on conflict(player_id,peer_id) do update set reason=excluded.reason,reported_at=now()', [...a,body.reason])
+      await q(`insert into social_reports(player_id,peer_id,reason,reported_name)
+        values($1,$2,$3,(select display_name from players where id=$2))
+        on conflict(player_id,peer_id) do update set reason=excluded.reason,
+        reported_at=now(),reported_name=excluded.reported_name,reviewed_at=null`, [...a,body.reason])
       break
     case 'invite':
       if (!link?.accepted || typeof body.code !== 'string' || !/^[A-HJ-NP-Z2-9]{8}$/.test(body.code)) return reject('フレンドと招待コードを確認してください。')

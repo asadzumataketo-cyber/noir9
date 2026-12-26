@@ -8,6 +8,17 @@ import { loadCatalog } from './cosmetics/load.mjs'
 import { authenticate } from './account/session.mjs'
 import { inviteCode, profileTag } from './social/share.mjs'
 
+import { friendHome, loungeLink } from './account/return.mjs'
+const friendHash='#friend=N9ABCDEFGH'
+assert.equal(friendHome(friendHash,true),'index.html'+friendHash)
+assert.equal(friendHome(friendHash,false),'/'+friendHash)
+assert.equal(loungeLink('N9ABCDEFGH',true),'lounge.html'+friendHash)
+assert.equal(loungeLink('N9ABCDEFGH',false),'/lounge'+friendHash)
+for (const bad of ['https://example.org',friendHash+'&next=other', '#ABCDEFGH', '']) {
+  assert.equal(friendHome(bad,false),null)
+  assert.equal(loungeLink(bad,true),'lounge.html')
+}
+
 const origin = 'https://game.invalid'
 assert.equal(inviteCode(origin+'/#ABCDEFGH',origin),'ABCDEFGH')
 for (const u of [origin+'/#ABCD',origin+'.example/#ABCDEFGH',origin+'/?x=1#ABCDEFGH'])
@@ -87,6 +98,19 @@ try {
   await store.q('update players set is_admin=true where id=$1',[c.player.id])
   const {reports}=await call(c,'social/reports')
   assert(reports.some(r=>r.reporter===b.tag && r.target===a.tag && r.reason==='迷惑行為'))
+  const report=reports.find(r=>r.reporter===b.tag && r.target===a.tag)
+  assert.equal(report.reported_name,'黒猫9')
+  assert.equal((await me(a)).admin,false)
+  assert.equal((await me(c)).admin,true)
+  await call(a,'social/review',report,400)
+  await call(c,'social/review',{...report,version:'0'},400)
+  await call(c,'social/review',report)
+  await call(c,'social/review',report,400)
+  assert(!(await call(c,'social/reports')).reports.some(r=>r.target===a.tag))
+  await store.q("update social_profiles set reported_at=null where player_id=$1",[b.player.id])
+  await act(b,'report',a,{reason:'不適切な名前'})
+  await call(c,'social/review',report,400)
+  assert((await call(c,'social/reports')).reports.some(r=>r.target===a.tag && r.reason==='不適切な名前'))
   await act(a,'block',b)
   assert.deepEqual((await me(a)).invites,[])
   assert.deepEqual((await me(b)).friends,[])

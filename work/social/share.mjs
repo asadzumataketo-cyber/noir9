@@ -1,3 +1,4 @@
+import { friendTag } from '../account/return.mjs'
 import QR from 'qrcode'
 import { server, asset, plug } from '../mobile.mjs'
 
@@ -14,7 +15,7 @@ export function profileTag(value, origin) {
   try {
     const u = new URL(value)
     if (u.origin !== origin || u.pathname !== '/' || u.username || u.password || u.search) return null
-    return u.hash.match(/^#friend=(N9[A-HJ-NP-Z2-9]{8})$/)?.[1] || null
+    return friendTag(u.hash)
   } catch { return null }
 }
 export const shareURL=(me,code)=>server().http+'/#'+(code||'friend='+me.tag)
@@ -34,8 +35,13 @@ export function installInviteLinks(enter,find) {
     const tag=profileTag(evt?.url,server().http)
     if(tag) find(tag)
   }
-  addEventListener('hashchange',()=>route({url:location.href}))
-  if (location.hash.startsWith('#friend=')) queueMicrotask(()=>route({url:location.href}))
+  function localRoute() {
+    const tag=friendTag(location.hash)
+    if (tag) find(tag)
+    else route({url:location.href})
+  }
+  addEventListener('hashchange',localRoute)
+  if (location.hash.startsWith('#friend=')) queueMicrotask(localRoute)
   if (!app) return
   app.addListener('appUrlOpen',route)?.catch?.(()=>{})
   app.getLaunchUrl?.().then(route).catch(()=>{})

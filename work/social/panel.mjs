@@ -1,3 +1,4 @@
+import { loungeLink } from '../account/return.mjs'
 import { server } from '../mobile.mjs'
 import { card, formats, shareLink } from './share.mjs'
 export { installInviteLinks } from './share.mjs'
@@ -13,7 +14,7 @@ section{overflow:auto;padding:14px 18px}footer{border-top:1px solid #b69a5a40;pa
 @media(max-width:640px){main{grid-template-columns:110px 1fr}section{padding:10px}button,select{font-size:13px;padding:7px}header{padding:3px 12px}.mask{width:48px;height:48px}}
 `
 const actions={request:'申請する',accept:'承認',reject:'拒否',cancel:'申請取消',remove:'解除',block:'ブロック',unblock:'ブロック解除',report:'通報',invite:'招待する',dismiss:'閉じる'}
-const tabs={me:'会員証',friends:'フレンド',find:'ID検索',requests:'申請',invites:'招待',blocks:'ブロック',share:'画像シェア'}
+const tabs={me:'会員証',friends:'フレンド',find:'ID検索',requests:'申請',invites:'招待',blocks:'ブロック',share:'画像シェア',reports:'通報の確認'}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>('&#'+c.charCodeAt(0)+';'))
 const btn=(op,title,kind='')=>`<button type="button" class="${kind}" data-op="${op}">${esc(title)}</button>`
 async function api(path,body) {
@@ -21,7 +22,7 @@ async function api(path,body) {
   const r=await fetch(server().http+'/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
   const v=await r.json()
   if(localStorage.noirToken!==token)throw Error('アカウントが変わりました。開き直してください。')
-  if(!r.ok)throw Error(v.error||'接続できません。')
+  if(!r.ok)throw Object.assign(Error(v.error||'接続できません。'),{status:r.status})
   return v
 }
 export function inviteButtons(copy,code) {
@@ -57,7 +58,7 @@ export function openClub({join,code,tag:initialTag}={}) {
   async function render() {
     clear()
     const {me,friends,invites,blocks}=data
-    q('nav').innerHTML=Object.keys(tabs).filter(k=>!code||['friends','share'].includes(k)).map(k=>{
+    q('nav').innerHTML=Object.keys(tabs).filter(k=>code?['friends','share'].includes(k):k!=='reports'||data.admin).map(k=>{
       const n=k==='requests'?friends.filter(x=>x.kind==='received').length:k==='invites'?invites.length:0
       return btn('tab-'+k,tabs[k]+(n?' '+n:''),tab===k?'active':'')
     }).join('')
@@ -69,6 +70,15 @@ export function openClub({join,code,tag:initialTag}={}) {
         <small>2〜12文字。次の着席から反映。同名の人がいる卓では別名になります。</small>
         <label><input type="checkbox" id="activity" ${me.activity?'checked':''}> フレンドに直近5分の利用を表示する</label>
         <div class="row">${btn('save','保存','gold')}${btn('refresh','更新')}${btn('share','会員証をシェア')}</div>`
+    } else if(tab==='reports' && data.admin) {
+      area.innerHTML='<h2>未確認の通報</h2><p>読み込み中…</p>'
+      const {reports}=await api('social/reports')
+      if(!d.open)return
+      area.innerHTML='<div class="row"><h2 class="grow">未確認の通報</h2>'+btn('refresh','更新')+'</div>'+
+        '<small>古い順に最大100件。確認済みにしても利用は制限されません。</small>'+
+        (reports.map(r=>`<div class="row" data-reporter="${esc(r.reporter)}" data-target="${esc(r.target)}" data-version="${esc(r.version)}">
+        <div class="grow"><b>${esc(r.reason)}</b>　${esc(r.reported_name||r.name)}<small>対象 #${esc(r.target)}${r.reported_name&&r.reported_name!==r.name?'　現在の名前 '+esc(r.name):''}</small>
+        <small>${esc(new Date(r.reported_at).toLocaleString('ja-JP'))}</small></div>${btn('review','確認済みにする')}</div>`).join('')||'<p>未確認の通報はありません。</p>')
     } else if(tab==='find') {
       area.innerHTML=`<h2>フレンドを探す</h2><p>相手の会員証にある公開IDを入力してください。</p><div class="row"><input aria-label="公開ID" placeholder="#N9XXXXXXXX" maxlength="11" autocapitalize="characters" autocomplete="off">${btn('find','検索','gold')}</div><div id="result"></div>`
       if(initialTag){
@@ -97,7 +107,10 @@ export function openClub({join,code,tag:initialTag}={}) {
     if(busy)return
     if(openedAs!==localStorage.noirToken)return d.close()
     busy=true;say('')
-    try {await task()} catch(e){say(e.name==='AbortError'?'キャンセルしました。':e.message||'通信できませんでした。')}
+    try {await task()} catch(e){
+      if(e.status===401) registration(true)
+      else say(e.name==='AbortError'?'キャンセルしました。':e.message||'通信できませんでした。')
+    }
     finally {busy=false}
   }
   d.onchange=e=>{if(e.target.matches('select'))run(async()=>{index=Number(e.target.value);await render()})}
@@ -115,6 +128,13 @@ export function openClub({join,code,tag:initialTag}={}) {
         await api('profile/edit',{name:q('#name').value,activity:q('#activity').checked})
         await refresh();return say('保存しました。')
       }
+      if(op==='review' && data.admin){
+        const {reporter,target,version}=e.target.closest('[data-reporter]').dataset
+        if(!confirm('#'+target+' への通報を確認済みにしますか？'))return
+        await api('social/review',{reporter,target,version})
+        await render()
+        return say('確認済みにしました。')
+      }
       if(op==='find')return search(q('input').value.trim().toUpperCase().replace(/^#/,''))
       const target=e.target.closest('[data-tag]'),tag=target.dataset.tag
       if(op==='join'){d.close();join(target.dataset.room);return}
@@ -128,9 +148,15 @@ export function openClub({join,code,tag:initialTag}={}) {
       await refresh();say(action==='invite'?'招待しました。相手は「交流」から確認できます。':action==='report'?'通報を受け付けました。':'更新しました。')
     })
   }
-  if(!localStorage.noirToken){
-    area.innerHTML='<h2>会員証を作る</h2><p>ラウンジでゲスト登録するか、以前のデータを引き継いでください。</p>'+(code?'卓の招待URLはこの画面を閉じると共有できます。':'<a href="'+(window.NOIR_SERVER?'lounge.html':'/lounge')+'">ラウンジへ</a>')
-  } else {
+  function registration(expired) {
+    clear()
+    q('nav').replaceChildren()
+    const heading=expired?'ログインし直してください':'会員証を作る'
+    const next=initialTag?'登録・引き継ぎ後に #'+esc(initialTag)+' の検索結果に戻ります。申請は確認してから送れます。':'ラウンジでゲスト登録するか、以前のデータを引き継いでください。'
+    area.innerHTML='<h2>'+heading+'</h2><p>'+next+'</p>'+(code?'卓の招待URLはこの画面を閉じると共有できます。':'<a class="gold" href="'+loungeLink(initialTag,window.NOIR_SERVER)+'">ラウンジへ</a>')
+  }
+  if(!localStorage.noirToken) registration(false)
+  else {
     area.innerHTML=btn('refresh','再読み込み')
     run(refresh)
   }

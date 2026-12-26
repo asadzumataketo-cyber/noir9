@@ -11,6 +11,7 @@ import { chairStyle } from './fabric.js'
 import { initMobile, server, renderScale, level } from '../mobile.mjs'
 import { keepGear } from '../season/link.mjs'
 import { changeSession } from '../account/session.mjs'
+import { friendHome } from '../account/return.mjs'
 import { bindAccount } from '../account/entry.mjs'
 import { apple, canApple, leave } from '../shop/client.mjs'
 
@@ -270,12 +271,18 @@ function byeDialog() {
   d.querySelector('#x').onclick = () => d.close()
   d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); sessionStorage.removeItem('seat'); location.href = srv.app ? 'index.html' : '/' } catch (e) { accountNotice(e.message); b.target.disabled = false } }
 }
+function returnToFriend() {
+  const home = friendHome(location.hash, srv.app)
+  if (!home) return false
+  location.replace(home)
+  return true
+}
 async function redeem(code) {
   const previous = token || ''
   if (previous && !confirm('今のデータから切り替えます。Apple未連携で引き継ぎコードもない場合、今のデータに戻れません。続けますか？')) return
   try {
     const r = await fetch(srv.http + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error); return j })
-    changeSession(r.token, previous); token = r.token; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
+    changeSession(r.token, previous); token = r.token; if (returnToFriend()) return; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
   } catch (e) { accountNotice(e.message) }
 }
 // 初回: 仮面と衣装を選ぶ(全員が同じ見た目にならないように)。髪型は仮面で見えないので聞かず、最初の1つを持ち物に入れておく
@@ -292,13 +299,13 @@ function onboarding() {
     lock(true)
     try {
       const r = await apple('login')
-      if (r.token) location.reload()
+      if (r.token) { if (!returnToFriend()) location.reload() }
       else accountNotice(r.error || 'サインインをやめました')
     } finally { lock(false) }
   }
   d.querySelector('#ok').onclick = async () => {
     lock(true)
-    try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; d.close(); start(r.me); toast('アカウントを作りました') }
+    try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; if (returnToFriend()) return; d.close(); start(r.me); toast('アカウントを作りました') }
     catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else accountNotice(e.message) } finally { lock(false) }
   }
   d.querySelector('#have').onclick = () => { const x = dialog('<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード"><button id="go" class="gold">この端末で使う</button><button id="back">戻る</button>'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = onboarding }
@@ -327,9 +334,9 @@ function start(m) {
     onboarding()
     return
   }
-  try { start(await api('me')) }
+  try { const current = await api('me'); if (!returnToFriend()) start(current) }
   catch (e) {
-    if (e.status === 401) { token = null; delete LS.noirToken; return onboarding() }
+    if (e.status === 401) { changeSession('', token); token = null; return onboarding() }
     if (e.status === 503) return goOffline()
     toast(e.message); goOffline()
   }

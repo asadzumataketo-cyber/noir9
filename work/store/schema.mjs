@@ -235,4 +235,8 @@ create table if not exists social_reports (
  reason text not null, reported_at timestamptz not null default now(), primary key(player_id,peer_id), check(player_id<>peer_id)
 );
 `],
+  ['103_report_review', `
+alter table social_reports add column if not exists reviewed_at timestamptz;
+alter table social_reports add column if not exists reported_name text;
+`],
 ]
