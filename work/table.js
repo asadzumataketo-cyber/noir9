@@ -29,7 +29,7 @@ import {GATHER,planFall} from './geki/fall.mjs'
 import {buttonAside,goalOf,keepOut} from './geki/keep.mjs'
 import {DealerHand} from './geki/three/dealer.mjs'
 import {dressClub,feltBase,lowTint} from './feltwood.mjs'
-import {LOOK,FINISH,frame as lookFrame,clearDeco,dressRoom,lampGlow,person,swapLook,RoomPass} from './look.mjs'
+import {LOOK,FINISH,frame as lookFrame,clearDeco,dressRoom,lampGlow,breath,person,swapLook,RoomPass} from './look.mjs'
 // 卓・チップ・光源・カメラ。チップは額面ごとに InstancedMesh 1つで描く。
 export function setup(el){
  // 画質「高」「中」は composer の中で輪郭をなめらかにするので、画面そのものの4倍の下描きは作らない(見た目は同じで、使うメモリが減る)
@@ -393,7 +393,12 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  // 待っている間も、ときどき誰かが目線を変える(画質「高」だけ。約1秒動いて止まる。ずっと描き続けないので電池に響きにくい)
  // 待っている間の呼吸: ほかに動くものが無い時だけ、1秒に約20回だけ描く(部屋は使い回すので、描くのは人と卓だけ)。画面が隠れている時と、重い端末では止める
  let breathAt=0;if(LOOK)setInterval(()=>{let now=performance.now();if(frame||simple||document.hidden||!clubOn||!last?.seats||localStorage.noirBreath==='0'||!rigsT.alive)return breathAt=0
- requestAnimationFrame(t=>{if(frame)return;let n=performance.now(),dt=breathAt?Math.min(.2,(n-breathAt)/1000):.016;breathAt=n;rigsT.step(dt,n);draw()})},50)
+ requestAnimationFrame(t=>{if(frame)return;let n=performance.now(),dt=breathAt?Math.min(.2,(n-breathAt)/1000):.016;breathAt=n;rigsT.step(dt,n);dealerLife(dt,n);draw()})},50)
+ // ディーラー: ゆっくり呼吸し、番の人の方へ少しだけ顔を向ける
+ window.__noirIdle=(dt,n)=>{rigsT.step(dt,n);dealerLife(dt,n)}   // 試験用
+ let dYaw=0,dPit=0;function dealerLife(dt,now){let u=dealer?.userData,m=u?.mask;if(!m||!LOOK)return;let t=now/1000,p=(t/4.3)%1,b=p<.42?p/.42:1-(p-.42)/.58;breath.value=b*b*(3-2*b)
+ let k=focusSeat==null||!last?.seats?0:((focusSeat-last.me)%9+9)%9,g=GUEST_AT[k],want=g?Math.max(-.34,Math.min(.34,Math.atan2(g[0],g[1]+2.31)*.34)):0,e=1-Math.exp(-Math.min(dt,.2)/.55)
+ dYaw+=(want+Math.sin(t*.53)*.025-dYaw)*e;dPit+=(.018*Math.sin(t*.37+1)+(k?0:.02)-dPit)*e;m.rotation.set(u.base.x+dPit,u.base.y+dYaw,u.base.z+.012*Math.sin(t*.29))}
  let lifeAt=0;if(LOOK)setInterval(()=>{let now=performance.now();if(simple||document.hidden||!clubOn||level()!=='high'||!last?.seats||now<lifeAt)return;lifeAt=now+2600+Math.random()*2800;rigsT.life()},400)
  function riffle(seat,t0){riffles[seat]=t0;let a=prevAn['S'+seat],pan=a?Math.max(-.7,Math.min(.7,a.pos.x/8)):0
  for(let [dt,g,rt] of [[.02,.2,1.3],[.2,.26,1.2],[.5,.3,1.05]])sfxAt('chip',Math.max(0,(t0-performance.now())/1000)+dt,g,pan,rt)   // 分ける・はさむ・まとめる(0.16・0.30・0.18秒)
@@ -708,6 +713,7 @@ scene.add(s);lowSwap();draw()},undefined,()=>{})
  if(grip.hold){gripStep(now);motion=true}
  cancelAnimationFrame(frame);let more=Math.abs(goal-pitch)>.001;pitch+=(goal-pitch)*.14
  if(foc.distanceToSquared(focGoal)>4e-5){foc.lerp(focGoal,simple?1:1-Math.exp(-dt/.16));more=true}else foc.copy(focGoal)
+ if(level()==='high'&&!simple&&localStorage.noirBreath!=='0'&&!(fps>0&&fps<34))dealerLife(dt,now)
  if(rigsT.step(dt,now))more=true   // 手に持ったチップと札は人物の手に付いていくので、先に人物を動かす
  if(motion){write(now);more=true}
  if(armAnim.length&&armStep(now))more=true

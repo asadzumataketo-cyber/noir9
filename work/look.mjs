@@ -9,6 +9,7 @@ import {K_CLUB, A} from './spots.mjs'
 
 export const LOOK = typeof localStorage === 'undefined' || localStorage.noirLook !== '0'
 const K = K_CLUB, FLOOR = 1.103                      // 会場 1m が卓の何単位か、会場の卓面の高さ(m)
+export const breath = {value: 0}                      // ディーラーの呼吸(0〜1)。骨が無いので、胸と肩の頂点をわずかに動かす
 const lit = {value: 1}, far = {value: 0}             // lit: 演出で明かりが落ちる分。far: 奥をぼかす処理が動いている時だけ 1
 const lamps = []                                     // 壁の灯りとにじみ。演出で暗くなる時は一緒に落とす
 export function frame({key, base, dof}) { lit.value = Math.min(1.2, key.intensity / base); far.value = dof ? 1 : 0; for (const [m, c] of lamps) m.color.copy(c).multiplyScalar(Math.min(1, .25 + .75 * lit.value)) }
@@ -117,19 +118,19 @@ float lkFade(vec3 p,float freq){return 1.-smoothstep(.35,.9,length(fwidth(p))*fr
 float lkGl(vec3 N,vec3 H,float r){float p=min(2./max(r*r*r*r,.0008)-2.,900.);return pow(max(dot(N,H),0.),p)*(p+8.)*.02;}
 `
 const WEAVE = {
-  wool: `{float k=lkFade(lkb,820.),j=lkFade(lkb,280.);diffuseColor.rgb*=(.9+.2*lkNo(lkb*vec3(30.,22.,30.)))*(1.+(lkNo(lkb*820.)-.5)*.6*k+(lkNo(lkb*vec3(240.,390.,240.))-.5)*.35*j);}`,
-  velvet: `{lkN1=lkNo(lkb*vec3(22.,14.,22.)+lkNo(lkb*9.)*2.);diffuseColor.rgb*=.45+.75*lkN1;}`,
+  wool: `{float j=lkFade(lkb,280.);diffuseColor.rgb*=.9+.2*lkNo(lkb*vec3(30.,22.,30.));if(j>.02)diffuseColor.rgb*=1.+(lkNo(lkb*vec3(240.,390.,240.))-.5)*.5*j;}`,
+  velvet: `{lkN1=lkNo(lkb*vec3(22.,14.,22.)+sin(lkb.yzx*21.)*.6);diffuseColor.rgb*=.45+.75*lkN1;}`,
   rib: `{float q=sin(lkb.x*1400.);diffuseColor.rgb*=(.88+.24*lkNo(lkb*vec3(26.,18.,26.)))*(1.+q*.08*lkFade(lkb,450.)+(lkNo(lkb*480.)-.5)*.18*lkFade(lkb,480.));}`
 }
 // 服の折りじわ: 腕と脇に寄る細長いしわ(形に付いているしわに、弱く重ねる)
-const CREASE = `{vec3 q=lkb*vec3(8.,20.,11.)+lkNo(lkb*6.)*2.4;float el=smoothstep(.12,.24,abs(lkb.x));float h=(lkNo(q)*.7+lkNo(q*2.3+7.)*.3)*mix(.35,1.,el);normal=lkBump(normal,-vViewPosition,h,.02);}`
+const CREASE = `{vec3 q=lkb*vec3(8.,20.,11.)+sin(lkb.zxy*15.)*.7;float el=smoothstep(.12,.24,abs(lkb.x));float h=lkNo(q)*mix(.35,1.,el);normal=lkBump(normal,-vViewPosition,h,.02);}`
 // 1枚絵のますの番号: 0 黒い漆 1 肌 2 手袋の口 3 金 4 古い銅 5 手袋 7 黒いジャッカル 8 淡い金 9 磁器 10 赤い漆 11 赤い石 12 馬の革 13 サテン 15 シャツ
 const PARTC = `if(lkId==1)diffuseColor.rgb*=vec3(1.03,.97,.94)*(.9+.2*lkNo(lkb*42.));
 else if(lkId==9){float n=lkNo(lkb*30.)*.6+lkNo(lkb*75.)*.4;diffuseColor.rgb*=vec3(.95,.92,.86)*(.88+.18*lkNo(lkb*14.))*(1.-.14*(1.-smoothstep(0.,.022,abs(n-.5)))*lkFade(lkb,60.));}
 else if(lkId==10)diffuseColor.rgb*=.62+.6*lkNo(lkb*vec3(22.,16.,22.));
 else if(lkId==12){float g=lkNo(lkb*vec3(60.,14.,26.)+lkNo(lkb*8.)*2.5);diffuseColor.rgb*=.6+.7*g;}
 else if(lkId==15){float d=length(fwidth(lkb)),l=abs(fract(lkb.x*95.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.82+.2*l,(1.-smoothstep(.09,.11,abs(lkb.x)))*(1.-smoothstep(.002,.006,d)));}`
-const PARTR = `{float w=lkNo(lkb*46.),c=lkNo(lkb*vec3(620.,60.,620.))*lkFade(lkb,500.);
+const PARTR = `{float w=lkNo(lkb*46.),c=.5;if(lkId==3||lkId==4||lkId==8||lkId==13)c=lkNo(lkb*vec3(620.,60.,620.))*lkFade(lkb,500.);
 if(lkId==3||lkId==4||lkId==8){metalnessFactor=1.;roughnessFactor=clamp(.34+(w-.5)*.22+(c-.5)*.2,.24,.55);}
 else if(lkId==0||lkId==7||lkId==11)roughnessFactor=clamp(.2+(w-.5)*.16,.12,.4);
 else if(lkId==10)roughnessFactor=clamp(.26+(w-.5)*.2,.14,.45);
@@ -138,8 +139,7 @@ else if(lkId==12)roughnessFactor=clamp(.4+(w-.5)*.26,.24,.6);
 else if(lkId==1)roughnessFactor=clamp(.5+(w-.5)*.16,.38,.62);
 else if(lkId==13)roughnessFactor=.42+(c-.5)*.16;
 else if(lkId==5||lkId==2)roughnessFactor=clamp(.5+(w-.5)*.24,.34,.7);}`
-const PARTN = `if(lkId==1)normal=lkBump(normal,-vViewPosition,lkNo(lkb*520.),.0009*lkFade(lkb,520.));
-else if(lkId==12||lkId==5)normal=lkBump(normal,-vViewPosition,lkNo(lkb*340.)*.6+lkNo(lkb*620.)*.4,.0010*lkFade(lkb,520.));`
+const PARTN = `if((lkId==1||lkId==12||lkId==5)&&lkFade(lkb,430.)>.02)normal=lkBump(normal,-vViewPosition,lkNo(lkb*430.),.0010*lkFade(lkb,430.));`
 // 光の計算は世界の向きで行う。b は「着席の元の形」での位置(m、卓面 0.744)で、動いても影の場所がずれない
 // cloth: 布の強さ(0 で布の質感なし)。fold: しわの凹凸(もとの形にしわが無いディーラー用)
 // kind: 布の種類(wool 毛織 / velvet ベルベット / rib 綿)。atlas: 1枚絵(5×5の色のます)の材質で、ますの番号から仮面・金・肌・シャツを見分ける
@@ -148,6 +148,8 @@ export function person(m, {cloth = 0, fold = 0, at = null, gain = 1, rough = nul
   if (m.emissiveMap) { m.emissiveMap = null; m.emissive.setScalar(0) }
   return hook(m, key, s => {
     s.uniforms.lkLit = lit; vert(s)
+    if (at) { s.uniforms.lkBreath = breath; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float lkBreath;').replace('#include <begin_vertex>', `#include <begin_vertex>
+{vec3 b=((modelMatrix*vec4(position,1.)).xyz-vec3(0.,0.,${at[0].toFixed(2)}))/${at[1].toFixed(3)}+vec3(0.,.744,0.);float c=smoothstep(.84,.98,b.y)*smoothstep(.34,.2,abs(b.x));transformed+=normal*(.005*lkBreath*c*smoothstep(1.16,1.05,b.y))+inverse(mat3(modelMatrix))*vec3(0.,${(.0045 * K).toFixed(4)}*lkBreath*c,0.);}`) }
     frag(s, '#include <common>', '#include <common>\n' + VARY + 'uniform float lkLit;' + NOISE + PART)
     const B = at ? `(lkP-vec3(0.,0.,${at[0].toFixed(2)}))/${at[1].toFixed(3)}+vec3(0.,.744,0.)` : 'lkB'
     frag(s, '#include <color_fragment>', `#include <color_fragment>
