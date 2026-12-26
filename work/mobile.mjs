@@ -141,8 +141,8 @@ export const plug = name => typeof window !== 'undefined' && window.Capacitor?.P
 export function haptic(kind = 'light') {
   try {
     const h = plug('Haptics')
-    if (h) return kind === 'win' ? h.notification({type: 'SUCCESS'}) : h.impact({style: kind === 'heavy' ? 'HEAVY' : 'LIGHT'})
-    navigator.vibrate?.(kind === 'heavy' ? 25 : 10)
+    if (h) return kind === 'win' ? h.notification({type: 'SUCCESS'}) : h.impact({style: kind === 'heavy' ? 'HEAVY' : kind === 'medium' ? 'MEDIUM' : 'LIGHT'})
+    navigator.vibrate?.(kind === 'heavy' ? 25 : kind === 'medium' ? 18 : 10)
   } catch {}
 }
 // 招待URLを共有シートで送る。共有できなければ false を返す(呼び出し側でコピーにする)

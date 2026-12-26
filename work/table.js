@@ -18,7 +18,9 @@ const DLOOK=+(localStorage.noirDealerLook??1)   // ディーラーの見た目�
 const HAND={k:+(localStorage.noirHandK||.8),out:+(localStorage.noirHandOut||.16),back:+(localStorage.noirHandBack||-.06)}   // 自分の手の大きさ・左右の開き・手前への引き(NOIR-Club の単位)
 import {on as fxOn,opts as fxOpts,simple} from './fx.mjs'
 import {sfxAt} from './audio.mjs'
-import {setQuality,renderScale,useShadows,onQuality,level,asset,frameSample,fps} from './mobile.mjs'
+import {setQuality,renderScale,useShadows,onQuality,level,asset,frameSample,fps,haptic} from './mobile.mjs'
+import {CheckMotionController} from './geki/knock.mjs'
+import {UNIT_PER_MM as MM} from './geki/core/const.mjs'
 import {pose} from './hall'
 import {tableRigs} from './avatar/table-rigs.mjs'
 import {DENOMS,breakdown,columns,columnsOf,ledger,take} from './chips.mjs'
@@ -378,16 +380,20 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  const ripples=[],ringGeo=new T.RingGeometry(.42,.5,48)
  function ripple(at,gold,delay=0){if(simple)return;let r=ripples.find(x=>!x.visible);if(!r){if(ripples.length>=8)r=ripples[0];else{r=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}));r.rotation.x=-Math.PI/2;scene.add(r);ripples.push(r)}}
  r.material.color.set(gold?0xf2c66d:0xdfe8dc);r.position.set(at.x,.02,at.z);r.userData={t:performance.now()+delay,gold};r.visible=true;r.scale.setScalar(.4)}
- // 席ごとの動作を前の状態と比べる: チェックは波紋(自分なら画面が少し揺れる)。音は audio.mjs が鳴らす
- let actPrev={}
- function actWatch(s,an){
- if(!s.seats)return;let fresh=s.no!==actPrev.no
- for(let p of s.seats){let old=actPrev[p.seat];actPrev[p.seat]=p.label
- if(fresh||old===p.label||p.label!=='CHECK')continue
- let a=an['S'+p.seat];if(!a)continue;let at=a.pos.clone().lerp(new T.Vector3(0,0,0),.35)
- ripple(at,false,0);ripple(at,false,150)
- if(p.seat===s.me)shake(0),shake(150)}
- actPrev.no=s.no}
+ // チェック: 机を2回叩く(geki/knock.mjs)。手が着いた瞬間に、音・波紋・その人の山の小さな跳ね(自分なら振動と画面の揺れも)。手の3Dが出ていない時は、手以外だけ
+ let knocks=[],hops=[]
+ function knock(seat,k,at){let pan=Math.max(-.7,Math.min(.7,at.x/8))
+ let onTap=(n,spot)=>{spot=spot?.isVector3?spot:at;ripple(spot,false);sfxAt('check',0,n===1?.85:1,pan,n===1?.96:1.04);if(!simple)hops.push({key:'S'+seat,t:performance.now(),h:n===1?.5:.8});if(!k){haptic(n===1?'light':'medium');shake(0)}}
+ if(k?!rigsT.check(k,onTap):!myHands()?.knock(onTap)){let c=new CheckMotionController({onTap});c.play();knocks.push(c)}
+ if(!frame)frame=requestAnimationFrame(tick)}
+ // 波紋と跳ねだけのコマでは、ほかの山と影は更新しない(write を呼ばない)。跳ねは、その人の山のチップの行列だけを書きかえる
+ function knockStep(now,dt){
+ if(knocks.length){for(let c of knocks)c.update(dt);knocks=knocks.filter(c=>c.on)}
+ if(hops.length){let up={},on=new Set();hops=hops.filter(h=>{let u=(now-h.t)/1000,live=u<.14;up[h.key]=(up[h.key]||0)+(live?h.h*MM*Math.abs(Math.sin(u/.14*Math.PI*2))*Math.exp(-u*14):0);return live})
+ for(let c of chips.values()){let y=up[c.id.slice(0,c.id.indexOf(':'))];if(y===undefined||c.mv||c.from||c.ix==null)continue;q.setFromEuler(e.set(0,c.ry,0));m4.compose(tmp.set(c.to.x,c.to.y+y,c.to.z),q,one);inst[c.d].setMatrixAt(c.ix,m4);on.add(inst[c.d])}
+ for(let o of on)o.instanceMatrix.needsUpdate=true}
+ let live=false;for(let r of ripples){if(!r.visible)continue;let u=(now-r.userData.t)/650;if(u>=1){r.visible=false;continue}live=true;if(u<0){r.material.opacity=0;continue}let g=r.userData.gold,s=g?.4+u*2.6:.3+u*1.5;r.scale.set(s,s,s);r.material.opacity=(1-u)**2*(g?.9:.36)}
+ return live||hops.length>0||knocks.length>0}
  let shakes=[]
  // チップシャッフル: 相手が考え込んでいる間(3.5秒を過ぎたら)その人の山が小さく混ざる。自分の番でない時は、自分の左手もときどき山を触る
  let focusAt=0,riffles={},lastRiffle=0
@@ -557,7 +563,7 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  function layout(s,animate){
  aim(true);showGuests(s);el.closest('main')?.classList.toggle('boardfelt',clubOn&&level()!=='low')   // 場の札を卓に置くときは、画面の空き枠(札の場所の目印)を出さない
  if(pre)s={...s,seats:s.seats.map(p=>p.seat===s.me?{...p,bet:pre.total,cash:p.cash+(p.bet||0)-pre.total}:p)}   // 前に置いて、まだ決定していない分
- let amt=amounts(s),an=anchors(s);for(let k in mix)if(mix[k].n!==amt[k])delete mix[k];aim();if(animate)actWatch(s,an);else actPrev={no:s.no};let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
+ let amt=amounts(s),an=anchors(s);for(let k in mix)if(mix[k].n!==amt[k])delete mix[k];aim();let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
  let down=Object.keys(money).filter(k=>(amt[k]||0)<money[k]&&chips.size)
  let fresh={},src=k=>{
  if(k[0]==='B'){let own='S'+k.slice(1);if(down.includes(own))return own}
@@ -694,8 +700,6 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  // ALL IN の三角プレート: 上から落ちて、小さく跳ねて止まる(0.42秒で着地の音)
  for(let m of markers){let d=m.userData;if(!m.visible||d.drop==null)continue;let u=(now-d.drop)/700;if(u>=1){m.position.y=d.y0;m.rotation.set(0,d.ry||0,0);d.drop=null;continue}
  motion=true;if(u<0){m.position.y=-9;continue}let y=u<.6?(1-(u/.6)**2)*1.6:Math.abs(Math.sin((u-.6)/.4*Math.PI))*.18*(1-(u-.6)/.4);m.position.y=d.y0+y;m.rotation.set(Math.sin(u*9)*.25*(1-u),(d.ry||0)+(1-u)*1.4,0)}
- // チェックの波紋: 叩いた所からフェルトの上に輪が広がって消える
- for(let r of ripples){if(!r.visible)continue;let u=(now-r.userData.t)/650;if(u>=1){r.visible=false;continue}if(u<0){r.material.opacity=0;motion=true;continue}motion=true;let s=.4+u*2.6;r.scale.set(s,s,s);r.material.opacity=(1-u)**2*(r.userData.gold?.9:.55)}
  // 崩れる山: ここまでの時刻へ計算を進める(1コマに1回)
  let lying=0;for(let k in falls){let F=falls[k];if(!F.f.done){F.f.run((now-F.t0)/1000);motion=true}}
  {let h=puck.userData,g=h.go;if(g){let u=(now-g.t)/g.d;if(u>=1){h.go=null;puck.position.set(h.at.x,0,h.at.z)}else{motion=true;u=Math.max(0,u);let e=u*u*(3-2*u);puck.position.set(g.x+(h.at.x-g.x)*e,Math.sin(Math.PI*Math.min(1,u))*g.h,g.z+(h.at.z-g.z)*e)}}}
@@ -715,7 +719,7 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
   if(ms<160){off=side*.095*Math.sin(ms/160*Math.PI/2)}
   else if(ms<460){let v=(ms-160)/300,w=Math.min(1,Math.max(0,v*1.6-(side>0?.15:0)-h*.3));off=side*.095*(1-w);lift=Math.sin(w*Math.PI)*H*1.6}
   p=tmp.copy(p);p.x+=off;p.y+=lift;tilt=Math.abs(off)*1.4}else motion=true}}
- q.setFromEuler(e.set(tilt,c.ry,0));m4.compose(p,q,one);inst[c.d].setMatrixAt(n[c.d]++,m4)
+ q.setFromEuler(e.set(tilt,c.ry,0));m4.compose(p,q,one);c.ix=n[c.d];inst[c.d].setMatrixAt(n[c.d]++,m4)
  }
  inst.forEach((o,d)=>{o.count=n[d];o.instanceMatrix.needsUpdate=true});r.shadowMap.needsUpdate=true
  if(grip.hold)motion=true
@@ -741,7 +745,8 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  if(rigsT.step(dt,now))more=true   // 手に持ったチップと札は人物の手に付いていくので、先に人物を動かす
  if(motion){write(now);more=true}
  if(my?.act?.kind==='hold')myCarry(now)
- if((armAnim.length||my?.act)&&armStep(now))more=true
+ if(my?.tap?.on){my.tap.update(dt);armStep(now);more=true}else if((armAnim.length||my?.act)&&armStep(now))more=true
+ if(knockStep(now,dt))more=true
  if(shakes.length)more=true
  if(fxl?.step(now))more=true
  if(Math.abs(look.gy-look.yaw)+Math.abs(look.gp-look.pitch)>.0008){let k=look.drag?1-Math.exp(-dt/.05):1-Math.exp(-dt/.22);look.yaw+=(look.gy-look.yaw)*k;look.pitch+=(look.gp-look.pitch)*k;more=true}else{look.yaw=look.gy;look.pitch=look.gp}
@@ -772,6 +777,9 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  grab(h){mine=h},place(total,o){if(last?.seats)place(total,o)},placed:()=>pre?.total??null,
  betAt(){let b=seatSpots(0).bet,[x,y]=screen(new T.Vector3(b.x,.5,b.z)),r=main.getBoundingClientRect();return [x-r.left,y-r.top]},
  handLag(seat){return last&&seat!==last.me&&rigsT.hands?.62:0},
+ // チェックした席(client.js が前の状態と比べて渡す)。チップが動かないので、並べ直しはしない
+ checked(list){if(last?.seats)for(let seat of list){let a=prevAn['S'+seat];if(a)knock(seat,((seat-last.me)%9+9)%9,a.pos.clone().multiplyScalar(.65))}},
+ taps:()=>!simple&&!document.hidden,   // チェックの叩く音は、手が着いた瞬間に knock() が鳴らす
  focus(seat){if(seat===focusSeat)return;focusSeat=seat;focusAt=performance.now();if(LOOK&&last?.seats)rigsT.gaze(seat==null?null:((seat-last.me)%9+9)%9);aimGoal()},
  update(s,fly){
  if(s.no!=null)main.dataset.hand=s.no;main.dataset.phase=s.phase||''   // カードはハンドごとに作り直す(同じ伏せ札でも新しいハンドでは配り直す)

@@ -13,6 +13,7 @@ import {Geki,tierOf,timeline} from './geki/index.mjs'
 import QR from 'qrcode'
 import {showSpin,stopSpin} from './spin.mjs'
 import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
+import {checked} from './geki/knock.mjs'
 import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh,sfx,sfxAt,muffle,heartbeat} from './audio.mjs'
 initMobile();initAudio('lobby')
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$('modal'),txt=(id,x)=>$(id).textContent=x
@@ -482,7 +483,7 @@ const myRank=v=>{let me=v.seats.find(p=>p.seat===v.me),b=v.seen||v.board;return 
 function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　・　'))}
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
- let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat))}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
+ let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat),()=>table?.taps?.())}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits&&!modal.classList.contains('side'))modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  gekiSetup();table.grab?.({may:mayGrab,put})
@@ -513,6 +514,7 @@ function draw(v){
  // 席ごとの残高と今回の拠出を卓へ渡す(残高だけが変わる再参加・離席も拾う)
  let chipKey=v.phase+v.pot+v.seats.map(p=>p.seat+':'+p.cash+':'+p.bet+':'+p.fold).join()
  if(!old||fresh||old.chipKey!==chipKey||newEnd||undo)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
+ if(old&&!fresh)table.checked?.(checked(old,v))
  // 相手の番には、その席の方へカメラを少しだけ寄せる(シンプルモードでは動かさない)
  table.focus?.(!simple&&v.phase==='play'&&v.turn>=0&&v.turn!==v.me?v.turn:null)
  v.chipKey=chipKey

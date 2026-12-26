@@ -8,8 +8,9 @@
 import * as T from 'three'
 import { loadRig, createRig, DYES, CLUB_SCALE } from './noir-rig.mjs'
 import { FREE, TableHands } from '../geki/three/hands.mjs'
+import { CheckMotionController } from '../geki/knock.mjs'
 import { clearRail } from '../geki/three/rail.mjs'
-import { LEAN, Sitter, choose, habit, solve } from './poses.mjs'
+import { BONES, LEAN, Sitter, choose, habit, solve } from './poses.mjs'
 import { LOOK, person } from '../look.mjs'
 import { level } from '../mobile.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -114,7 +115,8 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   // k 番目の人が、手で掴む動きを始める。始められないとき(人物がいない・動作中・重い)は null。呼んだ側は今までの動きにする
   function hand(k, o, now = performance.now()) {
     const r = rigs[k]; if (!usable() || !r?.p.root.visible || r.act && (now - r.act.t0) / 1000 < r.act.release + .05) return null
-    const was = r.sit?.drop(); put(r); const before = was || (r.act ? hands.now(rigOf(r)) : null); let a = null
+    const tap = r.knock?.on ? hands.now(rigOf(r)) : null, was = r.sit?.drop(); r.knock?.stop(); put(r); let before = was || (r.act || tap ? hands.now(rigOf(r)) : null), a = null
+    if (tap) for (const n in tap) if (/^(Right|Left)/.test(n)) before[n] = tap[n]                 // 叩いている途中なら、その手の形から次の動きへ
     try { r.act = null; a = hands.start(rigOf(r), o, now) } catch (e) { console.warn('NOIR hand', e) }
     if (!a) return null
     a.before = before; r.act = a; wait.delete(k); rest(k, a.dur * 1000 + 1200 + Math.random() * 4500); if (r.p.now !== 'Idle') r.p.play('Idle', .2)
@@ -208,6 +210,18 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       b.quaternion.premultiply(tmpQ.copy(gp).invert().multiply(gq).multiply(gp))
     }
   }
+  // ---- チェックで卓を2回叩く(geki/knock.mjs)。動きの部品が決めた量を、今の姿勢の右腕に足す。onTap(何打目, 叩いた所) ----
+  const ARM_AT = BONES.map((n, i) => n.startsWith('Right') ? i : -1).filter(i => i >= 0), X = new T.Vector3(1, 0, 0), kq = new T.Quaternion()
+  function knock(k, onTap) {
+    const r = rigs[k]; if (!usable() || !r?.p.root.visible || r.act) return false
+    const c = r.knock ??= new CheckMotionController({ isThirdPerson: true }); c.onTap = n => { const b = r.p.bones.mixamorigRightHandMiddle2; b.updateWorldMatrix(true, false); onTap(n, b.getWorldPosition(new T.Vector3())) }
+    shape(r, 'knock', 1); c.play(); sitUp(k, .3); rest(k, 1600 + Math.random() * 4500); busyUntil = Math.max(busyUntil, performance.now() + 750); kick(); return true
+  }
+  function tapping(r, dt) {
+    const o = r.knock.update(dt), K = shape(r, 'knock', 1), B = r.p.bones; if (!o.reach) return
+    for (const i of ARM_AT) { const b = B['mixamorig' + BONES[i]]; if (!b) continue; if (!r.keep.some(x => x[0] === b)) r.keep.push([b, b.quaternion.clone()]); b.quaternion.slerp(K.q[i], o.reach) }
+    turnBone(r, B.mixamorigRightForeArm, kq.setFromAxisAngle(X, -Math.asin(Math.min(.9, o.lift / .235)) - o.pitch * Math.PI / 180)); turnBone(r, B.mixamorigRightHand, kq.setFromAxisAngle(X, -(o.wrist + 5.4 * o.reach) * Math.PI / 180))   // 叩く形は、手首 -5° の時に布へ着く
+  }
   // ---- 呼吸と体の揺れ(背骨だけ。腕の付け根で打ち消すので、手はほとんど動かない)。人の質感の担当が作った動き(people-look)から、座り直しを除いて使っている ----
   // 描いている間だけ進む自分の時計(r.bt)を使う。呼吸のために描く回数は増やさない。周期と始まりは人ごとに変え、手の動きの間は弱める
   const bq = new T.Quaternion(), bAll = new T.Quaternion(), bRoot = new T.Quaternion(), sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x) }
@@ -237,6 +251,8 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     onKick(fn) { kick = fn },
     onFine(fn) { onFine = fn },
     gaze, life, pose,
+    // 相手がチェックした。手で叩けない時(重い・画質「低」)は、今までの Check の動きにして false を返す(波紋と音は table.js が鳴らす)
+    check(k, onTap) { if (!on || !data) return false; if (knock(k, onTap)) return true; cue(k, 'Check'); return false },
     // 画質や会場の切り替え。false の間は Guest(今の人物)を出す
     enable(v) { on = v; for (const r of rigs) if (r) r.p.root.visible = r.p.root.visible && v },
     // 席の状態から人物を出し入れし、動きを決める。guests[k] は会場の Guest 節、occ は埋まっている枠
@@ -256,8 +272,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         const old = prev.labels[p.seat]; prev.labels[p.seat] = p.label
         if (fresh) { if (prev.no != null && !p.fold) cue(k, 'Peek', 1200 + k * 90); continue }
         if (old === p.label || !p.label) continue
-        if (p.label === 'CHECK') cue(k, 'Check')
-        else if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && Math.atan2(h.x, h.z); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
+        if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && Math.atan2(h.x, h.z); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
         else if (/^(CALL|BET|RAISE|ALL IN)/.test(p.label)) wait.set(k, 'Bet')
       }
       if (s.phase === 'end' && prev.phase !== 'end' && !fresh) {
@@ -276,7 +291,9 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         const s = r.sit; if (s && (s.on || s.slide)) s.save()
         if (!s?.to || s.moving) { const a = r.act, b = r.p.bones; r.keep ??= []; r.deep = clearRail(b, s => a ? hands.holding(a, s, now) : FREE, o => { if (!r.keep.some(x => x[0] === o)) r.keep.push([o, o.quaternion.clone()]) }, walls(k)) }   // 前腕を木枠の上に通す
         if (s && (s.on || s.slide)) s.write(now, dt)
-        r.keep ??= []; if (look) { breathe(r, k, dt, now); turn(r, k, dt, now) }
+        r.keep ??= []; if (look) breathe(r, k, dt, now)
+        if (r.knock?.on) tapping(r, dt)
+        if (look) turn(r, k, dt, now)
       }
       return performance.now() < busyUntil
     },

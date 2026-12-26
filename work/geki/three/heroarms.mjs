@@ -10,12 +10,14 @@ import {pushWay} from '../core/push.mjs'
 import {letGo, PUSH_AT} from './hands.mjs'
 import {FINGERS, fingerTable, MY_GRIP} from './grips.mjs'
 import {overRail} from './rail.mjs'
+import {CheckMotionController} from '../knock.mjs'
 export const SIZE = 1.103 / 0.744 * 1.1, FLOOR = 1.103                        // 手の大きさ(Rig 1m → 会場の m)と、会場での卓の高さ
 export const MY = {reach: 0.25, close: 0.09, lift: 0.12, swing: 0.14, follow: 0.13, back: 0.44}
 export const GRIPPED = MY.reach + MY.close, MY_RELEASE = GRIPPED + MY.lift + MY.swing
 const REST = [0.15, 0.12], THICK = [0.2, 0.29, 0.36]   // 置いてある時に手首を上げる量(卓の単位)と、手を下へ向ける角度。前腕と二の腕の太さ(手首・ひじ・肩)
 const CURL = {Thumb: [0, 0, 0], Index: [4, 8, 6], Middle: [5, 10, 8], Ring: [7, 12, 8], Pinky: [8, 12, 8]}   // 置いてある時の曲げ(tools/arms.mjs と同じ)
 const WALL = [[4, 10, 10, 0, -10], [12, 14, 8], [12, 14, 8], [14, 16, 10], [18, 20, 12]]
+const FIST = [[14, 26, 24, 0, -10], [46, 62, 34], [50, 66, 36], [54, 68, 36], [58, 70, 36]]                // 卓を叩く時の、軽く握った形
 const H = CHIP.H * U, R = CHIP.R * U, DEG = Math.PI / 180, PRE = 'mixamorig', TURN = [-0.09, 0.8], UP = new T.Vector3(0, 1, 0), FWD = new T.Vector3(0, 1, 0)
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), flip = q => { q.y *= -1; q.z *= -1; return q }, yaw = a => Q().setFromAxisAngle(UP, a), v0 = V(), v1 = V(), v2 = V(), q0 = Q(), q1 = Q(), q2 = Q()
 const herm = (o, a, va, b, vb, h, u) => { const w = u * u, k = w * u; return o.copy(a).multiplyScalar(2 * k - 3 * w + 1).addScaledVector(va, (k - 2 * w + u) * h).addScaledVector(b, 3 * w - 2 * k).addScaledVector(vb, (k - w) * h) }
@@ -43,7 +45,7 @@ export class HeroArms {
     // 指の形。右手で作り、左手は鏡に映す
     const bind = k => { const f = FINGERS.find(f => k.includes(f)), i = +k.slice(-1); return src[k].quaternion.clone().multiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -CURL[f][i - 1] * DEG)) }, both = five => { const R1 = fingerTable(bind, five); return {R: R1, L: Object.fromEntries(Object.entries(R1).map(([k, q]) => [k, flip(q.clone())]))} }
     this.rest = {R: {}, L: {}}; for (const s of ['R', 'L']) for (const k of names) if (/\d$/.test(k)) this.rest[s][k] = this.arm[s].b[k].quaternion.clone()
-    this.grip = MY_GRIP.map(g => { if (!g) return null; const p = V(...g.p), q = Q().set(...g.q); return {f: both(g.f), o: both(g.o), R: {p, q: q.clone().invert()}, L: {p: V(-p.x, p.y, p.z), q: flip(q.clone()).invert()}} }); this.wall = both(WALL)
+    this.grip = MY_GRIP.map(g => { if (!g) return null; const p = V(...g.p), q = Q().set(...g.q); return {f: both(g.f), o: both(g.o), R: {p, q: q.clone().invert()}, L: {p: V(-p.x, p.y, p.z), q: flip(q.clone()).invert()}} }); this.wall = both(WALL); this.fist = both(FIST).R
     // 左右を1つにまとめる
     this.root.updateMatrixWorld(true); const skel = this.skeleton = new T.Skeleton(bones); this.meshes = []
     for (const o of meshes) {
@@ -80,7 +82,20 @@ export class HeroArms {
   wrist(s, g, p, q, W, hq) { const k = g[s]; hq.copy(q).multiply(k.q); W.copy(k.p).applyQuaternion(hq).multiplyScalar(-this.unit).add(p); W.divideScalar(this.K).y += FLOOR; return W }
   fingers(s, A, B, o, w, from = null) { const b = this.arm[s].b, r = from || this.rest[s]; for (const k in r) { const t = b[k].quaternion.copy(A[s][k]); if (B && o > 0) t.slerp(B[s][k], o); if (w < 1) { q0.copy(r[k]).slerp(t, w); t.copy(q0) } } }
   // 何もしていない時・のぞく・トントン: 置いてある形のまま、ずらすだけ
-  place(sides = ['R', 'L']) { for (const s of sides) { const a = this.arm[s]; this.solve(a, W1.copy(a.W).add(a.off), a.qh, true); for (const k in this.rest[s]) a.b[k].quaternion.copy(this.rest[s][k]) } }
+  place(sides = ['R', 'L']) { for (const s of sides) { const a = this.arm[s]; if (s === 'R' && this.tap?.on) { this.tapPose(a, this.tap.out); continue } this.solve(a, W1.copy(a.W).add(a.off), a.qh, true); for (const k in this.rest[s]) a.b[k].quaternion.copy(this.rest[s][k]) } }
+
+  // ---- チェックで卓を2回叩く(geki/knock.mjs)。右手を、置いてある形から動かして、また戻す ----
+  knock(onTap) {
+    const a = this.arm.R; this.tap ??= new CheckMotionController(); this.tap.onTap = n => { this.root.updateMatrixWorld(true); onTap(n, V().setFromMatrixPosition(a.b.RightHandMiddle2.matrixWorld)) }
+    if (this.ground == null) {   // 叩く形で、いちばん低い指の関節が布に着くまで、手首を動かす量(1度だけ測る)
+      this.ground = 0; this.tapPose(a, {lift: 0, wrist: 0, pitch: 0, reach: 1}); this.root.updateMatrixWorld(true); let low = 9; for (const f of FINGERS) for (const i of [1, 2, 3]) low = Math.min(low, v0.setFromMatrixPosition(a.b['RightHand' + f + i].matrixWorld).y); this.ground = (0.062 - low) / this.K; this.place(['R'])
+    }
+    this.tap.play(); return true
+  }
+  tapPose(a, o) {
+    HQ.copy(QA.setFromAxisAngle(v0.set(1, 0, 0), (o.wrist + (o.pitch + 5.4) * o.reach) * DEG)).multiply(a.qh); W2.copy(a.W).add(a.off); W2.y += this.ground * o.reach + o.lift * SIZE; this.solve(a, W2, HQ, true)
+    for (const k in this.rest.R) a.b[k].quaternion.copy(this.rest.R[k]).slerp(this.fist[k], o.reach)
+  }
 
   // ---- チップを放る ----
   // 手の向き(まっすぐ前が0、内側が正)から、束の +z の向き(親指 → 人さし指)へ

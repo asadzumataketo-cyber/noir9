@@ -15,7 +15,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quate
 const rot = (x, y, z) => Q().setFromEuler(new T.Euler(x * DEG, y * DEG, z * DEG, 'YXZ'))
 const basis = (f, b) => { f = f.clone().normalize(); b = b.clone().addScaledVector(f, -b.dot(f)).normalize(); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(f.clone().cross(b), f, b)) }   // 指の向き f、手の甲の向き b
 // 指の曲げ(付け根・まん中・先、度)
-const CURL = {fist: [[62, 80, 45], [66, 84, 45], [70, 86, 45], [72, 86, 45], [18, 30, 30]], soft: [[22, 28, 14], [26, 32, 16], [30, 36, 18], [34, 40, 20], [8, 14, 12]], flat: [[8, 12, 6], [10, 14, 7], [13, 17, 8], [17, 20, 10], [4, 8, 6]], hook: [[40, 52, 26], [46, 56, 28], [52, 60, 30], [56, 62, 30], [14, 22, 18]]}
+const CURL = {knuckle: [[58, 78, 42], [60, 82, 44], [64, 84, 44], [66, 84, 44], [14, 26, 24]], fist: [[62, 80, 45], [66, 84, 45], [70, 86, 45], [72, 86, 45], [18, 30, 30]], soft: [[22, 28, 14], [26, 32, 16], [30, 36, 18], [34, 40, 20], [8, 14, 12]], flat: [[8, 12, 6], [10, 14, 7], [13, 17, 8], [17, 20, 10], [4, 8, 6]], hook: [[40, 52, 26], [46, 56, 28], [52, 60, 30], [56, 62, 30], [14, 22, 18]]}
 const NAMES = ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']
 export const CURLS = CURL
 
@@ -30,6 +30,7 @@ export const POSES = {
   clasp: {slide: 0, lean: 9, head: [2, 0, 0], look: 0.75, R: {e: [-0.2, 0.13], d: [0.68, 0.72, 0.22], f: [0.8, 0.5, 0.25], b: [-0.4, -0.1, 0.9], c: 'hook'}, L: {e: [0.2, 0.13], d: [-0.68, 0.72, 0.22], f: [-0.8, 0.5, 0.25], b: [0.4, -0.1, 0.9], c: 'fist'}},
   lift: {slide: 0.05, lean: -4, head: [0, 0, 0], look: 1, R: {w: [-0.17, 0.985, 0.08], pole: [-1, 0.15, -0.1], f: [0.3, -0.1, 1], b: [0, 1, 0.1], c: 'soft'}, L: {w: [0.17, 0.985, 0.08], pole: [1, 0.15, -0.1], f: [-0.3, -0.1, 1], b: [0, 1, 0.1], c: 'soft'}},   // 途中の形(手をひざとふちの間で動かす時、ふちの上を通すため)
   tuck: {slide: 0.08, lean: -10, head: [0, 0, 0], look: 1, R: {w: [-0.13, 0.94, 0.03], pole: [-0.95, -0.2, -0.2], f: [1, 0, 0.25], b: [0, 0.8, 0.6], c: 'soft'}, L: {w: [0.13, 0.94, 0.03], pole: [0.95, -0.2, -0.2], f: [-1, 0, 0.25], b: [0, 0.8, 0.6], c: 'soft'}},   // もたれる時の途中の形
+  knock: {slide: 0, lean: 0, head: [0, 0, 0], look: 1, R: {w: [-0.165, 'felt', 0.29], pole: [-0.7, -0.5, -0.2], f: [0.15, -0.5, 1], b: [0, 1, 0.5], c: 'knuckle'}, L: {w: [0.165, 'rail', 0.2], pole: [0.7, -0.6, 0], f: [-0.2, -0.4, 1], b: [0, 1, 0.4], c: 'soft'}},   // チェックで卓を叩く形(geki/knock.mjs)
   side: {slide: 0, lean: 11, turn: 8, roll: -3, head: [-3, -5, -2], look: 0.8, R: {e: [-0.26, 0.13], d: [1, 0.02, 0.12], f: [1, -0.1, 0.15], b: [0, 1, 0.1], c: 'soft'}, L: {w: [0.17, 'rail', 0.2], pole: [0.7, -0.6, 0], f: [-0.2, -0.4, 1], b: [0, 1, 0.4], c: 'soft'}},
 }
 const BODY = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'], TIPS = ['Right', 'Left'].flatMap(s => FINGERS.flatMap(f => [1, 2, 3].map(i => s + 'Hand' + f + i)))
@@ -61,9 +62,14 @@ function half(hands, root, name, m, way) {
         const at = z => V(a.e[0], high(a.e[0], z, 0.05), z); let best = at(a.e[1]), c = 9; for (let z = 0.08; z < 0.3; z += 0.005) { const p = at(z), e = Math.abs(p.distanceTo(S) - L1 * 0.995); if (e < c) { c = e; best = p } }
         miss = Math.max(miss, c); E = best.clone().sub(S).setLength(L1).add(S); W.copy(dir).multiplyScalar(L2).add(E); pole.copy(E).sub(S)
         for (let i = 0; i < 12 && [0.35, 0.6, 0.85, 1].some(k => { p0.lerpVectors(E, W, k); return high(p0.x, p0.z, lerp(0.052, 0.036, k)) > p0.y + 0.002 }); i++) { dir.y += 0.04; W.copy(dir).setLength(L2).add(E) }      // 前腕が木枠に入らない所まで上げる
-      } else { W.set(a.w[0], a.w[1] === 'rail' ? high(a.w[0], a.w[2], 0.045) : a.w[1], a.w[2]); pole.set(...a.pole).normalize() }
+      } else { W.set(a.w[0], typeof a.w[1] === 'number' ? a.w[1] : high(a.w[0], a.w[2], 0.045), a.w[2]); pole.set(...a.pole).normalize() }
       const bend = f => { th.solveArm('R', W, basis(f, V(...a.b)), pole); finger(th, a.c) }, f = V(...a.f).normalize(); bend(f)
       if (!a.e && a.w[1] === 'rail') for (let i = 0; i < 14; i++) { const e = th.wp('RightForeArm'); if (![0.1, 0.35, 0.6, 0.85].some(k => { p0.lerpVectors(e, W, k); return high(p0.x, p0.z, lerp(0.052, 0.036, k)) > p0.y + 0.002 })) break; pole.y += 0.16; W.y += 0.003; bend(f) }   // ひじを外へ上げて、前腕を木枠の上に通す
+      if (a.w?.[1] === 'felt') for (let i = 0; i < 24; i++) {   // いちばん低い指の関節が布に触れる高さへ。指が木枠に当たるなら手を前へ、腕が当たるなら、ひじを上げて手を下へ向ける
+        const J = FINGERS.flatMap(n => [1, 2, 3].map(j => th.wp('RightHand' + n + j))); W.y -= Math.min(...J.map(p => p.y)) - TABLE - 0.013; bend(f); const e = th.wp('RightForeArm')
+        const tip = FINGERS.some(n => [2, 3].some(j => { const p = th.wp('RightHand' + n + j); return high(p.x, p.z, 0.012) > p.y + 0.004 })), arm = [0.15, 0.4, 0.6, 0.8, 1].some(k => { p0.lerpVectors(e, W, k); return high(p0.x, p0.z, lerp(0.055, 0.036, k)) > p0.y })
+        if (!tip && !arm) break; if (tip) W.z += 0.008; if (arm) { pole.y += 0.1; f.y -= 0.05; W.z += 0.002 } bend(f)
+      }
       if (a.e || a.w[1] === 'rail') for (let i = 0; i < 14 && FINGERS.some(n => [2, 3, 4].some(j => { const o = th.b['RightHand' + n + j]; if (!o) return false; o.getWorldPosition(p0); return high(p0.x, p0.z, 0.014) > p0.y })); i++) { f.y += 0.09; W.y += 0.003; bend(f) }       // 指先が木枠に入らない所まで、手を起こす
     }
     const out = {q: BONES.map(n => th.b[n].quaternion.clone()), slide: d.slide || 0, look: d.look, miss}; hip.position.copy(hz); return out
