@@ -66,24 +66,35 @@ export function plan(players, mode, cfg = BOT_CONFIG, poolActive = 0, bb = 20, a
 }
 
 // 手番の BOT を動かす。h は multi.mjs の Hand。判断には publicView だけを渡す。
-export function botTurn(h, p, now) {
-  const v = publicView(h, p)
-  if (!p.actAt) { p.actAt = now + thinkMs(v, p.bot.style) * PACE; return false }
+// 先に決めてから、迷った分だけ間を置いて動く(手番の間は卓の状態が変わらないので、結果は後で決めても同じ)。
+// p.bot は100体の1人、p.mind は大会の練習相手の打ち方。risk は大会のときだけ(持ち点の並びと仮の価値)、pace は間の取り方の倍率
+export function botTurn(h, p, now, { risk = null, pace = 1 } = {}) {
+  if (p.plan?.h !== h || p.plan.seq !== h.seq) {
+    const style = p.bot ? effectiveStyle(p.bot) : p.mind
+    let v = publicView(h, p), d
+    if (risk) v = { ...v, ...risk, opps: v.opps.map((o, i) => ({ ...o, index: risk.index[i] })) }
+    try { d = decide(v, style, Math.random, p.mood || 0) } catch (e) { console.warn('BOT', e.message); d = { cmd: v.call ? 'fold' : 'call' } }
+    p.plan = { h, seq: h.seq, d }
+    p.actAt = now + thinkMs(v, style, d, Math.random, p.mood || 0) * PACE * pace; return false
+  }
   if (now < p.actAt) return false
-  p.actAt = 0
-  let d
-  try { d = decide(v, effectiveStyle(p.bot), Math.random, p.mood) } catch { d = { cmd: v.call ? 'fold' : 'call' } }
-  if (!h.move(p, d.cmd, d.n)) h.move(p, v.call ? 'fold' : 'call')
+  const { d } = p.plan; p.actAt = 0; p.plan = null
+  if (!h.move(p, d.cmd, d.n)) h.move(p, h.limits(p).call ? 'fold' : 'call')
   return true
 }
 
+// 大会の練習相手に、100体の中の誰かと同じ打ち方を持たせる(名前や戦績は使わない)
+export const someStyle = roster => roster[randomInt(roster.length)].style
+
 // ハンドが終わったら: 何ハンド座ったかと、負けた直後の荒れ具合を更新する
 export function afterHand(h) {
-  for (const p of h.p) if (p.bot) {
-    p.hands++
+  for (const p of h.p) if (p.bot || p.mind) {
     const start = h.start?.get(p) ?? p.cash
+    // 大きく負けると尾を引き、数ハンドかけて落ち着く(熱くなるか縮こまるかは style.temper)
     const lost = start - p.cash
-    p.mood = lost > h.bb * 25 ? 1 : Math.max(0, p.mood - .34)
+    p.mood = Math.min(1, (p.mood || 0) * .8 + (lost > h.bb * 20 || lost > start * .5 ? Math.min(1, .4 + lost / h.bb / 100) : 0))
+    if (!p.bot) continue
+    p.hands++
     // 大きく勝ったら、ときどき自分のエモートを出す(表示はサーバーの catalog で名前に変える)
     const won = p.cash - start
     // 戦績を積み、打ち方を少しずつ育てる(growth.mjs)

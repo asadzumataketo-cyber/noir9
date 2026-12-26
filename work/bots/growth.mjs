@@ -32,6 +32,7 @@ export function effectiveStyle(bot) {
   bot.eff = {
     ...s,
     vpip: toward(s.vpip, x.vpip), fold: toward(s.fold, x.fold), pos: toward(s.pos, x.pos),
+    limp: toward(s.limp, x.limp), read: toward(s.read, x.read), tell: toward(s.tell, x.tell), sticky: +(s.sticky * (1 - .8 * k)).toFixed(3),
     noise: +(s.noise * (1 - .6 * k)).toFixed(3), tilt: +(s.tilt * (1 - .7 * k)).toFixed(3),
     aggr: +Math.max(.05, Math.min(.95, s.aggr + trend * .04)).toFixed(3),
   }

@@ -36,7 +36,7 @@ export function nextButton(seats,prevButton,prevBB){
 export class Hand{
  // opts: sb(既定はBBの半分)、ante(BBアンティ。既定0=なし)、unit(最小チップ単位。既定1)
  constructor(players,dealer,bb=20,{sb=bb/2,ante=0,unit=1}={}){
- this.p=players;this.dealer=dealer;this.bb=bb;this.unit=unit;this.minRaise=bb;this.board=[];this.pots=[];this.logs=[];this.seq=0;this.dead=0
+ this.p=players;this.dealer=dealer;this.bb=bb;this.unit=unit;this.minRaise=bb;this.board=[];this.pots=[];this.logs=[];this.acts=[];this.seq=0;this.dead=0
  this.d=deck()
  for(let i=51;i>0;i--){let j=randomInt(i+1);[this.d[i],this.d[j]]=[this.d[j],this.d[i]]}
  for(let p of players)Object.assign(p,{cards:this.d.splice(0,2),ante:0,bet:0,paid:0,fold:false,won:0,rank:null,acted:null,label:''})
@@ -62,7 +62,7 @@ export class Hand{
  }
  move(p,a,n){
  if(this.end||this.p[this.turn]!==p)return false
- let {call,min,max,can}=this.limits(p)
+ let {call,min,max,can}=this.limits(p),from=this.board.length,high=this.high
  if(a==='fold'){p.fold=true;p.label='FOLD';this.logs.push(p.name+'　フォールド')}
  else if(a==='call'){
  if(call)this.pay(p,call,'CALL')
@@ -70,6 +70,8 @@ export class Hand{
  }else if(a==='raise'&&can&&Number.isInteger(n)&&n>=min&&n<=max){
  this.pay(p,n-p.bet,this.high?'RAISE':'BET');this.minRaise=Math.max(this.minRaise,n-this.high);this.high=n
  }else return false
+ // 全員に見えている行動の記録(札は入らない)。i=席の順番、s=場の枚数、k=行動、to=ラウンドの合計、over=それまでの最高額
+ this.acts.push({i:this.turn,s:from,k:a==='call'?(call?'call':'check'):a,to:p.bet,over:high,pot:this.p.reduce((t,q)=>t+q.paid,0)+this.dead})
  p.acted=this.high;this.seq++;this.advance(this.turn);return true
  }
  advance(from){

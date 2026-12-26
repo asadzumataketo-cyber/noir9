@@ -1,9 +1,13 @@
-import {decide,equity,percentile,pushRange} from './ai.mjs'
+import {decide,equity,percentile,pushRange,strength} from './ai.mjs'
+import {score,deck} from './game.mjs'
 import {Hand} from './multi.mjs'
 import {ladder} from './icm.mjs'
 import assert from 'node:assert/strict'
 // 手札の順位: AA が最上位、72o は最下位付近
 assert(percentile('A♠','A♥')<.01);assert(percentile('7♣','2♦')>.9);assert(percentile('A♠','K♠')<percentile('A♠','K♦'))
+// 速い役の表は、決着に使う score といつも同じ答えを返す(5〜7枚を10万組と、同じ色だけの全部)
+{let d=deck();for(let i=0;i<1e5;i++){let n=5+i%3;for(let k=0;k<n;k++){let j=k+Math.floor(Math.random()*(52-k));[d[k],d[j]]=[d[j],d[k]]}let c=d.slice(0,n);assert.equal(strength(c),score(c).n,c.join(' '))}
+let sp=deck().slice(0,13);for(let m=0;m<8192;m++){let c=sp.filter((_,i)=>m>>i&1);if(c.length>4&&c.length<8)assert.equal(strength(c),score(c).n)}}
 // 勝率: AA 対 1人で約85%
 let e=equity(['A♠','A♥'],[],1,1,3000);assert(e>.8&&e<.9,'AA '+e)
 assert(pushRange(5)>pushRange(15));assert(pushRange(8,2.5)<pushRange(8,1))
