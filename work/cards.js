@@ -159,7 +159,7 @@ w=w*w*(3-2*w)
  until=Math.max(until,performance.now()+ms)
  cancelAnimationFrame(raf);raf=requestAnimationFrame(step)
  }
- function step(t){draw(t);if(t<until){cancelAnimationFrame(raf);raf=requestAnimationFrame(step)}}   // 描いている間に request() が次を予約していることがある。二重に回さない
+ function step(t){draw(t,t<until);if(t<until){cancelAnimationFrame(raf);raf=requestAnimationFrame(step)}}   // 描いている間に request() が次を予約していることがある。二重に回さない
  const qb=new T.Quaternion(),qh=new T.Quaternion(),AX=new T.Vector3(1,0,0),hinge=new T.Vector3()
  const plane=new T.Plane(new T.Vector3(0,1,0),-.13),ray=new T.Raycaster(),v=new T.Vector2(),target=new T.Vector3(),cv=new T.Vector3()
  function update(){
@@ -171,13 +171,16 @@ w=w*w*(3-2*w)
  if(peekStep())request(120)
  if(gone.length&&muckStep(now))request(120)
  let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
+ // 札の枠の場所と、光っている札を、先にまとめて読む
+ let rects=new Map(),els=new Set(),lit=new Set();for(let p of pieces.values()){rects.set(p,p.el.getBoundingClientRect());els.add(p.el)}
+ for(let a of main.getAnimations({subtree:true})){let f=a.effect;if(f?.target&&!f.pseudoElement&&a.playState==='running'&&els.has(f.target)&&f.getComputedTiming().progress!=null)lit.add(f.target)}
  for(let p of pieces.values()){
  let {el:e,o,shadow,c,i,id}=p
- let b=e.getBoundingClientRect(),hand=id==='hand',mini=id.startsWith('seat')
+ let b=rects.get(p),hand=id==='hand',mini=id.startsWith('seat')
  let on=mini&&spot?spot(+id.slice(4)+1):null
  o.visible=shadow.visible=!!b.width
  if(id==='board'&&hooks.hide?.has(c)){o.visible=shadow.visible=false;continue}   // 演出が自分で描いている札
- let glow=e.getAnimations().some(a=>a.playState==='running'&&a.effect.getComputedTiming().progress!=null)
+ let glow=lit.has(e)
  p.halo.material.opacity=glow?.88:0;p.halo.visible=glow
  if(!b.width)continue
  let t0=p.start,F=null

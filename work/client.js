@@ -4,6 +4,7 @@ import {seasonView,seasonToken} from './season/link.mjs'
 import {winLight} from './season/gear.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
+import {bench,fakeSocket,startBench} from './bench.mjs'
 import {score} from './game.mjs'
 import {decide} from './place.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
@@ -74,7 +75,7 @@ function leave(){
 }
 function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
- let c=new WebSocket(server().ws+'/play')
+ let c=bench?fakeSocket():new WebSocket(server().ws+'/play')
  socket?.close();socket=c
  // ラウンジでアカウントを作っていれば、その名前と装備で座る(合言葉は端末だけが持つ)
  c.onopen=()=>c.send(JSON.stringify(message.cmd!=='resume'&&(localStorage.noirToken||localStorage.noirTrial)?{...message,auth:localStorage.noirToken||localStorage.noirTrial}:message))
@@ -602,6 +603,7 @@ function tick(){
 }
 setInterval(tick,250)
 if(/^#[A-Z2-9]{8}$/.test(location.hash))join(location.hash.slice(1))
+else if(bench)startBench(()=>connect({cmd:'quick'}))
 else if(sessionStorage.seat)connect({cmd:'resume',token:sessionStorage.seat})
 else bootHome($('home'),{chip:()=>sfx('chip')})
 // 新しいホームの「対戦形式」「交流」パネル: 右から開き、閉じる・外側・Esc で戻る。開いている間は後ろの操作を止める

@@ -154,7 +154,8 @@ export const FINISH = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float 
 
 // ---- 動かない部屋の使い回し ----
 // 席に座っている間は視点が動かないので、壁・カーテン・灯り・椅子(部屋の部分)は毎回同じ絵になる。1度だけ描いてぼかし、その絵を下に敷いて、
-// 人・卓・札・チップだけを描く。見回している間、寄っている間、演出の間は、今までどおり全部描く
+// 人・卓・札・チップだけを描く。見回している間と寄っている間は部屋も毎回描くが、どうせぼかすので、縦横半分の細かさで描いてからぼかす
+// (塗る画素が4分の1。目の位置は同じなので、重なり方は変わらない)。ぼかさない演出の間だけは、今までどおり全部をそのままの細かさで描く
 const ROOM = 1                                        // 部屋の部分だけが入る描画の層
 const CLEAN = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float amount;varying vec2 vUv;
  const vec2 P[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
@@ -164,9 +165,10 @@ const CLEAN = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float amount;v
  gl_FragColor=vec4(c.rgb,1.);}`
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}'
 export class RoomPass extends Pass {
-  constructor(scene, cam, blur, rest) {
-    super(); this.needsSwap = false; Object.assign(this, {scene, cam, blur, rest, key: [], same: 0, ready: false, room: false})
+  constructor(scene, cam, blur, rest, soft = () => false) {
+    super(); this.needsSwap = false; Object.assign(this, {scene, cam, blur, rest, slide: soft, key: [], same: 0, ready: false, room: false})
     this.bg = new T.WebGLRenderTarget(2, 2, {type: T.HalfFloatType, depthBuffer: false})
+    this.half = new T.WebGLRenderTarget(2, 2, {type: T.HalfFloatType, samples: 4}); this.haze = new T.WebGLRenderTarget(2, 2, {type: T.HalfFloatType, depthBuffer: false})
     this.soft = new FullScreenQuad(new T.ShaderMaterial({uniforms: {tDiffuse: {value: null}, px: blur.uniforms.px, amount: blur.uniforms.amount}, vertexShader: VS, fragmentShader: CLEAN, depthTest: false, depthWrite: false, blending: T.NoBlending}))
     this.copy = new FullScreenQuad(new T.ShaderMaterial({uniforms: {tDiffuse: {value: this.bg.texture}}, vertexShader: VS, fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}', depthTest: false, depthWrite: false, blending: T.NoBlending}))
   }
@@ -176,7 +178,7 @@ export class RoomPass extends Pass {
     this.scene.traverse(o => { if (o.isLight) o.layers.enableAll() }); this.cam.layers.enable(ROOM); this.room = true
   }
   again() { this.ready = false; this.same = 0 }
-  setSize(w, h) { if (w === this.bg.width && h === this.bg.height) return; this.bg.setSize(w, h); this.again() }
+  setSize(w, h) { if (w === this.bg.width && h === this.bg.height) return; this.bg.setSize(w, h); this.half.setSize(w >> 1, h >> 1); this.haze.setSize(w >> 1, h >> 1); this.again() }
   render(r, write, read) {
     const {scene, cam} = this, old = r.autoClear; let use = false
     if (this.room && this.rest()) {
@@ -189,8 +191,13 @@ export class RoomPass extends Pass {
       const a = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; cam.layers.set(ROOM); r.setRenderTarget(read); r.clear(); r.render(scene, cam); r.shadowMap.needsUpdate = a
       this.soft.material.uniforms.tDiffuse.value = read.texture; r.setRenderTarget(this.bg); this.soft.render(r); this.ready = true
     }
+    const half = !use && this.room && this.slide()
+    if (half) {
+      const a = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; cam.layers.set(ROOM); r.setRenderTarget(this.half); r.clear(); r.render(scene, cam); r.shadowMap.needsUpdate = a
+      this.soft.material.uniforms.tDiffuse.value = this.half.texture; r.setRenderTarget(this.haze); this.soft.render(r)
+    }
     r.setRenderTarget(read); r.clear()
-    if (use) { this.copy.render(r); cam.layers.set(0) } else cam.layers.enable(0)
+    if (use || half) { this.copy.material.uniforms.tDiffuse.value = (half ? this.haze : this.bg).texture; this.copy.render(r); cam.layers.set(0) } else cam.layers.enable(0)
     r.render(scene, cam); cam.layers.enable(0); cam.layers.enable(ROOM); r.autoClear = old
   }
 }

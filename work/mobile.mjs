@@ -37,6 +37,7 @@ if (typeof window !== 'undefined') window.__noirFrames = () => ({fps, sum, count
 // table.js が、続けて描いた2コマの間隔(ms)を渡す。動きが止まっている間は呼ばれない。
 // 動いている時間を合わせて1秒ぶん測るごとに fps を出し、2回続けて30未満なら1段下げる
 export function frameSample(ms) {
+  if (typeof location !== 'undefined' && location.hash === '#kurabe') return   // 前と後を比べている間(bench.mjs)は、画質を動かさない
   sum += Math.min(ms, 1000); count++
   if (sum < 1000) return
   fps = Math.round(count * 1000 / sum); sum = count = 0
