@@ -124,7 +124,7 @@ vec3 lkb=${B};float lkSh=1.,lkAO=1.;
 {float neck=smoothstep(.19,.05,length(vec2(lkb.x*.85,(lkb.y-1.10)*1.25)))*smoothstep(1.16,1.12,lkb.y);lkSh-=.72*neck;lkAO-=.34*neck;
  lkAO*=mix(.5,1.,smoothstep(.735,.9,lkb.y));
  lkAO*=1.-.42*smoothstep(.05,.0,abs(abs(lkb.x)-.195))*smoothstep(1.06,.94,lkb.y)*smoothstep(.29,.2,lkb.z);}
-${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix(.5,lkNo(lkb*420.),weave)*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*${(cloth * .55).toFixed(3)};}` : ''}`)
+${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix(.5,lkNo(lkb*420.),weave)*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*${(cloth * .82).toFixed(3)};}` : ''}`)
     if (cloth || rough != null) frag(s, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=${rough != null ? rough.toFixed(2) : `mix(roughnessFactor,.88,${cloth.toFixed(2)})`};`)
     if (fold) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 q=lkb*vec3(9.,17.,9.)+vec3(lkNo(lkb*7.)*1.6);float h=lkNo(q)*.65+lkNo(q*2.1)*.35;float el=smoothstep(.13,.3,abs(lkb.x))*.8+.35;normal=lkBump(normal,-vViewPosition,h*el,${fold.toFixed(3)});}`)
@@ -138,8 +138,8 @@ ${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix
  vec3 refl=reflect(-V,N);
  float band=max(0.,1.-abs(refl.x+.42)*3.4)*smoothstep(-.1,.55,refl.y);
  float satin=f*f*(.35+.65*max(N.y,0.))*lkAO;
- totalEmissiveRadiance+=lkLit*(diffuseColor.rgb*metalnessFactor*band*band*.62
-    +vec3(.055,.048,.041)*satin*(1.-metalnessFactor)*${cloth.toFixed(2)});
+ totalEmissiveRadiance+=lkLit*(diffuseColor.rgb*metalnessFactor*band*band*1.05
+    +vec3(.078,.061,.046)*satin*(1.-metalnessFactor)*${cloth.toFixed(2)});
  totalEmissiveRadiance+=lkLit*${gain.toFixed(2)}*(D*(vec3(1.,.83,.62)*a*1.12+vec3(.32,.62,.42)*g*.42+vec3(.10,.09,.12))
   +(D*1.6+.045)*vec3(1.,.6,.3)*r*1.5${cloth ? `+(D*1.1+.004)*vec3(1.,.9,.78)*f*f*.22*${cloth.toFixed(2)}` : ''});}`)
     frag(s, '#include <opaque_fragment>', 'outgoingLight*=lkAO;\n#include <opaque_fragment>')

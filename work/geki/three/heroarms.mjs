@@ -14,7 +14,7 @@ import {CheckMotionController} from '../knock.mjs'
 export const SIZE = 1.103 / 0.744 * 1.1, FLOOR = 1.103                        // 手の大きさ(Rig 1m → 会場の m)と、会場での卓の高さ
 export const MY = {reach: 0.25, close: 0.09, lift: 0.12, swing: 0.14, follow: 0.13, back: 0.48}
 export const GRIPPED = MY.reach + MY.close, MY_RELEASE = GRIPPED + MY.lift + MY.swing
-const REST = [0.15, 0.12], THICK = [0.2, 0.29, 0.36]   // 置いてある時に手首を上げる量(卓の単位)と、手を下へ向ける角度。前腕と二の腕の太さ(手首・ひじ・肩)
+const REST = [0.35, 0.115], THICK = [0.2, 0.29, 0.36]   // 置いてある時に手首を上げる量(卓の単位)と、手を下へ向ける角度。前腕と二の腕の太さ(手首・ひじ・肩)
 const CURL = {Thumb: [0, 0, 0], Index: [4, 8, 6], Middle: [5, 10, 8], Ring: [7, 12, 8], Pinky: [8, 12, 8]}   // 置いてある時の曲げ(tools/arms.mjs と同じ)
 const WALL = [[4, 10, 10, 0, -10], [12, 14, 8], [12, 14, 8], [14, 16, 10], [18, 20, 12]]
 const FIST = [[14, 26, 24, 0, -10], [46, 62, 34], [50, 66, 36], [54, 68, 36], [58, 70, 36]]                // 卓を叩く時の、軽く握った形
@@ -41,10 +41,12 @@ export class HeroArms {
       this.arm[s] = {m, b, off: V()}
     }
     this.root.updateMatrixWorld(true); const inv = Q(), wp = o => { const v = V().setFromMatrixPosition(o.matrixWorld); v.divideScalar(K).y += FLOOR; return v }, wq = o => o.getWorldQuaternion(Q())
-    for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.pole = V(a.m * 1.05, -0.85, 0.3); a.W.y += REST[0] / K; a.S.y += REST[0] / K; a.S.x += a.m * 0.145; a.W.z+=.025; a.W.x+=a.m*.025; a.qh.premultiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -REST[1])) }
+    for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.pole = V(a.m * 1.05, -0.85, 0.3); a.W.y += REST[0] / K; a.S.y += REST[0] / K; a.S.x += a.m * 0.145; a.W.z += .105; a.W.x += a.m * .037;
+      a.qh.premultiply(yaw(a.m * .52)); a.qh.premultiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -REST[1])) }
     // 指の形。右手で作り、左手は鏡に映す
     const bind = k => { const f = FINGERS.find(f => k.includes(f)), i = +k.slice(-1); return src[k].quaternion.clone().multiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -CURL[f][i - 1] * DEG)) }, both = five => { const R1 = fingerTable(bind, five); return {R: R1, L: Object.fromEntries(Object.entries(R1).map(([k, q]) => [k, flip(q.clone())]))} }
-    this.rest = {R: {}, L: {}}; for (const s of ['R', 'L']) for (const k of names) if (/\d$/.test(k)) this.rest[s][k] = this.arm[s].b[k].quaternion.clone()
+    // 待機中は親指を開き、小指側ほど深く曲げる。
+    this.rest = both([[10,14,12,2,6],[16,35,15],[18,39,18],[21,43,20],[25,48,23]])
     this.grip = MY_GRIP.map(g => { if (!g) return null; const p = V(...g.p), q = Q().set(...g.q); return {f: both(g.f), o: both(g.o), R: {p, q: q.clone().invert()}, L: {p: V(-p.x, p.y, p.z), q: flip(q.clone()).invert()}} }); this.wall = both(WALL); this.fist = both(FIST).R
     // 左右を1つにまとめる
     this.root.updateMatrixWorld(true); const skel = this.skeleton = new T.Skeleton(bones); this.meshes = []
@@ -95,12 +97,13 @@ export class HeroArms {
     const m=this.discarding,t=(this.rightTime-m.t0)/1000
     if(t>=.78){this.discarding=null;return false}
     const w=smooth(t/.22)*(1-smooth((t-.44)/.34)), follow=1-(1-clamp((t-m.release)/.08))**2
-    m.point(t,W1); W1.x+=.14+.25*follow; W1.z+=.81-.09*follow
-    W1.y+=.245+.14*follow+.22*Math.sin(Math.PI*clamp(t/.22))
+    m.point(t,W1); W1.x+=.51+.53*follow; W1.z+=.68+.19*follow
+    W1.y+=.301+.20*follow+.22*Math.sin(Math.PI*clamp(t/.22))
     W1.divideScalar(this.K); W1.y+=FLOOR
     W1.lerp(W2.copy(a.W).add(a.off),1-w)
-    this.solve(a,W1,a.qh,t<=0)
-    this.fingers('R',{R:this.fist},null,0,.12*w*(1-follow))
+    HQ.copy(a.qh).premultiply(yaw((.035+.09*follow)*w))
+    this.solve(a,W1,HQ,t<=0)
+    this.fingers('R',this.wall,null,0,w*(1-follow))
     return true
   }
   // 何もしていない時・のぞく・トントン: 置いてある形のまま、ずらすだけ

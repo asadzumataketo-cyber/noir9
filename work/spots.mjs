@@ -26,7 +26,7 @@ export const SEAT_GAP=+(globalThis.localStorage?.noirSeats??globalThis.process?.
 // 4・5 は、卓そのものも横へ広げる(1.15倍・1.3倍)。席の楕円の横の半径も、卓が広がった分だけ外へ
 export const TABLE_W=[1,1,1,1,1.15,1.3][SEAT_GAP]||1
 const SEAT_A=3.43+(TABLE_W-1)*2.51
-const TURN_AT={1:[26,62,101,139.7],2:[34,66,102,139.7],3:[44,72.4,107.5,140.9],4:[46,72.2,107.7,139],5:[45.9,69.9,105.5,139.5]}[SEAT_GAP]
+const TURN_AT={1:[26,62,101,139.7],2:[34,66,102,139.7],3:[44,72.4,107.5,140.9],4:[46,72.2,107.7,139],5:[28,54,84,121]}[SEAT_GAP]
 export const GUEST_AT=TURN_AT?[null,...[3,2,1,0].map(i=>[1,TURN_AT[i]]),...[0,1,2,3].map(i=>[-1,TURN_AT[i]])].map(g=>g&&[g[0]*SEAT_A*Math.sin(g[1]*Math.PI/180),-2.48*Math.cos(g[1]*Math.PI/180)]):GUEST_OLD
 // その場所に座った人の向き(Y軸の角度)。卓の中央と、楕円のまっすぐ内側の、ちょうど間を向く(元の8人と同じ決め方)
 export const facing=([x,z],a=SEAT_A)=>(Math.atan2(-x,-z)+Math.atan2(-x/a/a,-z/6.15))/2
