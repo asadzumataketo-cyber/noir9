@@ -93,7 +93,7 @@ export function setup(el){
  }
  function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*WIDE/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();let k=renderScale(simple);r.setSize(Math.min(1750,w*k),Math.min(1400,h*k),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
- let fxl=null;const deckHooks={upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),fold:k=>rigsT.actOf(k,'card'),palm:(at,now,out)=>dealHand?.palm(at,now,out)}
+ let fxl=null;const deckHooks={upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),palm:(at,now,out)=>dealHand?.palm(at,now,out)}
  // 奥のぼけ(重い)は画質「高」と「中」だけ。低とシンプルモードは普通に描く
  const useDof=()=>!simple&&level()!=='low'
  function draw(){
@@ -182,7 +182,7 @@ export function setup(el){
  const hideGuestMeshes=v=>guests?.forEach(g=>g?.traverse(o=>{if(o.isMesh)o.visible=!v}))
  // 自分の腕の動き(NOIR-Nine の Hero Left / Right のキーを短くしたもの)。bet=チップの山がある左の手で前へ押す、peek=両手で手札をのぞく
  let arms=null,armAnim=[],armHand=null,armBet=0,my=null   // my: 骨の入った自分の腕(geki/three/heroarms.mjs)。無い時は、腕ごとずらす今までの動き
- const myHands=()=>my&&!simple&&heroRoot?.visible&&localStorage.noirHands!=='0'&&!(fps>0&&fps<34&&localStorage.noirHands!=='1')?my:null
+ const myHands=()=>my&&!simple&&heroRoot?.visible&&localStorage.noirHands!=='0'?my:null
  const ARM={touch:{L:[.02,-.07,-.12],R:null,up:.3,hold:.7,down:.45},bet:{L:[.05,-.05,-.3],R:null,up:.26,hold:.14,down:.4},peek:{L:[.13,-.06,-.28],R:[-.13,-.06,-.28],up:.42,hold:.55,down:.5}}
  if(LOOK)for(let c of Object.values(ARM))for(let s of ['L','R'])if(c[s]){c[s][0]*=.8;c[s][1]=.004;c[s][2]*=.72}   // 新しい腕は手のひらが布のすぐ上にあるので、下げない(下げると卓にもぐる)
  function armCue(kind,delay=0){if(!arms||simple||!heroRoot?.visible)return;armAnim.push({kind,start:performance.now()+delay});cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
@@ -193,7 +193,7 @@ export function setup(el){
  let w=u<c.up?u/c.up:u<c.up+c.hold?1:1-(u-c.up-c.hold)/c.down;w=w*w*(3-2*w)
  for(let s of ['L','R'])if(c[s])for(let i=0;i<3;i++)off[s][i]+=c[s][i]*w
  return true})
- if(my){for(let s of ['L','R'])my.offset(s,...off[s]);let act=my.step(now);my.place(act?['R']:['L','R']);return live||act}
+ if(my){for(let s of ['L','R'])my.offset(s,...off[s]);let act=my.step(now);my.rightTime=now;live ||= !!my.discarding;my.place(act?['R']:['L','R']);return live||act}
  for(let s of ['L','R']){let [o,b]=arms[s];o.position.set(b.x+off[s][0],b.y+off[s][1],b.z+off[s][2])}
  return live}
  // 手番の情報から腕を動かす: 新しいハンドで手札が来たら両手でのぞく、自分の賭けが増えたら左手で押す
@@ -771,7 +771,7 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  if(rigsT.step(dt,now))more=true   // 手に持ったチップと札は人物の手に付いていくので、先に人物を動かす
  if(motion){write(now,false);more=true}
  if(my?.act?.kind==='hold')myCarry(now)
- if(my?.tap?.on){my.tap.update(dt);armStep(now);more=true}else if((armAnim.length||my?.act)&&armStep(now))more=true
+ if(my?.tap?.on){my.tap.update(dt);armStep(now);more=true}else if((armAnim.length||my?.act||my?.discarding)&&armStep(now))more=true
  if(knockStep(now,dt))more=true
  if(shakes.length)more=true
  if(fxl?.step(now))more=true

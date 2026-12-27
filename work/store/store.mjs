@@ -1,3 +1,4 @@
+import {available,spendBonus} from '../season/bonus.mjs'
 // アカウント・所持品・装備の保存(PostgreSQL)。接続先は環境変数 DATABASE_URL。
 // 所有と装備の可否はここ(サーバー)で決める。ブラウザから届いた値は信用しない。
 import pg from 'pg'
@@ -275,8 +276,15 @@ export class Store {
   }
 
   // NOIR 9 の大会(参加無料)が始まった時: 出た記録(同じ大会は1人1件)と、大会の記録を1つの処理で残す。片方だけ残ることはない
-  async startRun(run, kind, pids, value) {
+  async extraEntries(pid) {return (await available(this.pool,pid,'entry')).length}
+  async startRun(run, kind, pids, value, limit=0) {
     return this.tx(async c => {
+      if(limit)for(const pid of [...new Set(pids)].sort()){
+        await c.query('select id from players where id=$1 for update',[pid])
+        const r=(await c.query('select count(*)::int as n,bool_or(event=$2) as seen from tourney_entries where player_id=$1 and created_at>=$3',[pid,run,new Date(jstDay()+'T00:00:00+09:00')])).rows[0]
+        // 参加受付と開始の間の返金でも既に開始した卓の記録・精算は止めない
+        if(!r.seen && r.n>=limit && !await spendBonus(c,pid,'entry',run))console.warn('大会開始時に追加券失効',run)
+      }
       if (pids.length) await c.query('insert into tourney_entries(event,kind,player_id) select $1,$2,unnest($3::bigint[]) on conflict do nothing', [run, kind, pids])
       await this.markRun(run, value, c)
     })

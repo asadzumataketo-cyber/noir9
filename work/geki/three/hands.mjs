@@ -137,7 +137,7 @@ export function handChip(a, i, from, to, ry, seed) {
 export function letGo(c, s, i, to, ry, seed) {
   const high = clamp((c.y - to.y) / (80 * U), 0.2, 0.75), m = chipMove('toss', {x: c.x, y: c.y, z: c.z}, to, ry, seed, 0, high), slow = 1 + 0.07 * i, start = m.at(LIFT, {}), p0 = V(), q0 = Q(), q1 = Q()
   return {dur: (m.dur - LIFT) * slow, at(d, o, h = s) {
-    d = Math.max(0, d); const e = Math.exp(-d * 13); m.at(LIFT + d / slow, o); if (e < 0.004) return o
+    d = Math.max(0, d); const e = Math.exp(-d * 13) * (1 - smooth((d / ((m.land - LIFT) * slow) - .65) / .35)); m.at(LIFT + d / slow, o); if (e < 0.004) return o
     q0.set(o.qx, o.qy, o.qz, o.qw).slerp(q1.copy(h.q), e); return put(o, p0.set(o.x + (h.p.x - start.x) * e, Math.max(o.y + (h.p.y - start.y) * e, 0), o.z + (h.p.z - start.z) * e), q0)
   }}
 }

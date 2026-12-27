@@ -1,5 +1,6 @@
+import {available,spendBonus} from '../season/bonus.mjs'
 // くじのチケットの箱: 配る・引く・記録する。すべてサーバーで決める。
-// 配る理由は「ログイン」と「無料の課題」の2つだけ。買い物・有料のパス・持っている物が重なったおわびから配る道は、ここにも表の決まり(schema.mjs の 006)にも無い。
+// 無料の券を先に使用し、通常くじだけはプレミアムの到達特典も使える。
 import { randomInt } from 'node:crypto'
 import { OPEN, ODDS, GIVE, NAMES } from './table.mjs'
 import { build, draw, giveRule, shown } from './draw.mjs'
@@ -30,7 +31,11 @@ export class Box {
     }
     return days || { login: 0, clear: 0 }
   }
-  async left(c, player) { return Object.fromEntries((await c.query('select rarity,count(*)::int n from tickets where player_id=$1 and opened_at is null group by rarity', [player])).rows.map(r => [r.rarity, r.n])) }
+  async left(c, player) { const left=Object.fromEntries((await c.query('select rarity,count(*)::int n from tickets where player_id=$1 and opened_at is null group by rarity', [player])).rows.map(r => [r.rarity, r.n]))
+    const extra=(await available(c,player,'draw')).length
+    if(extra)left.COMMON=(left.COMMON||0)+extra
+    return left
+  }
 
   // 画面に出すもの。確率は、抽選に使う表そのものから作った物を送る
   async view(player) {
@@ -49,8 +54,18 @@ export class Box {
       const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [player])).rows[0].chips)   // 同じ人の削る操作を1つずつにする
       const done = (await c.query('select rarity,grade,chips from tickets where player_id=$1 and draw_key=$2', [player, key])).rows[0]
       if (done) return { rarity: done.rarity, grade: done.grade, chips: Number(done.chips), balance: chips, left: await this.left(c, player), again: true }
+      const prior=(await c.query("select result from pass_spent where player_id=$1 and kind='draw' and ref=$2",[player,key])).rows[0]
+      if(prior)return {...prior.result,balance:chips,left:await this.left(c,player),again:true}
       if (v !== this.table.v) return { stale: true, error: '確率の表が新しくなりました。表を確かめてから削ってください' }   // 見ていた確率と違う確率では引かない
       const t = (await c.query('select id from tickets where player_id=$1 and rarity=$2 and opened_at is null order by id limit 1 for update', [player, rarity])).rows[0]
+      if(!t && rarity==='COMMON'){
+        const d=draw(this.table,rarity,this.rnd),result={rarity,grade:d.grade,chips:d.chips,n:d.n,v}
+        if(await spendBonus(c,player,'draw',key,result)){
+          const r=await this.store.credit(player,d.chips,'pass-draw:'+key,'ticket',null,c)
+          if(r.dup)throw Error('duplicate pass draw')
+          return {rarity,grade:d.grade,chips:d.chips,balance:r.chips,left:await this.left(c,player)}
+        }
+      }
       if (!t) return { error: 'このチケットは持っていません' }
       const d = draw(this.table, rarity, this.rnd)
       await c.query('update tickets set opened_at=now(),grade=$2,chips=$3,n=$4,table_version=$5,draw_key=$6 where id=$1', [t.id, d.grade, d.chips, d.n, this.table.v, key])

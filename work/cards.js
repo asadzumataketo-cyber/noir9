@@ -87,11 +87,25 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  if(club&&dealt.length)schedule(dealt,now)
  let toss=new Map()   // 同じ人の2枚は一緒に捨てる
  for(let [k,p] of pieces)if(!live.has(k)){pieces.delete(k)
- if(club&&!simple&&p.o.visible&&(p.id==='hand'||p.id.startsWith('seat'))){let g=toss.get(p.id)||[];g.push(p);toss.set(p.id,g);continue}
+ if(club&&!simple&&(p.o.visible||p.id==='hand'&&p.base)&&(p.id==='hand'||p.id.startsWith('seat'))){let g=toss.get(p.id)||[];g.push(p);toss.set(p.id,g);continue}
  // NOIR-Club: 消える札(フォールド・ハンドの終わり)はディーラーの方へ回りながら滑らせ、速さを落として止めてから消す
  if(club&&!simple&&p.o.visible&&p.id!=='enemy'){gone.push({p,t:now+(p.id==='board'?120:0),from:p.o.position.clone(),ry:p.o.rotation.z,rx:p.o.rotation.x,sx:p.o.scale.x});continue}
  scene.remove(p.o,p.shadow);p.halo.material.dispose()}
  for(let g of toss.values()){g.sort((a,b)=>a.i-b.i);let n=gone.filter(x=>x.mv).length>>1,s=1+Math.floor(now)%9973,act=g[0].id==='hand'?null:hooks.fold?.(+g[0].id.slice(4)+1);
+ if(g[0].id==='hand'&&g.length===2&&g.every(p=>p.no===main.dataset.hand)){
+   const a=hooks.discard?.(now)
+   if(a){
+     const end=a.point(a.release,new T.Vector3()),mv=muckMove(g.map(()=>({x:end.x,z:end.z,yaw:.15})),MUCK,.78,s,n)
+     g.forEach((p,i)=>{
+       const start=p.o.position.clone(),q=p.o.quaternion.clone(),flat=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,i?.10:-.07))
+       const hold={yaw:.15,at(_,t,pos,rot){
+         const u=Math.min(1,Math.max(0,t/.22)),w=u*u*(3-2*u)
+         a.point(t,pos);pos.x+=(i?1:-1)*.085;pos.y+=i*.009;pos.lerp(start,1-w);rot.copy(q).slerp(flat,w)
+       }}
+       gone.push({p,i,mv,hold,act:a,t:now+a.release*1000,from:start.clone(),q0:q.clone(),sx:p.o.scale.x,hero:true})
+     });continue
+   }
+ }
  if(act&&(act.cards||now-act.t0>400))act=null   // その人が札を掴む動きを始めたところなら、手に付いていく
  if(act){act.cards=1;let h=foldHold(act,g.map(p=>({p:p.o.position.clone(),q:p.o.quaternion.clone()}))),r0=act.rel.p,mv=muckMove(g.map((p,i)=>({x:r0.x,z:r0.z,yaw:h.yaw})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,hold:h,act,t:act.t0+act.release*1000,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}));continue}
  let mv=muckMove(g.map(p=>({x:p.o.position.x,z:Math.min(p.o.position.z,EDGE_Z),yaw:p.id==='hand'?0:p.o.rotation.z})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,t:now,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}))}
@@ -107,10 +121,10 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  function muckStep3(g,now){let {p}=g,t=(now-g.t)/1000,w=Math.min(1,t/.16);
  if(t<0||g.hold&&!g.off){g.hold.at(g.i,(now-g.act.t0)/1000,g.from,g.q0);if(t>=0)g.off=true
   else{p.o.position.copy(g.from);p.o.quaternion.copy(g.q0);p.o.visible=true;p.halo.visible=false;p.shadow.visible=true;p.shadow.position.set(g.from.x+.03+g.from.y*.25,.013,g.from.z+.05+g.from.y*.35);p.shadow.rotation.set(-Math.PI/2,0,g.hold.yaw);return true}}
-w=w*w*(3-2*w)
+w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(t>g.mv.dur+.15&&p.no!==main.dataset.hand){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}
  g.mv.at(g.i,Math.min(t,g.mv.dur),mk);p.o.position.copy(g.from).lerp(vm.set(mk.x,mk.y+.016,mk.z),w);p.o.quaternion.copy(g.q0).slerp(qm.set(mk.qx,mk.qy,mk.qz,mk.qw).multiply(qf),w);let s=g.sx+(.78-g.sx)*w;p.o.scale.set(s,s,s);p.o.visible=true
- p.halo.visible=false;p.shadow.visible=t>.16;p.shadow.position.set(p.o.position.x+.02,.013,p.o.position.z+.03);p.shadow.rotation.set(-Math.PI/2,0,Math.atan2(2*(p.o.quaternion.w*p.o.quaternion.y+p.o.quaternion.x*p.o.quaternion.z),1-2*(p.o.quaternion.y**2+p.o.quaternion.x**2)));p.shadow.scale.set(s,s,1)
+ p.halo.visible=false;p.shadow.visible=g.hero||t>.16;p.shadow.position.set(p.o.position.x+.02,.013,p.o.position.z+.03);p.shadow.rotation.set(-Math.PI/2,0,Math.atan2(2*(p.o.quaternion.w*p.o.quaternion.y+p.o.quaternion.x*p.o.quaternion.z),1-2*(p.o.quaternion.y**2+p.o.quaternion.x**2)));p.shadow.scale.set(s,s,1)
  return true}
  function muckStep(now){let moving=false;gone=gone.filter(g=>{if(g.mv){let k=muckStep3(g,now);if(k&&(now-g.t)/1000<g.mv.dur+.2)moving=true;return k}moving=true;let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
  p.o.position.lerpVectors(g.from,MUCK,a);p.o.position.y=g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.04

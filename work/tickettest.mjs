@@ -93,15 +93,24 @@ if (process.env.NOIR_TEST_DB) {
   // 表そのものが、ほかの理由の券を断る(買い物・有料のパス・無料の列・おわび・運営の手入れ)
   for (const s of ['purchase:123', 'season:2027-02:plus:10', 'season:2027-02:free:4', 'dup:cards.s1-ink', 'refund:1', 'paid', '', 'login:2027-02:5:purchase', 'x login:2027-02:5']) await assert.rejects(st.q("insert into tickets(player_id,rarity,source) values($1,'COMMON',$2)", [u.id, s]), /tickets_source_check/)
   for (const k of ['purchase', 'shop', 'pass', 'dup', 'gift']) await assert.rejects(st.credit(u.id, 1, 'x', k))
-  // パスを買った人と買っていない人が同じだけ遊ぶ → チップも券も同じ。返金しても、どちらも変わらない
+  // 購入だけでは増えない。到達レベルで券が増え、返金で未使用分は失効
   const book = new Book({ store: st, catalog, first: give.from, sale: true, now }), a = await reg(), c = await reg(), sid = book.season().id
   await st.q("insert into purchases(transaction_id,store,environment,player_id,product_id,season_id,price,purchased_at) values($1,'apple','Sandbox',$2,'p',$3,480,now())", ['T' + key(), a.id, sid]); const all = async x => ({ t: (await box.view(x.id)).me.left, c: await chips(x) }), same = async m => assert.deepEqual(await all(a), await all(c), m)
   assert((await book.view(a.id)).me.premium); assert(!(await book.view(c.id)).me.premium); await same('買った直後')
-  for (const x of [a, c]) { for (let i = 0; i < 150; i++) await book.hand(x.id, 'g' + i, clock); await book.view(x.id) } await same('最後まで遊んだあと')
+  for (const x of [a, c]) { for (let i = 0; i < 150; i++) await book.hand(x.id, 'g' + i, clock); await book.view(x.id) } const free=await all(c)
+  assert.deepEqual(await all(a),{c:free.c,t:{...free.t,COMMON:free.t.COMMON+3}})
+  assert.equal(await st.extraEntries(a.id),2);assert.equal(await st.extraEntries(c.id),0)
   const inv = async x => (await st.owned(x.id)).size; assert(await inv(a) > await inv(c), '有料の列の見た目は届いている')
   // もう持っている物に当たっても(重複)、チップにも券にも変わらない
-  const e = await reg(); for (const r of REWARDS.filter(r => r.ready)) await st.grant(e.id, r.item, 'test'); await st.q("insert into purchases(transaction_id,store,environment,player_id,product_id,season_id,price,purchased_at) values($1,'apple','Sandbox',$2,'p',$3,480,now())", ['T' + key(), e.id, sid]); for (let i = 0; i < 150; i++) await book.hand(e.id, 'g' + i, clock); await book.view(e.id); assert.deepEqual(await all(e), await all(c), '重複')
-  const shop = new Shop({ store: st, book, now }); await st.tx(q => shop.takeBack(q, a.id, sid, 'r1')); await same('返金のあと')
+  const e = await reg(); for (const r of REWARDS.filter(r => r.ready)) await st.grant(e.id, r.item, 'test'); await st.q("insert into purchases(transaction_id,store,environment,player_id,product_id,season_id,price,purchased_at) values($1,'apple','Sandbox',$2,'p',$3,480,now())", ['T' + key(), e.id, sid]); for (let i = 0; i < 150; i++) await book.hand(e.id, 'g' + i, clock); await book.view(e.id); assert.deepEqual(await all(e), await all(a), '重複')
+  for(let i=0;i<free.t.COMMON;i++)await box.open(e.id,{rarity:'COMMON',key:key(),v:V})
+  const req={rarity:'COMMON',key:key(),v:V}
+  const both=await Promise.all([box.open(e.id,req),box.open(e.id,req)])
+  assert.equal(both.filter(x=>x.again).length,1);assert.equal((await all(e)).t.COMMON,2)
+  for(const run of ['base','extra','extra'])await st.startRun(run,'k1',[e.id],{state:'started'},1)
+  assert.equal(await st.extraEntries(e.id),1)
+  await st.q("update purchases set status='refunded' where player_id=$1",[a.id])
+  const shop = new Shop({ store: st, book, now }); await st.tx(q => shop.takeBack(q, a.id, sid, 'r1')); await same('返金のあと');assert.equal(await st.extraEntries(a.id),0)
   // 退会すると、券の記録も消える
   assert((await shop.leave(u)).ok); assert.equal((await one('select count(*)::int n from tickets where player_id=$1', [u.id])).n, 0)
   await st.close(); console.log('くじ: 保存先あり PASS(同時・送り直し・途中で落ちる・買い物・返金・重複・退会)')

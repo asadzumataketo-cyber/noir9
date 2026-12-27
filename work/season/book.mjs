@@ -68,7 +68,7 @@ export class Book {
     const now = this.now(), season = this.season(now)
     const body = { now, season, rewards: REWARDS, chips: CHIPS, missions: MISSIONS.map(({ id, ch, title }) => ({ id, ch, title })), sale: this.sale(), trial: this.trial, me: null, founder: null }
     if (!season) return { now, season: null }
-    if (key) { body.me = (await this.run(key, season, () => { })).me; body.founder = await this.founder(key) }
+    if (key) { body.me = (await this.run(key, season, () => { })).me; body.founder = await this.founder(key); if(this.store && body.me.premium)body.entries=await this.store.extraEntries(key) }
     return body
   }
   ask(id, key) { const m = byId.get(id); return m && question(m, String(key || '')) }

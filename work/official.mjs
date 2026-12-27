@@ -95,7 +95,7 @@ export class Official{
    ev.dirty=false
    let {slot,m,all,total,prizes}=ev.spin||{},end=ev.over||ev.closed
    let v={state:end?'done':'started',free:true,rules:VERSION,id:ev.id,size:ev.size,base:ev.base,at:ev.clock?.start,slot,m,all,total,prizes,places:ev.places.map(x=>({place:x.place,name:x.name,pid:x.p?.pid})),alive:end?[]:ev.players().filter(p=>p.pid&&!p.out).map(p=>p.pid)}
-   try{await(ev.recorded?this.store.markRun(ev.code,v):this.store.startRun(ev.code,ev.id,ev.entrants||[],v));ev.recorded=true;n=1}
+   try{await(ev.recorded?this.store.markRun(ev.code,v):this.store.startRun(ev.code,ev.id,ev.entrants||[],v,this.plan.limit));ev.recorded=true;n=1}
    catch(e){this.log('大会の記録に失敗',ev.code,e.message);ev.dirty=true;await new Promise(r=>setTimeout(r,Math.min(30000,2000*n++)).unref())}
   }})().finally(()=>{ev.saving=null})
  }
@@ -109,8 +109,11 @@ export class Official{
  async block(pid,ev,now=Date.now()){
   let all=this.plan.limit,one=this.plan.rows.find(r=>r.id===ev.id)?.perDay;if(!all&&!one)return null
   let sits=e=>e.players().some(p=>p.pid===pid&&!p.left)
-  let ids=[...await this.store.runsToday(pid,now),...[...this.live].filter(e=>!e.recorded&&e.players().some(p=>p.pid===pid)).map(e=>e.id),...[...this.open.values()].filter(e=>e!==ev&&!e.started&&sits(e)).map(e=>e.id)]
-  if(all&&ids.length>=all)return '今日出られる回数('+all+'回)が終わりました。毎日0時に新しくなります。'
+  let recorded=await this.store.runsToday(pid,now),ids=[...recorded,...[...this.live].filter(e=>!e.recorded&&e.players().some(p=>p.pid===pid)).map(e=>e.id),...[...this.open.values()].filter(e=>e!==ev&&!e.started&&sits(e)).map(e=>e.id)]
+  if(all&&ids.length>=all){
+    const extra=await this.store.extraEntries?.(pid)||0
+    if(!extra||ev.perDay||one||ids.length!==recorded.length)return '今日出られる回数('+all+'回)が終わりました。毎日0時に新しくなります。'
+  }
   if(one&&ids.filter(x=>x===ev.id).length>=one)return 'この大会に今日出られる回数('+one+'回)が終わりました。毎日0時に新しくなります。'
   return null
  }

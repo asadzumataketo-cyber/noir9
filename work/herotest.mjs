@@ -39,4 +39,13 @@ for (const main of [0, 1, 2, 3]) for (const n of [1, 2, 3, 4, 5, 6]) for (const 
   mv.forEach((m, i) => { const c = m.at(m.dur + 1, {}); ok(Math.hypot(c.x - dst[i].x, c.y - dst[i].y, c.z - dst[i].z) < 1e-6, `${name} 置き場所がずれる`) }); ok(!A.act, '終わらない')
 }
 console.log(`持っている間: すき間 最大${stat.gap.toFixed(2)}mm めり込み 最大${(-stat.deep).toFixed(2)}mm / 近づく時のめり込み ${(-stat.near0).toFixed(1)}mm / 離して0.06秒後の指のすき間 最小${stat.open.toFixed(0)}mm 離したあとの当たり ${(-stat.after).toFixed(1)}mm / となりの山 ${stat.near.toFixed(1)}mm(${stat.at}) 卓 ${(stat.table * MM).toFixed(1)}mm / 手の動き最大${stat.jump.toFixed(0)}mm/刻み 手首の曲がり最大${stat.bend.toFixed(0)}度 / 1コマ${(stat.ms / stat.n).toFixed(3)}ms / 袖が木枠に入る深さ 最大${(stat.rail * MM).toFixed(0)}mm(置いてある時 ${(A.act = null, A.place(), rail() * MM).toFixed(0)}mm)`)
+A.act=null; A.place()
+const idle=A.points('R'), discard=A.discard(0)
+for(let ms=0;ms<=800;ms+=10){
+  A.rightTime=ms; A.place()
+  const pts=A.points('R')
+  ok(pts.every(p=>Number.isFinite(p.y)&&p.y>=0),'捨て札で手が卓に入る')
+  if(ms>=220&&ms<=360)ok(pts[2].distanceTo(discard.point(ms/1000,new T.Vector3()))<.12,'指と札のずれ')
+}
+ok(!A.discarding && A.points('R')[1].distanceTo(idle[1])<1e-5,'待機姿勢へ戻らない')
 console.log(bad ? `不合格 ${bad}` : '合格'); fs.rmSync(tmp, {recursive: true, force: true}); process.exit(bad ? 1 : 0)
