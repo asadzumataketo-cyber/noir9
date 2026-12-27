@@ -41,6 +41,8 @@ const sql=async(q,a)=>{const c=new Client(DB);await c.connect();try{return (awai
  const bal=[123456,9876543,250000]
  for(let i=0;i<3;i++){await sql("update wallets set chips=$2 where player_id=$1",[ids[i],bal[i]]);await sql("insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,'prize',$4,'ev-old')",[ids[i],5000,bal[i],'prize:ev-old:'+i])}
  await sql("insert into tourney_settlements(event,pool,entries) values('ev-old',15000,3)")
+ // 参加費を払ったまま始まらなかった大会(前の版のまま止まった形)。新しい版の最初の起動で1回だけ戻る
+ await sql("insert into wallet_transactions(player_id,amount,balance,kind,ref,event,created_at) values($1,-20000,$2,'entry','entry:ev-orphan',' ev-orphan',now()-interval '1 hour')".replace("' ev-orphan'","'ev-orphan'"),[ids[2],bal[2]-20000]);bal[2]-=20000;await sql("update wallets set chips=$2 where player_id=$1",[ids[2],bal[2]])
  // 持ち物を1つ足し、装備を変え、アバターを変える(古い版の普通の操作で)
  const me0=(await o.api('/api/me',acc[0])).body
  const extra=items.find(x=>!me0.inventory.includes(x))
@@ -53,13 +55,14 @@ const sql=async(q,a)=>{const c=new Client(DB);await c.connect();try{return (awai
  let n=await serve(NEW,8812)
  const after=await snap(before.cols)
  // 遊ぶ人の記録は1行も変わらない。アイテムの一覧・BOT・運営の設定は、起動のたびに新しい版の中身へそろうので、古い物が消えていないかだけ見る
- const SHARED=['cosmetic_items','season_rewards','admin_settings','bot_profiles','bot_equipment']
- for(const t in before.rows){if(SHARED.includes(t)){const k=OLDTABLES[t].split(',')[0],key=r=>JSON.parse(r)[k],now=new Set(after.rows[t].map(key));for(const r of before.rows[t])assert.ok(now.has(key(r)),t+' から '+key(r)+' が消えた')}else assert.deepEqual(after.rows[t],before.rows[t],t+' が変わった')}
+ const SHARED=['cosmetic_items','season_rewards','admin_settings','bot_profiles','bot_equipment'],GROW=['wallet_transactions','tourney_settlements','wallets']
+ for(const t in before.rows){if(SHARED.includes(t)){const k=OLDTABLES[t].split(',')[0],key=r=>JSON.parse(r)[k],now=new Set(after.rows[t].map(key));for(const r of before.rows[t])assert.ok(now.has(key(r)),t+' から '+key(r)+' が消えた')}else if(GROW.includes(t)){if(t==='wallets')continue;const now=new Set(after.rows[t]);for(const r of before.rows[t])assert.ok(now.has(r),t+' の前の行が変わった '+r)}else assert.deepEqual(after.rows[t],before.rows[t],t+' が変わった')}
  for(let i=0;i<3;i++){
   const me=(await n.api('/api/me',acc[i])).body,w=(await n.api('/api/wallet',acc[i])).body
   // 新しい版では、その日はじめて開くと「ログインの5万」が1回だけ入る。それ以外で残高は動かない
-  const add=await sql("select kind,amount,ref from wallet_transactions where player_id=$1 and id>(select max(id) from wallet_transactions where ref like 'prize:ev-old:%')",[ids[i]])
-  assert.ok(add.every(x=>x.kind==='login'),'ログイン以外の入金 '+JSON.stringify(add));assert.ok(add.length<=1)
+  const add=await sql("select kind,amount,ref from wallet_transactions where player_id=$1 and id>(select max(id) from wallet_transactions where ref like 'prize:ev-old:%' or ref='entry:ev-orphan')",[ids[i]])
+  // 新しい版で入るのは、ログインの5万(1日1回)と、止まった大会の参加費の払い戻し(1回だけ)だけ
+  assert.ok(add.every(x=>x.kind==='login'||(x.kind==='refund'&&i===2&&Number(x.amount)===20000)),'ほかの入金 '+JSON.stringify(add));assert.ok(add.filter(x=>x.kind==='login').length<=1);assert.equal(add.filter(x=>x.kind==='refund').length,i===2?1:0,'払い戻しは1回')
   assert.equal(w.chips,bal[i]+add.reduce((a,x)=>a+Number(x.amount),0),'残高 '+i)
   for(const x of meOld[i].inventory)assert.ok(me.inventory.includes(x),'持ち物 '+x)
   assert.deepEqual(me.equipment,meOld[i].equipment,'装備 '+i);assert.deepEqual(me.avatar,meOld[i].avatar,'アバター '+i)
@@ -74,7 +77,10 @@ const sql=async(q,a)=>{const c=new Client(DB);await c.connect();try{return (awai
  await sql("insert into season_clears(season_id,player_id,mission,source) values($1,$2,'test-1','answer'),($1,$2,'test-2','hands')",[sid,ids[0]])
  await sql("insert into purchases(transaction_id,store,environment,player_id,product_id,season_id,purchased_at,price) values('test-tx-1','apple','Sandbox',$1,'test.season',$2,now(),480)",[ids[1],sid])
  await sql("insert into daily_progress(player_id,day,hands,won,mode,last) values($1,'2026-12-26',3,true,false,'h1')",[ids[2]])
- const newRows=async()=>JSON.stringify(await sql("select (select json_agg(x order by mission) from season_clears x) a,(select json_agg(y) from purchases y) b,(select json_agg(z) from daily_progress z) c"))
+ await sql("insert into tickets(player_id,rarity,source) values($1,'RARE','login:2026-12:1')",[ids[0]])
+ await sql("insert into tourney_entries(event,player_id) values('ev-free-1',$1)",[ids[1]])
+ assert.deepEqual((await sql("select name from schema_migrations where name in ('006_tickets','007_tourney_entries') order by name")).map(x=>x.name),['006_tickets','007_tourney_entries'])
+ const newRows=async()=>JSON.stringify(await sql("select (select json_agg(x order by mission) from season_clears x) a,(select json_agg(y) from purchases y) b,(select json_agg(z) from daily_progress z) c,(select json_agg(json_build_object('p',player_id,'s',source)) from tickets) d,(select json_agg(json_build_object('e',event,'p',player_id)) from tourney_entries) e"))
  const keep=await newRows(),wNew=[];for(const t of acc)wNew.push((await n.api('/api/wallet',t)).body.chips)
  await n.kill()
  // 4) 元へ戻す: 古い版をそのまま同じDBで開けるか(新しい表と列は古い版から見えないだけで、邪魔にならない)
