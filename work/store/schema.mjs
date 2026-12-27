@@ -218,4 +218,6 @@ create table if not exists tourney_entries (
 );
 create index if not exists tourney_entries_player on tourney_entries(player_id, created_at);
 `],
+  // 種類ごとの1日の回数のため、どの種類の大会かも残す
+  ['007_tourney_entries_kind', `alter table tourney_entries add column if not exists kind text not null default '';`],
 ]

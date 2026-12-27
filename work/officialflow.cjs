@@ -15,7 +15,7 @@ const OLD={rows:[{size:3,buyIn:2e5,on:true,days:DAY,from:'00:00',to:'24:00'}]}
  for(let t of [null,acc[0],'x.y'])for(let b of [undefined,{op:'row',row},{op:'limit',limit:5}])assert([401,404].includes((await call(t,b)).status))
  assert(!(await api('/api/wallet',acc[0])).admin)
  await db.query('update players set is_admin=true where public_id=$1',[acc[5].split('.')[0]]);assert.equal((await api('/api/wallet',acc[5])).admin,true)
- let v=await call(acc[5]);assert.equal(v.rows.length,8);assert(v.rows.every(r=>r.base===null&&!r.open));assert.equal(v.limit,null);assert(v.missing.length>=2);let ask=v.ask.length
+ let v=await call(acc[5]);assert.equal(v.rows.length,8);assert(v.rows.every(r=>!r.open));assert.equal(v.rows.filter(r=>r.base).length,4);assert.equal(v.limit,3);assert(v.missing.length>=1);let ask=v.ask.length
  v=await op({op:'row',row});assert.equal(v.rows.find(r=>r.id==='k5').base,2e5);v=await op({op:'limit',limit:2});assert.equal(v.missing.length,ask);await wait(1500)
  if(ask){assert(!v.rows.some(r=>r.open));let l=await list();assert.deepEqual([l.list,l.soon],[[],[]])}
  for(let x of [{op:'row',row:{...row,size:6}},{op:'row',row:{...row,base:123}},{op:'row',row:{...row,days:[]}},{op:'row',row:{...row,from:'10:00',to:'09:00'}},{op:'row',row:{...row,id:'k77'}},{op:'limit',limit:999},{op:'add'},{}])assert.equal((await op(x)).status,400,JSON.stringify(x))
@@ -24,7 +24,7 @@ const OLD={rows:[{size:3,buyIn:2e5,on:true,days:DAY,from:'00:00',to:'24:00'}]}
  // 予定を DB から読む道も通すため、決まりだけを空にしたサーバーを使う
  let boot=async()=>{sv=await serve({env:{...env,NOIR_OFFICIAL_ASK:'none'}})};await boot()
  let bal=async i=>(await sv.api('/api/wallet',acc[i])).chips,join=(i,id='k5')=>sv.client({cmd:'join',id,rules:RULES,auth:acc[i]});for(let i=0;i<5;i++)await bal(i)
- await until(()=>find('k5'),20000,'保存した予定で開く');assert.equal((await list()).list.length,1,'基準額のない種類は出ない')
+ await until(()=>find('k5'),20000,'保存した予定で開く');{let l=await list(),none=v.rows.filter(r=>!r.base).map(r=>r.id);assert(![...l.list,...l.soon].some(x=>none.includes(x.id)),'基準額のない種類は出ない')}
  // 参加 → 通信が切れても席は残り、もう一度参加すると同じ席に戻る
  let p=await join(0);assert(!p.err,p.err);p.terminate();await wait(400);assert.equal((await find('k5')).entries,1);p=await join(0);assert(p.s&&!p.err,p.err);assert.equal(p.s.t.entries,1);assert.match((await join(0)).err,/すでに/)
  let q=await join(1);assert.equal((await call(acc[5])).rows.find(r=>r.id==='k5').waiting,2)
@@ -33,7 +33,7 @@ const OLD={rows:[{size:3,buyIn:2e5,on:true,days:DAY,from:'00:00',to:'24:00'}]}
  // お休みにすると閉じる
  p=await join(0);v=await op({op:'row',row:{...row,on:false}});assert.equal(v.rows.find(r=>r.id==='k5').on,false);await until(()=>p.err);assert.match(p.err,/始まりませんでした/);assert(!await find('k5'))
  // 種類を足す。予定は再起動しても残る
- v=await op({op:'row',row:{...row,id:undefined,size:3,base:1e6}});assert.equal(v.rows.at(-1).id,'k9');await op({op:'row',row});await sv.kill();await boot();await until(()=>find('k9'),20000);await until(()=>find('k5'),20000)
+ v=await op({op:'row',row:{...row,id:undefined,size:3,base:1e6,perDay:1}});assert.equal(v.rows.at(-1).id,'k9');assert.equal(v.rows.at(-1).perDay,1);{let d=(await sv.get('/tournaments/k9')).body;assert.equal(d.perDay,1)};await op({op:'row',row});await sv.kill();await boot();await until(()=>find('k9'),20000);await until(()=>find('k5'),20000)
  // 5人そろうと始まり、結果(目の番号・倍率・総額・順位)が記録に残る。大会1回ごとに別の番号になる
  let c=[];for(let i=0;i<5;i++)c.push(await join(i));assert(c.every(x=>x.s),c.map(x=>x.err).join());await until(()=>c[0].s.t.started,8000)
  let t=c[0].s.t,sp=t.spin,rec=async()=>(await db.query('select value from admin_settings where key=$1',['tourney:'+t.code])).rows[0]?.value;assert.equal(t.id,'k5');assert.notEqual(await until(async()=>(await find('k5'))?.code),t.code)

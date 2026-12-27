@@ -129,7 +129,7 @@ const MAX_ENTRIES=30
 // ブラインド表(詳細タブ)と、受付前の回の要約・詳細。形は Event の summary / detail と同じ
 const blindRows=(cfg,anteFrom,lateLevel)=>LEVELS.slice(0,24).map(L=>({level:L.level,sb:L.sb,bb:L.bb,ante:L.level>=anteFrom?L.ante:0,min:cfg.min,brk:cfg.breakEvery&&L.level%cfg.breakEvery===0?cfg.breakMin:0,late:L.level===lateLevel,color:L.chip}))
 // 運営の大会の、開く前の要約と詳細(official.mjs の soon の1つ)
-const plate=(id,size,base)=>({id,base,limit:official.plan.limit,kind:size+'人卓',about:FORM[size].min,split:splitTxt(size),trial:TRIAL?TRIAL_AI?2:1:0})
+const plate=(id,size,base)=>({id,base,limit:official.plan.limit,perDay:official.plan.rows.find(r=>r.id===id)?.perDay||null,kind:size+'人卓',about:FORM[size].min,split:splitTxt(size),trial:TRIAL?TRIAL_AI?2:1:0})
 const soonSummary=(o,now=Date.now())=>{let c=PRESETS[FORM[o.size].preset];return {code:o.id,name:titleOf(o.size),...plate(o.id,o.size,o.base),preset:FORM[o.size].preset,status:'soon',size:o.size,stack:c.stack,min:c.min,host:HOST,startAt:o.at,entries:0,left:0,max:o.size,anteFrom:1,lateLevel:0,lateMode:'preset',pool:0,itm:SPLIT[o.size].length}}
 const soonDetail=(o,now=Date.now())=>({...soonSummary(o,now),odds:odds(o.size,o.base),rows:blindRows(PRESETS[FORM[o.size].preset],1,0),players:[],places:[],prizes:[]})
 // 種類の番号(例 k3)→ 今受付中の卓、なければ次に開く回。開かない種類は「ない」と答える
@@ -198,9 +198,8 @@ class Event{
    if(!who?.pid)return send(c,{error:'NOIR 9 の大会は、ラウンジでアカウントを作ると無料で参加できます。'})
    if(entering.has(who.pid))return send(c,{error:'参加の手続き中です。少し待ってください。'})
    entering.add(who.pid)
-   let left=await official.left(who.pid,this).catch(()=>null).finally(()=>entering.delete(who.pid))
-   if(left===null)return send(c,{error:'参加の記録を確かめられませんでした。時間をおいてください。'})
-   if(left<=0)return send(c,{error:'今日出られる回数('+official.plan.limit+'回)が終わりました。毎日0時に新しくなります。'})
+   let why=await official.block(who.pid,this).catch(()=>'参加の記録を確かめられませんでした。時間をおいてください。').finally(()=>entering.delete(who.pid))
+   if(why)return send(c,{error:why})
    if(c.readyState!==1)return
    if(!events.has(this.code)||this.started||this.full())return send(c,{error:'席がうまりました。もう一度、一覧から選んでください。'})
   }
@@ -242,7 +241,7 @@ class Event{
  this.sync();return true
  }
  // 出た記録(1日の回数に数える)。失敗したら少し待ってやり直す
- enterRun(tries=1,pids=this.players().filter(p=>p.pid).map(p=>p.pid)){if(store)store.enterRun(this.code,pids).then(()=>{this.recorded=true}).catch(e=>{console.warn('NOIR entry',this.code,e.message);if(tries<10)setTimeout(()=>this.enterRun(tries+1,pids),5000*tries).unref()})}
+ enterRun(tries=1,pids=this.players().filter(p=>p.pid).map(p=>p.pid)){if(store)store.enterRun(this.code,this.id,pids).then(()=>{this.recorded=true}).catch(e=>{console.warn('NOIR entry',this.code,e.message);if(tries<10)setTimeout(()=>this.enterRun(tries+1,pids),5000*tries).unref()})}
  // 席を移す。移り先の席が敗退者のままなら、その人は結果画面へ
  seat(p,to,seat){
  let from=p.room;if(from)from.players=from.players.filter(q=>q!==p)

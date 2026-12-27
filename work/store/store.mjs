@@ -272,11 +272,11 @@ export class Store {
   }
 
   // NOIR 9 の大会(参加無料)に出た記録。始まった時に全員分を入れる(同じ大会は1人1件)
-  async enterRun(run, pids) { if (pids.length) await this.q('insert into tourney_entries(event,player_id) select $1,unnest($2::bigint[]) on conflict do nothing', [run, pids]) }
-  // 今日(日本時間)出た回数。途中で止まった大会は数えない
+  async enterRun(run, kind, pids) { if (pids.length) await this.q('insert into tourney_entries(event,kind,player_id) select $1,$2,unnest($3::bigint[]) on conflict do nothing', [run, kind, pids]) }
+  // 今日(日本時間)出た大会の種類を、出た回数だけ並べて返す。途中で止まった大会は数えない
   async runsToday(playerId, now = Date.now()) {
     const day = new Date(jstDay(now) + 'T00:00:00+09:00')
-    return (await this.q("select count(*)::int n from tourney_entries e where e.player_id=$1 and e.created_at>=$2 and not exists (select 1 from admin_settings a where a.key='tourney:'||e.event and a.value->>'state'='stopped')", [playerId, day])).rows[0].n
+    return (await this.q("select e.kind from tourney_entries e where e.player_id=$1 and e.created_at>=$2 and not exists (select 1 from admin_settings a where a.key='tourney:'||e.event and a.value->>'state'='stopped')", [playerId, day])).rows.map(r => r.kind)
   }
   // 起動時: 前のサーバーで始まったまま終わらなかった、参加無料の大会に「止まった」印を付ける。チップは動かさない
   async stopRuns(before = new Date()) { return (await this.q(`update admin_settings set value=value||'{"state":"stopped"}' where key like 'tourney:%' and value->>'free'='true' and value->>'state'='started' and updated_at<$1`, [before])).rowCount }

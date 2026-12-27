@@ -202,7 +202,7 @@ async function tourDetail(code,tab='info'){
  let body
  if(tab==='info')body='<p>'+badge(e.status)+'　<b>'+esc(e.kind)+'</b>　・　主催 '+esc(e.host)+'</p>'+trialTxt(e)
   +(can?'<p>'+seatDots(e)+'　'+(e.size-e.entries)+'席あいています。'+e.size+'人そろうと、すぐ始まります。'+(e.until?'<br>受付は '+untilTxt(e.until)+' まで。':'')+'</p>':e.status==='soon'?'<p>次の受付は '+dayTxt(e.startAt)+' '+hhmm(e.startAt)+' から。</p>':e.status==='over'?'<p>終了しました。</p>':'<p>レベル'+e.level+'　'+fmt(e.sb)+' / '+fmt(e.bb)+'　・　残り '+e.left+' / '+e.entries+'人</p>')
-  +'<p>参加　<b>無料</b>(保有チップが0でも参加できます)'+(e.limit?'　・　1日'+e.limit+'回まで':'')+'<br>賞金　<b>'+span(e.base)+'</b>(始まる時に、ルーレットで総額が決まります)<br>配り方　'+esc(e.split)+'</p>'
+  +'<p>参加　<b>無料</b>(保有チップが0でも参加できます)'+(e.perDay?'　・　この大会は1日'+e.perDay+'回まで':e.limit?'　・　1日'+e.limit+'回まで':'')+'<br>賞金　<b>'+span(e.base)+'</b>(始まる時に、ルーレットで総額が決まります)<br>配り方　'+esc(e.split)+'</p>'
   +'<p><small>目安 '+e.about+'分　・　全員 '+fmt(e.stack)+'点から　・　1レベル '+e.min+'分　・　途中からの参加と、負けたあとの再参加はありません</small></p>'
  else if(tab==='prize')body=(e.spin?'<p>この大会の総額　<b>'+chips(e.spin.total)+'</b>(×'+e.spin.m/10+')'+(e.spin.all&&e.size>3?'　<b>1位の総取り</b>':'')+'</p>':'')+oddsTable(e)
   +'<p>'+(e.size>3?'<b>10%の確率で1位の総取り</b>になり、表の総額を1位が全部もらいます。':'3人卓は、いつも1位の総取りです。')+'</p><p><small>席がそろい、受付を締めたあとに、サーバーが1回だけ決めます。基準額は '+chips(e.base)+' です。賞金は保有チップで、換金はできません。</small></p>'
@@ -230,7 +230,7 @@ async function adminTours(d,err=''){
  clearTimeout(listTimer)
  if(!d){dialog('<h2>運営メニュー</h2><p>読み込み中…</p>');d=await adminCall().catch(()=>({error:'通信できませんでした。'}))}
  if(!d.rows)return dialog('<h2>運営メニュー</h2><p>'+esc(d.error||'開けませんでした。')+'</p>')
- let cell=r=>'<button class="tcell '+(!r.on||!r.base?'off':r.open?'open':'soon')+'" data-row="'+r.id+'"><b>'+(r.base?'基準額 '+chips(r.base):'基準額 未設定')+'</b><small>'+(r.on?daysTxt(r.days)+' '+timeTxt(r):'お休み')+'</small>'+(r.waiting||r.playing?'<small>'+[r.waiting&&'待ち'+r.waiting+'人',r.playing&&'対戦中'+r.playing+'卓'].filter(Boolean).join('　')+'</small>':'')+'</button>',sizes=[...d.sizes].reverse()
+ let cell=r=>'<button class="tcell '+(!r.on||!r.base?'off':r.open?'open':'soon')+'" data-row="'+r.id+'"><b>'+(r.base?'基準額 '+chips(r.base):'基準額 未設定')+'</b><small>'+(r.on?daysTxt(r.days)+' '+timeTxt(r):'お休み')+(r.perDay?'　1日'+r.perDay+'回':'')+'</small>'+(r.waiting||r.playing?'<small>'+[r.waiting&&'待ち'+r.waiting+'人',r.playing&&'対戦中'+r.playing+'卓'].filter(Boolean).join('　')+'</small>':'')+'</button>',sizes=[...d.sizes].reverse()
  dialog('<h2>運営メニュー</h2>'+(err?'<p><b>'+esc(err)+'</b></p>':'')+(d.missing.length?'<div class="tmiss"><b>まだ大会は開きません。</b>決まっていない事:<ul>'+d.missing.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
  +'<p><small>押すと、基準額・曜日・時間を変えられます。基準額を決めた種類だけが開きます。明るい緑は、今受付中です。</small></p><div class="row fh"><label>1人が1日に出られる回数　<select id="flim">'+(d.limit===null?'<option value="" selected>未設定</option>':'')+[0,1,2,3,5,10,20].concat([0,1,2,3,5,10,20].includes(d.limit)||d.limit===null?[]:[d.limit]).sort((a,b)=>a-b).map(n=>'<option value="'+n+'"'+(n===d.limit?' selected':'')+'>'+(n?n+'回':'決まりなし')+'</option>').join('')+'</select></label></div>'
  +'<div class="tcols">'+sizes.map(n=>'<div><span class="th"><b>'+n+'人卓</b></span>'+d.rows.filter(r=>r.size===n).map(cell).join('')+'<button class="tadd" data-add="'+n+'">＋ 種類を足す</button></div>').join('')+'</div><button id="tpre">大会の決まりの文を見る</button><button id="tback">大会の一覧へ</button>')
@@ -242,15 +242,15 @@ async function adminTours(d,err=''){
 }
 function adminForm(d,r){
  let opt=(x,list)=>list.map(t=>'<option'+(t===x?' selected':'')+'>'+t+'</option>').join(''),hrs=Array.from({length:49},(_,i)=>String(i>>1).padStart(2,'0')+':'+(i%2?'30':'00'))
- let man=()=>{let v=$('fbase').value.replace(/[,，\s]/g,'');return v===''?null:Math.round(+v*1e4)},again=x=>adminForm(d,{...r,base:man(),...x})
- dialog('<h2>'+r.size+'人卓の大会　<small>'+(r.id?'':'新しい種類')+'</small></h2><div class="row fh"><label>賞金の基準額　<input id="fbase" inputmode="numeric" maxlength="7" value="'+(r.base?r.base/1e4:'')+'" placeholder="未設定"> 万チップ</label></div><p id="fspan"><small></small></p><div class="tabs">'+[...WEEK].map((w,i)=>'<button data-day="'+i+'"'+(r.days.includes(i)?' class="on"':'')+'>'+w+'</button>').join('')+'</div>'
+ let man=()=>{let v=$('fbase').value.replace(/[,，\s]/g,'');return v===''?null:Math.round(+v*1e4)},per=()=>+$('fper').value||null,again=x=>adminForm(d,{...r,base:man(),perDay:per(),...x})
+ dialog('<h2>'+r.size+'人卓の大会　<small>'+(r.id?'':'新しい種類')+'</small></h2><div class="row fh"><label>賞金の基準額　<input id="fbase" inputmode="numeric" maxlength="7" value="'+(r.base?r.base/1e4:'')+'" placeholder="未設定"> 万チップ</label><label>この大会だけの1日の回数　<select id="fper">'+[0,1,2,3,5].concat(r.perDay&&![1,2,3,5].includes(r.perDay)?[r.perDay]:[]).map(n=>'<option value="'+n+'"'+(n===(r.perDay||0)?' selected':'')+'>'+(n?n+'回':'なし')+'</option>').join('')+'</select></label></div><p id="fspan"><small></small></p><div class="tabs">'+[...WEEK].map((w,i)=>'<button data-day="'+i+'"'+(r.days.includes(i)?' class="on"':'')+'>'+w+'</button>').join('')+'</div>'
  +'<div class="row fh"><label>何時から　<select id="ffrom">'+opt(r.from,hrs.slice(0,-1))+'</select></label><label>何時まで　<select id="fto">'+opt(r.to,hrs.slice(1))+'</select></label><button id="fon">この種類　'+(r.on?'開いている':'お休み')+'</button></div>'
  +(r.waiting?'<p><small>今、'+r.waiting+'人が待っています。基準額を変えるか閉じると、受付をやり直します。</small></p>':'')+'<button id="fok" class="gold">保存する</button><button id="fno">戻る</button>')
  let show=()=>{let b=man();$('fspan').firstChild.textContent=b===null?'空のままなら、この種類は開きません。':b>=d.base.min&&b<=d.base.max&&b%d.base.step===0?'賞金の総額は '+span(b)+'、平均 '+chips(b):'10万単位で、'+chips(d.base.min)+'から'+chips(d.base.max)+'までです。'};show();$('fbase').oninput=show
  modal.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{let x=+b.dataset.day;again({days:r.days.includes(x)?r.days.filter(y=>y!==x):[...r.days,x].sort()})})
  $('ffrom').onchange=()=>{r.from=$('ffrom').value};$('fto').onchange=()=>{r.to=$('fto').value};$('fon').onclick=()=>again({on:!r.on})
  $('fno').onclick=()=>adminTours(d)
- $('fok').onclick=async()=>{let row={id:r.id,size:r.size,base:man(),on:r.on,days:r.days,from:r.from,to:r.to},x=await adminCall({op:'row',row}).catch(()=>({error:'通信できませんでした。'}));adminTours(x.rows?x:d,x.error)}
+ $('fok').onclick=async()=>{let row={id:r.id,size:r.size,base:man(),perDay:per(),on:r.on,days:r.days,from:r.from,to:r.to},x=await adminCall({op:'row',row}).catch(()=>({error:'通信できませんでした。'}));adminTours(x.rows?x:d,x.error)}
 }
 $('tour').onclick=tourList
 const mmss=ms=>{let t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
