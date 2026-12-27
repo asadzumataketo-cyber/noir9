@@ -72,7 +72,10 @@ const row=(id,size,base)=>({id,size,base,days:[0,1,2,3,4,5,6],from:'00:00',to:'2
   let runs2=await Promise.all([st.stopRuns({sec:90}),st.stopRuns({sec:90}),st.stopRuns({sec:90})]);assert.equal(runs2.flatMap(r=>r.paid).length,3,'同時に3回呼んでも1回ずつ');assert(runs2.every(r=>r.left===1))
   assert.deepEqual(gain(await all(sv),b0),[4e6+35e4,4e6+65e4,2e6,0,5e5,5e5]);assert.equal((await val('TEND')).state,'done');assert.equal((await val('T9')).state,'stopped')
   await st.markRun('T9',{...V});assert.equal((await val('T9')).state,'stopped','配り終えた記録は戻らない');await old('TLIVE');assert.equal((await st.stopRuns({sec:90,live:['TLIVE']})).paid.length,0,'自分が動かしている大会は見ない')
-  assert.equal((await st.stopRuns({sec:90})).paid.length,1);assert.deepEqual(await st.stopRuns({sec:90}),{paid:[],left:0});await st.close()}
+  assert.equal((await st.stopRuns({sec:90})).paid.length,1);assert.deepEqual(await st.stopRuns({sec:90}),{paid:[],left:0});
+  // 同じ人たちの財布を逆の順に持つ大会を、3つの処理で同時に配る: 待ち合って止まらず、1回ずつ入る
+  b0=await all(sv);for(let i=0;i<30;i++)await st.startRun('TD'+i,'k1',pid.slice(0,2),{...V,size:3,total:2e5,prizes:[2e5],alive:i%2?[pid[0],pid[1]]:[pid[1],pid[0]]});await db.query("update admin_settings set updated_at=now()-interval '5 minutes' where key like 'tourney:TD%'")
+  assert.equal((await Promise.all([0,1,2].map(()=>st.stopRuns({sec:90})))).flatMap(r=>r.paid).length,30);assert.deepEqual(gain(await all(sv),b0),[3e6,3e6,0,0,0,0]);await st.close()}
  // 退会すると、大会の記録も消える
  let g=await sv.api('/api/account/delete',acc[2],{confirm:'退会する'});assert(!g.error,g.error);assert.equal(await runs(2),0)
  await sv.kill();await db.end();console.log('PASS prizetest');process.exit(0)

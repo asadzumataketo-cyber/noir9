@@ -249,7 +249,8 @@ export class Store {
     const run = async c => {
       const m = await c.query('insert into tourney_settlements(event,pool,entries) values($1,$2,$3) on conflict do nothing returning event', [event, pool, entries])
       if (!m.rowCount) return false
-      for (const x of payouts) {
+      // 財布は番号の順に押さえる(2つの大会を同時に配っても、互いに待ち合って止まらない)
+      for (const x of [...payouts].sort((a, b) => Number(a.playerId) - Number(b.playerId))) {
         await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [x.playerId])
         const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [x.playerId])).rows[0].chips)
         const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,$4,$5,$6) on conflict do nothing returning id', [x.playerId, x.amount, chips + x.amount, 'prize', 't:' + event + ':prize:' + x.place, event])
@@ -294,6 +295,7 @@ export class Store {
     const open = (await this.q(`select key,${old} as old from admin_settings a where key like 'tourney:%' and value->>'free'='true' and value->>'state' in ('started','done') and not key=any($1::text[])
       and (value->>'state'='started' or not exists (select 1 from tourney_settlements s where s.event=substr(a.key,9)))`, [keys, sec])).rows
     const paid = []
+    let left = open.filter(x => !x.old).length
     for (const { key } of open.filter(x => x.old)) await this.tx(async c => {
       const v = (await c.query(`select value from admin_settings where key=$1 and ${old} and value->>'state'<>'stopped' for update skip locked`, [key, sec])).rows[0]?.value, run = key.slice(8)
       if (!v) return
@@ -302,8 +304,8 @@ export class Store {
       const now = await this.settle(run, v.total || 0, pids.length, list, c)
       await c.query('update admin_settings set value=value||$2::jsonb where key=$1', [key, JSON.stringify(now && alive.length ? { state: 'stopped', paid: list.map(x => ({ pid: x.playerId, amount: x.amount, place: x.place })) } : { state: 'done' })])
       if (now) paid.push({ run, list })
-    })
-    return { paid, left: open.filter(x => !x.old).length }
+    }).catch(e => { left++; console.warn('NOIR 止まった大会の賞金', key, e.message) })   // 1つが失敗しても、ほかの大会は配る。失敗した分は次の見直しで
+    return { paid, left }
   }
 
   // 運営の設定(admin_settings)。大会の予定表に使う
