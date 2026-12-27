@@ -1,3 +1,4 @@
+import {motionTracks} from './avatar/seated-clips.mjs'
 import {clearRail} from './geki/three/rail.mjs'
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1})
 import * as T from 'three'
@@ -15,13 +16,17 @@ const original=Object.values(b).map(o=>o.quaternion.clone())
 for(const side of [-1,1]) for(const kind of ['think','back','elbow','tap','upright']){
   const finger=b['mixamorig'+(side===1?'Left':'Right')+'HandIndex4']
   let low,high
-  rig.motion={kind,side,start:0,end:4000,phase:1}
-  for(const t of [0,500,1030,1200,1800,3200,4000]){
+  const {duration,tracks}=motionTracks(kind,side)
+  const end=duration*1000
+  for(const track of tracks) assert.ok(b[track.name],track.name)
+  rig.motion={kind,side,start:0,end,phase:1}
+  for(const t of [...Array.from({length:Math.round(duration*30)},(_,i)=>i*1000/30),end]){
     rig.keep=[]
     const fingers=seated(rig,t)
+    if(t===end) assert.equal(rig.keep.length,0)
     clearRail(b,()=>({fix:0,pinch:0,busy:0}),bone=>{if(!rig.keep.some(x=>x[0]===bone)) rig.keep.push([bone,bone.quaternion.clone()])},{})
     fingers?.()
-    if(t===1030) low=finger.getWorldPosition(new T.Vector3()).y
+    if(Math.abs(t-1030)<5) low=finger.getWorldPosition(new T.Vector3()).y
     if(t===1200) high=finger.getWorldPosition(new T.Vector3()).y
     if(t===1800&&kind==="think") assert.ok(finger.getWorldPosition(new T.Vector3()).distanceTo(b.mixamorigHead.getWorldPosition(new T.Vector3()))<1.1)
     if(t===1800) assert.ok(rig.keep.length>=3)

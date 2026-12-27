@@ -1,3 +1,4 @@
+import {motionTracks} from './seated-clips.mjs'
 import { Vector3, Quaternion, MathUtils } from 'three'
 import { sit } from '../geki/three/rail.mjs'
 
@@ -21,25 +22,42 @@ export function seated(r, now) {
   const m = r.motion
   if (!m || now < m.start) return
   if (now >= m.end) { r.motion = null; return }
-  if (r.act || r.p.now !== 'Idle') { m.start = now; return }
+  if (r.act || r.p.now !== 'Idle') {
+    if (m.started) r.motion=null
+    else { m.end+=now-m.start; m.start=now }
+    return
+  }
+  m.started=true
   const t = (now - m.start)/1000
   const w = ease(t/.78) * ease((m.end-now)/950)
   const {root,bones:b} = r.p, side = m.side
-  const tilt = {back:-.19, think:.21, elbow:.14, tap:.045, upright:-.075}[m.kind]
-  const breath = .009*Math.sin(t*1.65 + m.phase)
-  for (const [name, share] of [['Spine',.55],['Spine1',.3],['Spine2',.15]]) {
-    const bone = b['mixamorig'+name]
-    if (!bone) continue
-    const axis = new Vector3(1,0,m.kind==='think' ? -.28*side : 0).normalize()
-      .applyQuaternion(root.getWorldQuaternion(new Quaternion()))
-      .applyQuaternion(bone.parent.getWorldQuaternion(new Quaternion()).invert())
+  const clip=motionTracks(m.kind,side)
+  const basis=new Quaternion(),delta=new Quaternion(),inverse=new Quaternion()
+  const world=root.getWorldQuaternion(new Quaternion())
+  for(const {name,sample} of clip.tracks){
+    const bone=b[name]
+    if(!bone) continue
     save(r,bone)
-    bone.quaternion.premultiply(new Quaternion().setFromAxisAngle(axis,(tilt+breath)*share*w))
+    basis.copy(bone.parent.getWorldQuaternion(inverse)).invert().multiply(world)
+    delta.fromArray(sample.evaluate(t)).normalize()
+    if(name==='mixamorigSpine') delta.multiply(inverse.setFromAxisAngle(new Vector3(1,0,0),.009*Math.sin(t*1.65+m.phase)*w))
+    inverse.copy(basis).invert()
+    bone.quaternion.premultiply(basis.multiply(delta).multiply(inverse))
+  }
+  if(m.kind==='elbow'){
+    for(const [sign,prefix] of [[1,'mixamorigLeft'],[-1,'mixamorigRight']]){
+      const fore=b[prefix+'ForeArm'], wrist=b[prefix+'Hand']
+      if(!fore || !wrist) continue
+      const goal=root.localToWorld(new Vector3(sign*.135,.80,.385))
+      goal.y=Math.max(.16,sit(goal.x,goal.z,.155))
+      point(r,fore,wrist,goal,w)
+      point(r,wrist,b[prefix+'HandMiddle4'],root.localToWorld(new Vector3(sign*.075,.755,.54)),w)
+    }
   }
   const pre = 'mixamorig'+(side>0?'Left':'Right')
   const arm=b[pre+'Arm'], elbow=b[pre+'ForeArm'], hand=b[pre+'Hand']
   if (!arm || !elbow || !hand) return
-  if (m.kind==='think' || m.kind==='elbow') {
+  if (m.kind==='think') {
     const target=root.localToWorld(new Vector3(side*.21,.85,.19))
     target.y=Math.max(.19,sit(target.x,target.z,.19))
     point(r,arm,elbow,target,w)

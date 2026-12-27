@@ -1,3 +1,4 @@
+import { motionTracks } from './seated-clips.mjs'
 import { seated } from './seated.mjs'
 // 卓に座る対戦相手を本人の NOIR9-Rig(骨格つきキャラ)にする。読み込みと着せ替えはラウンジの共通部品 noir-rig.mjs をそのまま使う。
 // 置き場所: NOIR-Nine の対戦相手(noir-guests.glb の Guest 01〜08)と同じ位置・向き。椅子は会場のもの。
@@ -177,7 +178,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     const r=rigs[k]
     if (!r?.p.root.visible || !gazeOn()) return
     const start=performance.now()+delay+180*rnd(k,7)
-    const end=start+(kind==='think'?5200:kind==='tap'?3000:3700)
+    const end=start+motionTracks(kind,k%2?1:-1).duration*1000
     r.motion={kind,start,end,side:k%2?1:-1,phase:k*1.7}
     kick()
   }
@@ -190,7 +191,9 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   function turn(r, k, dt, now) {
     const g = r.g; if (!g) return; if (g.next && now >= g.next.t) { g.ty = g.next.y; g.tp = g.next.p; g.next = null }
     if (g.ty != null) { const e = 1 - Math.exp(-Math.min(dt, .1) / (.13 + rnd(k, 1) * .09)); g.y += (g.ty - g.y) * e; g.p += (g.tp - g.p) * e }
-    const w = r.act ? .45 : 1, roll = (rnd(k, 2) - .5) * .1; r.keep ??= []
+    const thinking=r.motion?.kind==='think' && now>=r.motion.start
+    const contact=thinking ? T.MathUtils.smoothstep(Math.min(now-r.motion.start,r.motion.end-now),0,950) : 0
+    const w = r.act ? .45 : 1-.8*contact, roll = (rnd(k, 2) - .5) * .1; r.keep ??= []
     for (const [name, m] of [['mixamorigNeck', .38], ['mixamorigHead', .62]]) {
       const b = r.p.bones[name]; if (!b) continue; if (!r.keep.some(x => x[0] === b)) r.keep.push([b, b.quaternion.clone()])
       b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(gp); rq.copy(r.p.root.quaternion)
