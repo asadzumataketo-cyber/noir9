@@ -21,7 +21,7 @@ export const DEFAULT=[
  {id:'k4',size:3,days:[0,6],from:'20:00',to:'24:00'},
  {id:'k5',size:5,base:5e5,days:ALLDAY,from:'20:00',to:'24:00'},
  {id:'k6',size:5,days:[0,5,6],from:'20:00',to:'24:00'},
- {id:'k7',size:9,base:1e7,days:[0,6],from:'21:00',to:'23:00'},
+ {id:'k7',size:9,base:1e7,days:[0,6],from:'21:00',to:'23:00',perDay:1},
  {id:'k8',size:9,base:9e5,days:[1,2,3,4,5],from:'21:00',to:'23:00'},
 ].map(r=>({base:null,...r}))
 export const PER_DAY=3   // 1人が1日に出られる回数(全部の大会の合計)。本人 2026-12-26「3回」

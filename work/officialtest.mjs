@@ -24,7 +24,7 @@ const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
  assert.deepEqual(share(1000000,[100/3,100/3,100/3]),[340000,330000,330000])
 }
 { // 予定: 曜日と時刻は日本時間。終日は切れ目なく開く。基準額がなければ開かない
- let p=cleanPlan(null);assert.equal(p.limit,3);assert.equal(p.rows.length,8);assert.deepEqual(p.rows.filter(r=>r.base).map(r=>[r.size,r.base,r.days.length]),[[3,3e5,7],[5,5e5,7],[9,1e7,2],[9,9e5,5]],'本人が決めた基準額');assert(!hours({...p.rows[0],base:null},at('2027-01-03T21:30')).open);assert.equal(new Set(p.rows.map(r=>r.id)).size,8)
+ let p=cleanPlan(null);assert.equal(p.limit,3);assert.deepEqual(p.rows.filter(r=>r.perDay).map(r=>[r.id,r.size,r.base,r.perDay]),[['k7',9,1e7,1]],'土日の1,000万だけ1日1回');assert.equal(p.rows.length,8);assert.deepEqual(p.rows.filter(r=>r.base).map(r=>[r.size,r.base,r.days.length]),[[3,3e5,7],[5,5e5,7],[9,1e7,2],[9,9e5,5]],'本人が決めた基準額');assert(!hours({...p.rows[0],base:null},at('2027-01-03T21:30')).open);assert.equal(new Set(p.rows.map(r=>r.id)).size,8)
  let r=k=>({...p.rows.find(r=>r.id===k),base:1e6})
  assert(hours(r('k1'),at('2026-12-28T04:00')).open);assert.equal(hours(r('k1'),at('2026-12-28T23:59')).until,null)
  let h=hours(r('k3'),at('2026-12-28T19:59'));assert(!h.open);assert.equal(h.next,at('2026-12-28T20:00'))
