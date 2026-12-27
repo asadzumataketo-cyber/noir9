@@ -24,14 +24,14 @@ const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
  assert.deepEqual(share(1000000,[100/3,100/3,100/3]),[340000,330000,330000])
 }
 { // 予定: 曜日と時刻は日本時間。終日は切れ目なく開く。基準額がなければ開かない
- let p=cleanPlan(null);assert.equal(p.limit,null);assert.equal(p.rows.length,8);assert(p.rows.every(r=>r.base===null&&!hours(r,at('2027-01-03T21:30')).open));assert.equal(new Set(p.rows.map(r=>r.id)).size,8)
+ let p=cleanPlan(null);assert.equal(p.limit,3);assert.deepEqual(p.rows.filter(r=>r.perDay).map(r=>[r.id,r.size,r.base,r.perDay]),[['k7',9,1e7,1]],'土日の1,000万だけ1日1回');assert.equal(p.rows.length,8);assert.deepEqual(p.rows.filter(r=>r.base).map(r=>[r.size,r.base,r.days.length]),[[3,3e5,7],[5,5e5,7],[9,1e7,2],[9,9e5,5]],'本人が決めた基準額');assert(!hours({...p.rows[0],base:null},at('2027-01-03T21:30')).open);assert.equal(new Set(p.rows.map(r=>r.id)).size,8)
  let r=k=>({...p.rows.find(r=>r.id===k),base:1e6})
  assert(hours(r('k1'),at('2026-12-28T04:00')).open);assert.equal(hours(r('k1'),at('2026-12-28T23:59')).until,null)
  let h=hours(r('k3'),at('2026-12-28T19:59'));assert(!h.open);assert.equal(h.next,at('2026-12-28T20:00'))
  h=hours(r('k3'),at('2026-12-28T20:00'));assert(h.open);assert.equal(h.until,at('2026-12-29T00:00'));assert(!hours(r('k3'),at('2026-12-29T00:00')).open)
- assert.equal(hours(r('k8'),at('2026-12-28T12:00')).next,at('2027-01-03T21:00'));assert.equal(hours({...r('k8'),on:false},at('2027-01-03T21:30')).open,false)
+ assert.equal(hours(r('k7'),at('2026-12-28T12:00')).next,at('2027-01-02T21:00'));assert.equal(hours({...r('k7'),on:false},at('2027-01-03T21:30')).open,false)
  assert.equal(hours({...DEFAULT[0],base:1e6,on:true,days:[6,0]},at('2026-12-26T10:00')).until,at('2026-12-28T00:00'),'土日の終日は続けて開く')
- for(let bad of [{size:6},{size:2},{base:123},{base:0},{base:-1e5},{base:1.5e5+1},{base:2e9},{base:'1000000'},{id:'x'},{id:'k0'},{id:null},{days:[]},{days:[7]},{from:'24:00'},{from:'9:00'},{to:'24:01'},{from:'20:00',to:'20:00'}])assert.equal(cleanRow({...DEFAULT[0],...bad}),null,JSON.stringify(bad))
+ for(let bad of [{size:6},{size:2},{base:123},{base:0},{base:-1e5},{base:1.5e5+1},{base:2e9},{base:'1000000'},{perDay:0},{perDay:1.5},{perDay:99},{id:'x'},{id:'k0'},{id:null},{days:[]},{days:[7]},{from:'24:00'},{from:'9:00'},{to:'24:01'},{from:'20:00',to:'20:00'}])assert.equal(cleanRow({...DEFAULT[0],...bad}),null,JSON.stringify(bad))
  assert.equal(cleanPlan({rows:[DEFAULT[0],{...DEFAULT[0],on:false}]}).rows.length,1)
 }
 // 作り物の大会と保存先で、時計を進める
@@ -43,8 +43,9 @@ const PLAN=(over={},limit=3)=>({limit,rows:DEFAULT.map((r,i)=>({...r,base:(i+1)*
 const boot=async(store,{plan=PLAN(),ask=[]}={})=>{if(plan&&!store.kv.has('tourney_plan_free'))store.kv.set('tourney_plan_free',plan);let f=new Official({make:o=>new Ev(o),store,ask});await f.load();return f}
 { // 決まっていない事が1つでもあれば、開かず、これからの一覧にも出ない
  let t=at('2027-01-03T21:30'),n=Ev.all.length
- for(let o of [{ask:['x']},{plan:PLAN({},null)},{plan:null}]){let f=await boot(mem(),o);f.tick(t);assert.equal(f.open.size,0);assert.deepEqual(f.soon(t),[]);assert(o.plan===null||f.missing().length===1)}
- let f=new Official({make:o=>new Ev(o),store:mem()});await f.load();f.tick(t);assert.equal(f.open.size,0);assert(f.missing().length>=2,'最初は未定が残っている');assert.equal(Ev.all.length,n)
+ for(let o of [{ask:['x']},{plan:PLAN({},null)}]){let f=await boot(mem(),o);f.tick(t);assert.equal(f.open.size,0);assert.deepEqual(f.soon(t),[]);assert.equal(f.missing().length,1)}
+ {let f=await boot(mem(),{plan:null});f.tick(t);assert.deepEqual([...f.open.values()].map(e=>[e.size,e.base]),[[3,3e5],[5,5e5],[9,1e7]],'決まりがそろえば、本人の決めた額で開く');for(let e of f.open.values())e.close();Ev.all.length=n}
+ let f=new Official({make:o=>new Ev(o),store:mem()});await f.load();f.tick(t);assert.equal(f.open.size,0);assert(f.missing().length>=1,'最初は未定が残っている');assert.equal(Ev.all.length,n)
  assert.equal(undecided().length,rules().filter(r=>!r.ok).length);assert(rules({size:9,limit:2}).some(r=>r.text.includes(APPLE)));for(let k of ['host','who','rank','prize','stop'])assert(rules().some(r=>r.key===k&&r.text.length))
 }
 let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(now)}
@@ -71,9 +72,10 @@ let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(n
  for(let x of [{op:'row',row:{...base,id:'k1',size:4,base:1e6}},{op:'row',row:{...base,id:'k99',base:1e6}},{op:'x'},{op:'limit',limit:-1},{op:'limit'},{op:'row'}])assert((await f.admin(x)).error,JSON.stringify(x))
  let g=await boot(st);g.tick(now);assert(g.open.has('k9')&&!g.open.has('k2')&&!g.open.has('k1'));assert.equal(g.plan.limit,0);assert.deepEqual(st.kv.get('tourney_schedule'),{old:1})
 }
-{ // 1日の回数: 記録した分と、ほかの種類で待っている席と、記録前の大会を数える
- let st=mem();st.runsToday=async()=>1;let f=await boot(st,{plan:PLAN({},3)});f.tick(now);let e=f.open.get('k1');assert.equal(await f.left(7,e),2)
- f.open.get('k2').players=()=>[{pid:7}];assert.equal(await f.left(7,e),1);f.live.add({players:()=>[{pid:7}]});assert.equal(await f.left(7,e),0);assert.equal(await f.left(8,e),2);f.plan.limit=0;assert.equal(await f.left(7,e),Infinity)
+{ // 1日の回数: 記録した分と、ほかの種類で待っている席と、記録前の大会を数える。種類ごとの回数もある
+ let st=mem();st.runsToday=async()=>['k1'];let f=await boot(st,{plan:PLAN({k2:{perDay:1}},3)});f.tick(now);let e=f.open.get('k1'),two=f.open.get('k2');assert.equal(await f.block(7,e),null)
+ two.players=()=>[{pid:7}];assert.equal(await f.block(7,e),null);f.live.add({id:'k2',players:()=>[{pid:7}]});assert.match(await f.block(7,e),/回数\(3回\)/);assert.equal(await f.block(8,e),null)
+ two.players=()=>[];assert.equal(await f.block(7,e),null);assert.match(await f.block(7,two),/この大会に.*1回/);f.plan.limit=0;assert.equal(await f.block(7,e),null);assert.match(await f.block(7,two),/この大会に/)
 }
 { // 予定を読めるまでは何も開かない
  let f=new Official({make:o=>new Ev(o),store:{setting:async()=>{throw Error('down')}}});await assert.rejects(f.load());f.tick(now);assert.equal(f.open.size,0);assert.deepEqual(f.soon(now),[]);assert((await f.admin({op:'row'})).error)

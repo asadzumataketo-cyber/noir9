@@ -12,18 +12,19 @@ export const FORM={3:{preset:'hyper',min:20},5:{preset:'hyper',min:30},9:{preset
 const MIN=60000,DAY=864e5,JST=9*3600e3
 // 終わった卓は5分後に片付ける。1週間先までの予定を一覧に出す
 export const RULES={keep:5*MIN,ahead:7*DAY}
-// 最初の8種類の人数と時間(本人が 2026-12-26 に「8種類で入れる」)。基準額は本人が決めるまで空(null)。days は 0=日 〜 6=土、時刻は日本時間(to は 24:00 まで)
+// 最初の8種類の人数と時間(本人が 2026-12-26 に「8種類で入れる」)。基準額(base)は本人が 2026-12-26 に案4: 3人卓30万、5人卓50万、9人卓90万、土日の9人卓だけ1,000万。人数と基準額が同じ種類が並ばないように、残りの4種類は空(null)で閉じておく。9人卓90万は平日。days は 0=日 〜 6=土、時刻は日本時間(to は 24:00 まで)
 const ALLDAY=[0,1,2,3,4,5,6]
 export const DEFAULT=[
- {id:'k1',size:3,days:ALLDAY,from:'00:00',to:'24:00'},
+ {id:'k1',size:3,base:3e5,days:ALLDAY,from:'00:00',to:'24:00'},
  {id:'k2',size:3,days:ALLDAY,from:'00:00',to:'24:00'},
  {id:'k3',size:3,days:ALLDAY,from:'20:00',to:'24:00'},
  {id:'k4',size:3,days:[0,6],from:'20:00',to:'24:00'},
- {id:'k5',size:5,days:ALLDAY,from:'20:00',to:'24:00'},
+ {id:'k5',size:5,base:5e5,days:ALLDAY,from:'20:00',to:'24:00'},
  {id:'k6',size:5,days:[0,5,6],from:'20:00',to:'24:00'},
- {id:'k7',size:9,days:[0,6],from:'21:00',to:'23:00'},
- {id:'k8',size:9,days:[0],from:'21:00',to:'23:00'},
+ {id:'k7',size:9,base:1e7,days:[0,6],from:'21:00',to:'23:00',perDay:1},
+ {id:'k8',size:9,base:9e5,days:[1,2,3,4,5],from:'21:00',to:'23:00'},
 ].map(r=>({base:null,...r}))
+export const PER_DAY=3   // 1人が1日に出られる回数(全部の大会の合計)。本人 2026-12-26「3回」
 export const isId=x=>typeof x==='string'&&/^k[1-9]\d{0,3}$/.test(x)
 const mins=t=>{let m=/^([01]\d|2[0-4]):([0-5]\d)$/.exec(t||'');return m&&+m[1]*60+ +m[2]<=1440?+m[1]*60+ +m[2]:-1}
 // 入力の確かめ。おかしければ null
@@ -32,12 +33,13 @@ export function cleanRow(r){
  if(!r||typeof r!=='object'||!isId(r.id)||!SIZES.includes(r.size)||base!==null&&!(Number.isInteger(base)&&base>=BASE.min&&base<=BASE.max&&base%BASE.step===0))return null
  let days=Array.isArray(r.days)?[...new Set(r.days)].sort():[],a=mins(r.from),b=mins(r.to)
  if(!days.length||!days.every(d=>Number.isInteger(d)&&d>=0&&d<=6)||a<0||b<=a)return null
- return {id:r.id,size:r.size,base,on:r.on!==false,days,from:r.from,to:r.to}
+ let perDay=r.perDay??null;if(perDay!==null&&!(Number.isInteger(perDay)&&perDay>0&&perDay<=LIMIT))return null
+ return {id:r.id,size:r.size,base,perDay,on:r.on!==false,days,from:r.from,to:r.to}
 }
 export function cleanPlan(p){
  let map=new Map()
  for(let r of (Array.isArray(p?.rows)?p.rows:DEFAULT).map(cleanRow))if(r)map.set(r.id,r)
- let n=p?.limit;return {limit:Number.isInteger(n)&&n>=0&&n<=LIMIT?n:null,rows:[...map.values()].slice(0,MAX_ROWS)}
+ let n=p?.limit===undefined?PER_DAY:p.limit;return {limit:Number.isInteger(n)&&n>=0&&n<=LIMIT?n:null,rows:[...map.values()].slice(0,MAX_ROWS)}
 }
 // その種類が now に開いていれば閉まる時刻、閉じていれば次に開く時刻(1週間先まで。なければ null)
 export function hours(r,now){
@@ -94,12 +96,15 @@ export class Official{
   if(!this.ready)return []
   return this.plan.rows.map(r=>({r,...this.hours(r,now)})).filter(t=>!t.open&&t.next&&t.next<=now+this.R.ahead).map(({r,next})=>({id:r.id,size:r.size,base:r.base,at:next})).sort((a,b)=>a.at-b.at||a.base-b.base)
  }
- // 今日あと何回出られるか。始まった大会(保存先の記録)と、ほかの種類で始まるのを待っている席を数える。決まりなしは Infinity
- async left(pid,ev,now=Date.now()){
-  if(!this.plan.limit)return Infinity
-  let wait=[...this.open.values()].filter(e=>e!==ev&&!e.started&&e.players().some(p=>p.pid===pid&&!p.left)).length
-  let fresh=[...this.live].filter(e=>!e.recorded&&e.players().some(p=>p.pid===pid)).length   // 始まったばかりで、まだ記録していない大会
-  return this.plan.limit-wait-fresh-await this.store.runsToday(pid,now)
+ // 今日もう出られない時の理由(出られるなら null)。全部の大会の回数(limit)と、種類ごとの回数(perDay、決めた種類だけ)の両方を見る。
+ // 数えるのは、始まった大会(保存先の記録)、始まったばかりでまだ記録していない大会、ほかの種類で待っている席
+ async block(pid,ev,now=Date.now()){
+  let all=this.plan.limit,one=this.plan.rows.find(r=>r.id===ev.id)?.perDay;if(!all&&!one)return null
+  let sits=e=>e.players().some(p=>p.pid===pid&&!p.left)
+  let ids=[...await this.store.runsToday(pid,now),...[...this.live].filter(e=>!e.recorded&&e.players().some(p=>p.pid===pid)).map(e=>e.id),...[...this.open.values()].filter(e=>e!==ev&&!e.started&&sits(e)).map(e=>e.id)]
+  if(all&&ids.length>=all)return '今日出られる回数('+all+'回)が終わりました。毎日0時に新しくなります。'
+  if(one&&ids.filter(x=>x===ev.id).length>=one)return 'この大会に今日出られる回数('+one+'回)が終わりました。毎日0時に新しくなります。'
+  return null
  }
  // ここから下は運営のアカウントだけ(確かめるのは api.mjs)
  view(now=Date.now()){

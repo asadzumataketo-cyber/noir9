@@ -25,11 +25,10 @@ export async function restore() {
 // 前に途中で切れた購入を、開いた時に届け直す
 export async function resume() { const P = plug('NativePurchases'); if (!P || !LS.noirToken) return false; try { const { purchases } = await P.getPurchases({ productType: 'inapp' }); let ok = false; for (const t of purchases) if (t.jwsRepresentation && (await hand(t)).fresh) ok = true; return ok } catch { return false } }
 
-export const canApple = () => !!plug('AppleSignIn')
+export const canApple = () => window.Capacitor?.getPlatform?.() === 'ios' && !!plug('AppleSignIn')?.signIn
 // mode: 'link' 今のアカウントを守る / 'login' 前のアカウントに戻る
-export async function apple(mode) {
-  const nonce = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('')
-  let r; try { r = await plug('AppleSignIn').signIn({ nonce, scopes: [] }) } catch (e) { return { cancel: true } }
-  const j = await post('apple/' + mode, { token: r.idToken, nonce }); if (j.token) LS.noirToken = j.token; return j
+import { authenticate } from '../account/session.mjs'
+export function apple(mode) {
+  return authenticate({ plugin: plug('AppleSignIn'), mode, post })
 }
 export async function leave() { const r = await post('account/delete', { confirm: '退会する' }); if (r.ok) for (const k of ['noirToken', 'noirGear', 'noirTrial']) delete LS[k]; return r }

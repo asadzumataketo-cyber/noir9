@@ -32,8 +32,7 @@ function draw() {
   $('lv').textContent = L
   $('next').innerHTML = L >= 50 ? '<b>全部の段階を<br>終えました</b>' : `あと${first.level - L}段階で<br><b>${first.chips ? man(first.chips) + 'チップ' : esc(short(first)) + (coin?.level === first.level ? 'と' + man(coin.chips) : '')}</b>`
   $('pips').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${L >= 50 || i < L % 5 ? 'on' : ''}"></i>`).join('')
-  const today = me.open - L
-  $('hands').textContent = L >= 50 || S.season.state !== 'open' ? '' : today > 0 ? `今日はあと${today}段階　卓で${3 - me.carry % 3}回遊んでも進む` : '今日の分は終わり。明日また2段階開きます'
+  $('hands').textContent = L >= 50 || S.season.state !== 'open' ? '' : `課題を1つ解くか、卓であと${3 - me.carry % 3}回遊ぶと1段階進む`
   $('toq').textContent = canPlay() && L < 50 ? '課題をする' : '課題を見る'
   $('tob').textContent = me.premium ? 'パスを使用中' : S.sale.on ? 'パス ' + S.sale.price + '円' : 'パスを見る'
   $('founder').hidden = !S.founder?.items.length
@@ -56,7 +55,7 @@ $('case').addEventListener('wheel', e => { if (!e.deltaX) $('case').scrollLeft +
 
 function detail(r) {
   if (r.chips) { const own = has(r)
-    $('info').innerHTML = `<div class="bx"><img src="${img(r)}" alt=""><div class="t"><p>レベル${r.level}　無料</p><h2>保有チップ ${man(r.chips)}</h2><p>${own ? '受け取り済みです。' : `レベル${r.level}で受け取れます。`}</p><p>大会の参加費に使えます。だれでも同じ量で、パスを買っても増えません。</p><div class="bt"><button class="line x">閉じる</button></div></div></div>`; return open_('info') }
+    $('info').innerHTML = `<div class="bx"><img src="${img(r)}" alt=""><div class="t"><p>レベル${r.level}　無料</p><h2>保有チップ ${man(r.chips)}</h2><p>${own ? '受け取り済みです。' : `レベル${r.level}で受け取れます。`}</p><p>大会は参加無料です。だれでも同じ量で、パスを買っても増えません。</p><div class="bt"><button class="line x">閉じる</button></div></div></div>`; return open_('info') }
   const own = has(r), lock = r.track === 'plus' && !me.premium
   const st = !r.ready ? 'この報酬は準備中です。完成したら、段階に届いている人へ自動で届きます。' : own ? '受け取り済みです。ずっとあなたの物です。' : lock ? `パスの報酬です。レベル${r.level}で受け取れます。` : `レベル${r.level}で受け取れます。あと${r.level - me.level}段階です。`
   $('info').innerHTML = `<div class="bx"><img src="${img(r)}" alt=""><div class="t"><p>レベル${r.level}　${r.track === 'free' ? '無料' : 'パス'}</p><h2>${esc(r.name)}</h2><p>${st}</p>${r.ready ? `<p>${r.see === 'all' ? '卓にいる全員に見えます。' : '自分の画面だけで見えます。'}</p>` : ''}<div class="bt"><button class="line x">閉じる</button>${own ? `<button class="red w">${worn(r) ? '元に戻す' : '着ける'}</button>` : lock && r.ready ? '<button class="red b">パスを見る</button>' : ''}</div></div></div>`
@@ -121,7 +120,7 @@ async function answer(m, i, q) {
 function got(keys, then) {
   const l = keys.map(k => [...S.rewards, ...S.chips].find(r => r.key === k)).filter(Boolean); let i = 0
   const show = () => { const r = l[i]; if (!r) { $('got').hidden = true; draw(); return then?.() }
-    if (r.chips) { $('got').innerHTML = `<div class="rays"></div><figure><img src="${img(r)}" alt=""></figure><div class="tx"><b class="en">LEVEL ${r.level}</b><p>無料の報酬を獲得しました</p><h2>保有チップ ${man(r.chips)}</h2><p>${S.trial ? 'お試し用なので、大会では使えません。' : '大会の参加費に使えます。'}</p><div class="bt"><button class="red n">${l[i + 1] ? '次へ' : '受け取る'}</button></div></div>`; $('got').hidden = false; return on('got', '.n', () => { i++; show() }) }
+    if (r.chips) { $('got').innerHTML = `<div class="rays"></div><figure><img src="${img(r)}" alt=""></figure><div class="tx"><b class="en">LEVEL ${r.level}</b><p>無料の報酬を獲得しました</p><h2>保有チップ ${man(r.chips)}</h2><p>${S.trial ? 'お試し用のチップです。' : '大会は参加無料です。'}</p><div class="bt"><button class="red n">${l[i + 1] ? '次へ' : '受け取る'}</button></div></div>`; $('got').hidden = false; return on('got', '.n', () => { i++; show() }) }
     $('got').innerHTML = `<div class="rays"></div><figure><img src="${img(r)}" alt=""></figure><div class="tx"><b class="en">LEVEL ${r.level}</b><p>${r.track === 'free' ? '無料の報酬' : 'パスの報酬'}を獲得しました</p><h2>${esc(r.name)}</h2><p>${r.see === 'all' ? '着けると、卓にいる全員に見えます。' : '着けると、自分の画面で見えます。'}</p><div class="bt"><button class="red w">着ける</button><button class="line n">あとで</button></div></div>`
     $('got').hidden = false; on('got', '.n', () => { i++; show() }); on('got', '.w', async b => { if (await wear(r, b)) { i++; show() } }) }
   show()

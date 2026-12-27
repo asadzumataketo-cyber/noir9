@@ -237,4 +237,37 @@ create table if not exists tourney_entries (
 );
 create index if not exists tourney_entries_player on tourney_entries(player_id, created_at);
 `],
+  // 種類ごとの1日の回数のため、どの種類の大会かも残す
+  ['007_tourney_entries_kind', `alter table tourney_entries add column if not exists kind text not null default '';`],
+  ['100_profiles', `
+create table if not exists social_profiles (
+ player_id bigint primary key references players(id), tag text unique not null,
+ show_activity boolean not null default false, renamed_at timestamptz,
+ requested_at timestamptz, invited_at timestamptz, reported_at timestamptz
+);
+`],
+  ['101_friends', `
+create table if not exists social_links (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ accepted boolean not null default false, primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+create table if not exists social_invites (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ code text not null, expires_at timestamptz not null, primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+`],
+  ['102_reports_blocks', `
+create table if not exists social_blocks (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+create table if not exists social_reports (
+ player_id bigint not null references players(id), peer_id bigint not null references players(id),
+ reason text not null, reported_at timestamptz not null default now(), primary key(player_id,peer_id), check(player_id<>peer_id)
+);
+`],
+  ['103_report_review', `
+alter table social_reports add column if not exists reviewed_at timestamptz;
+alter table social_reports add column if not exists reported_name text;
+`],
 ]

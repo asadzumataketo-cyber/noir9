@@ -8,10 +8,10 @@ const PHOTO = { w: 2400, h: 1080, cx: 960, hy: 575, f: 2500, rug: 932, eye: .85,
 // 展示ごとの寄り方: top〜bot(m)が、上の見出しと下の帯の間に収まる
 export const STATIONS = {
   avatar:  { label: '仮面',         top: 1.55, bot: .60, yaw: .10 },
-  closet:  { label: '衣装',         top: 1.46, bot: .28, yaw: -.22 },
+  closet:  { label: '衣装',         top: 1.49, bot: -.13, yaw: -.22 },
   crown:   { label: '王冠',         top: 1.64, bot: .92, yaw: .20 },
   table:   { label: 'カードとチップ', top: 1.40, bot: .40, yaw: 0, item: true, at: [0, .03, 0], h: .235 },
-  stage:   { label: 'エモート',     top: 1.48, bot: .30, yaw: 0 },
+  stage:   { label: 'エモート',     top: 1.49, bot: -.13, yaw: 0 },
 }
 // 部屋に入ったときの全景(座った姿の全身と敷物が見える)
 export const WIDE = [1.56, -.08]
@@ -56,6 +56,8 @@ export class LoungeScene {
     if (swap) { this.cam = [st.top, st.bot]; this.move = null; this.yaw = st.yaw - .5 } else this.move = { t: 0, from: [...this.cam], to: [st.top, st.bot] }
   }
   reset() { this.go(this.station) }
+  // 時計やピンのような小さな物を選ぶ間だけ、その場所へ寄る。null でいつもの寄り方に戻る
+  focus(v) { const st = v || STATIONS[this.station]; this.zoomBy = 1; this.spin = st.yaw; this.move = { t: 0, from: [...this.cam], to: [st.top, st.bot] } }
   // 部屋は絵なので動かさず、人物(品物)を回す
   drag(dx) { this.spin = clamp(this.spin + dx * .009, -1.25, 1.25) }
   zoom(f) { this.zoomBy = clamp(this.zoomBy * f, .62, 1.4) }

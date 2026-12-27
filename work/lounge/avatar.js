@@ -1,4 +1,4 @@
-// ラウンジの人物に付ける小物(帽子・サングラス・時計・指輪)と、色と質感の材質。
+// ラウンジの人物に付ける小物(帽子・サングラス・時計・指輪。シーズンの腕時計とピンは本物の素材で、rig-avatar.js が付ける)と、色と質感の材質。
 // 体・顔・髪・服をコードで作る仮の人形はやめた(2026-12-26)。人物は本人の NOIR9-Rig だけ(rig-avatar.js)。
 // 【仮素材】ここの小物はコードで作る仮のモデル(マニフェストの art=placeholder)。
 import * as T from 'three'
@@ -80,6 +80,7 @@ export class Extras {
     if (look.stone) R.push(this.attach('RHand', mesh(sphere(.006), mat(look.stone, { rough: .05, metal: .2 }), [-.018, -.08, .016])))
     this.layer('ring', R)
   }
+  setPin() {}
   play() {}
   update() {}
 }

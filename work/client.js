@@ -6,15 +6,19 @@ import {winLight} from './season/gear.mjs'
 import {OPEN as TICKET} from './ticket/table.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
+import {bench,fakeSocket,startBench} from './bench.mjs'
 import {score} from './game.mjs'
 import {decide} from './place.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
 import {riverMatters,equity,best5,potResults,winnersText,winnersTelop} from './runout.mjs'
 import {ShowdownDirector} from './showdown.mjs'
 import {Geki,tierOf,timeline} from './geki/index.mjs'
+import {frameArt} from './season/gear.mjs'
+import {masksOf} from './avatar/table-rigs.mjs'
 import QR from 'qrcode'
 import {showSpin,stopSpin} from './spin.mjs'
 import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
+import {checked} from './geki/knock.mjs'
 import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh,sfx,sfxAt,muffle,heartbeat} from './audio.mjs'
 initMobile();initAudio('lobby')
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$('modal'),txt=(id,x)=>$(id).textContent=x
@@ -76,7 +80,7 @@ function leave(){
 }
 function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
- let c=new WebSocket(server().ws+'/play')
+ let c=bench?fakeSocket():new WebSocket(server().ws+'/play')
  socket?.close();socket=c
  // ラウンジでアカウントを作っていれば、その名前と装備で座る(合言葉は端末だけが持つ)
  c.onopen=()=>c.send(JSON.stringify(message.cmd!=='resume'&&(localStorage.noirToken||localStorage.noirTrial)?{...message,auth:localStorage.noirToken||localStorage.noirTrial}:message))
@@ -108,6 +112,8 @@ $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
 // 卓は何度も描き直されるので、受け取った時刻を覚えておき、描き直しても途中から続くようにする(2.8秒で消える)
 // 絵は本人のスタンプ(assets/thumbnails/emotes/*.webp、1枚約10KB)。使うときに初めて読み込む
 const sticker=id=>'assets/thumbnails/emotes/'+String(id).replace(/^emotes\./,'').replace(/[^\w-]/g,'')+'.webp'
+// 枠(シーズンの報酬)を着けた人の名札に付ける、仮面の丸い絵と枠
+const ringed=p=>'<span class="pf"><i style="background-image:url(art/home/lg-mask-'+(masksOf(s).get(p.seat)?.mask||'horse')+'.webp)"></i><img src="art/season/'+esc(p.deco.ring)+'.webp" alt=""></span>'
 function bubble(e){if(!e)return '';e.t0??=performance.now()-e.ago;const g=performance.now()-e.t0;if(g>2800)return '';return '<span class="bubble stk" style="animation-delay:'+(-Math.round(g))+'ms"><img src="'+sticker(e.id)+'" alt="'+esc(e.name)+'" decoding="async"></span>'}
 // エモート: 使えるものはサーバーが送る(s.emotes)。押すとサーバーが確かめて同じ卓の全員に見せる
 // 選ぶ画面は ☺ のすぐ下に開く小さなパネル。卓は暗くせず、1回押したら送って閉じる。外側を押しても閉じる。多いときは横に送る
@@ -206,7 +212,7 @@ async function tourDetail(code,tab='info'){
  let body
  if(tab==='info')body='<p>'+badge(e.status)+'　<b>'+esc(e.kind)+'</b>　・　主催 '+esc(e.host)+'</p>'+trialTxt(e)
   +(can?'<p>'+seatDots(e)+'　'+(e.size-e.entries)+'席あいています。'+e.size+'人そろうと、すぐ始まります。'+(e.until?'<br>受付は '+untilTxt(e.until)+' まで。':'')+'</p>':e.status==='soon'?'<p>次の受付は '+dayTxt(e.startAt)+' '+hhmm(e.startAt)+' から。</p>':e.status==='over'?'<p>終了しました。</p>':'<p>レベル'+e.level+'　'+fmt(e.sb)+' / '+fmt(e.bb)+'　・　残り '+e.left+' / '+e.entries+'人</p>')
-  +'<p>参加　<b>無料</b>(保有チップが0でも参加できます)'+(e.limit?'　・　1日'+e.limit+'回まで':'')+'<br>賞金　<b>'+span(e.base)+'</b>(始まる時に、ルーレットで総額が決まります)<br>配り方　'+esc(e.split)+'</p>'
+  +'<p>参加　<b>無料</b>(保有チップが0でも参加できます)'+(e.perDay?'　・　この大会は1日'+e.perDay+'回まで':e.limit?'　・　1日'+e.limit+'回まで':'')+'<br>賞金　<b>'+span(e.base)+'</b>(始まる時に、ルーレットで総額が決まります)<br>配り方　'+esc(e.split)+'</p>'
   +'<p><small>目安 '+e.about+'分　・　全員 '+fmt(e.stack)+'点から　・　1レベル '+e.min+'分　・　途中からの参加と、負けたあとの再参加はありません</small></p>'
  else if(tab==='prize')body=(e.spin?'<p>この大会の総額　<b>'+chips(e.spin.total)+'</b>(×'+e.spin.m/10+')'+(e.spin.all&&e.size>3?'　<b>1位の総取り</b>':'')+'</p>':'')+oddsTable(e)
   +'<p>'+(e.size>3?'<b>10%の確率で1位の総取り</b>になり、表の総額を1位が全部もらいます。':'3人卓は、いつも1位の総取りです。')+'</p><p><small>席がそろい、受付を締めたあとに、サーバーが1回だけ決めます。基準額は '+chips(e.base)+' です。賞金は保有チップで、換金はできません。</small></p>'
@@ -234,7 +240,7 @@ async function adminTours(d,err=''){
  clearTimeout(listTimer)
  if(!d){dialog('<h2>運営メニュー</h2><p>読み込み中…</p>');d=await adminCall().catch(()=>({error:'通信できませんでした。'}))}
  if(!d.rows)return dialog('<h2>運営メニュー</h2><p>'+esc(d.error||'開けませんでした。')+'</p>')
- let cell=r=>'<button class="tcell '+(!r.on||!r.base?'off':r.open?'open':'soon')+'" data-row="'+r.id+'"><b>'+(r.base?'基準額 '+chips(r.base):'基準額 未設定')+'</b><small>'+(r.on?daysTxt(r.days)+' '+timeTxt(r):'お休み')+'</small>'+(r.waiting||r.playing?'<small>'+[r.waiting&&'待ち'+r.waiting+'人',r.playing&&'対戦中'+r.playing+'卓'].filter(Boolean).join('　')+'</small>':'')+'</button>',sizes=[...d.sizes].reverse()
+ let cell=r=>'<button class="tcell '+(!r.on||!r.base?'off':r.open?'open':'soon')+'" data-row="'+r.id+'"><b>'+(r.base?'基準額 '+chips(r.base):'基準額 未設定')+'</b><small>'+(r.on?daysTxt(r.days)+' '+timeTxt(r):'お休み')+(r.perDay?'　1日'+r.perDay+'回':'')+'</small>'+(r.waiting||r.playing?'<small>'+[r.waiting&&'待ち'+r.waiting+'人',r.playing&&'対戦中'+r.playing+'卓'].filter(Boolean).join('　')+'</small>':'')+'</button>',sizes=[...d.sizes].reverse()
  dialog('<h2>運営メニュー</h2>'+(err?'<p><b>'+esc(err)+'</b></p>':'')+(d.missing.length?'<div class="tmiss"><b>まだ大会は開きません。</b>決まっていない事:<ul>'+d.missing.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
  +'<p><small>押すと、基準額・曜日・時間を変えられます。基準額を決めた種類だけが開きます。明るい緑は、今受付中です。</small></p><div class="row fh"><label>1人が1日に出られる回数　<select id="flim">'+(d.limit===null?'<option value="" selected>未設定</option>':'')+[0,1,2,3,5,10,20].concat([0,1,2,3,5,10,20].includes(d.limit)||d.limit===null?[]:[d.limit]).sort((a,b)=>a-b).map(n=>'<option value="'+n+'"'+(n===d.limit?' selected':'')+'>'+(n?n+'回':'決まりなし')+'</option>').join('')+'</select></label></div>'
  +'<div class="tcols">'+sizes.map(n=>'<div><span class="th"><b>'+n+'人卓</b></span>'+d.rows.filter(r=>r.size===n).map(cell).join('')+'<button class="tadd" data-add="'+n+'">＋ 種類を足す</button></div>').join('')+'</div><button id="tpre">大会の決まりの文を見る</button><button id="tback">大会の一覧へ</button>')
@@ -246,15 +252,15 @@ async function adminTours(d,err=''){
 }
 function adminForm(d,r){
  let opt=(x,list)=>list.map(t=>'<option'+(t===x?' selected':'')+'>'+t+'</option>').join(''),hrs=Array.from({length:49},(_,i)=>String(i>>1).padStart(2,'0')+':'+(i%2?'30':'00'))
- let man=()=>{let v=$('fbase').value.replace(/[,，\s]/g,'');return v===''?null:Math.round(+v*1e4)},again=x=>adminForm(d,{...r,base:man(),...x})
- dialog('<h2>'+r.size+'人卓の大会　<small>'+(r.id?'':'新しい種類')+'</small></h2><div class="row fh"><label>賞金の基準額　<input id="fbase" inputmode="numeric" maxlength="7" value="'+(r.base?r.base/1e4:'')+'" placeholder="未設定"> 万チップ</label></div><p id="fspan"><small></small></p><div class="tabs">'+[...WEEK].map((w,i)=>'<button data-day="'+i+'"'+(r.days.includes(i)?' class="on"':'')+'>'+w+'</button>').join('')+'</div>'
+ let man=()=>{let v=$('fbase').value.replace(/[,，\s]/g,'');return v===''?null:Math.round(+v*1e4)},per=()=>+$('fper').value||null,again=x=>adminForm(d,{...r,base:man(),perDay:per(),...x})
+ dialog('<h2>'+r.size+'人卓の大会　<small>'+(r.id?'':'新しい種類')+'</small></h2><div class="row fh"><label>賞金の基準額　<input id="fbase" inputmode="numeric" maxlength="7" value="'+(r.base?r.base/1e4:'')+'" placeholder="未設定"> 万チップ</label><label>この大会だけの1日の回数　<select id="fper">'+[0,1,2,3,5].concat(r.perDay&&![1,2,3,5].includes(r.perDay)?[r.perDay]:[]).map(n=>'<option value="'+n+'"'+(n===(r.perDay||0)?' selected':'')+'>'+(n?n+'回':'なし')+'</option>').join('')+'</select></label></div><p id="fspan"><small></small></p><div class="tabs">'+[...WEEK].map((w,i)=>'<button data-day="'+i+'"'+(r.days.includes(i)?' class="on"':'')+'>'+w+'</button>').join('')+'</div>'
  +'<div class="row fh"><label>何時から　<select id="ffrom">'+opt(r.from,hrs.slice(0,-1))+'</select></label><label>何時まで　<select id="fto">'+opt(r.to,hrs.slice(1))+'</select></label><button id="fon">この種類　'+(r.on?'開いている':'お休み')+'</button></div>'
  +(r.waiting?'<p><small>今、'+r.waiting+'人が待っています。基準額を変えるか閉じると、受付をやり直します。</small></p>':'')+'<button id="fok" class="gold">保存する</button><button id="fno">戻る</button>')
  let show=()=>{let b=man();$('fspan').firstChild.textContent=b===null?'空のままなら、この種類は開きません。':b>=d.base.min&&b<=d.base.max&&b%d.base.step===0?'賞金の総額は '+span(b)+'、平均 '+chips(b):'10万単位で、'+chips(d.base.min)+'から'+chips(d.base.max)+'までです。'};show();$('fbase').oninput=show
  modal.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{let x=+b.dataset.day;again({days:r.days.includes(x)?r.days.filter(y=>y!==x):[...r.days,x].sort()})})
  $('ffrom').onchange=()=>{r.from=$('ffrom').value};$('fto').onchange=()=>{r.to=$('fto').value};$('fon').onclick=()=>again({on:!r.on})
  $('fno').onclick=()=>adminTours(d)
- $('fok').onclick=async()=>{let row={id:r.id,size:r.size,base:man(),on:r.on,days:r.days,from:r.from,to:r.to},x=await adminCall({op:'row',row}).catch(()=>({error:'通信できませんでした。'}));adminTours(x.rows?x:d,x.error)}
+ $('fok').onclick=async()=>{let row={id:r.id,size:r.size,base:man(),perDay:per(),on:r.on,days:r.days,from:r.from,to:r.to},x=await adminCall({op:'row',row}).catch(()=>({error:'通信できませんでした。'}));adminTours(x.rows?x:d,x.error)}
 }
 $('tour').onclick=tourList
 const mmss=ms=>{let t=Math.max(0,Math.ceil(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
@@ -298,6 +304,10 @@ function join(code=''){
  $('code').value=code;$('enter').onclick=()=>{let id=$('code').value.trim().toUpperCase();history.replaceState(null,'','/');connect({cmd:'join',id})}
 }
 $('join').onclick=()=>join()
+import { openClub, inviteButtons, installInviteLinks } from './social/panel.mjs'
+$('socialHub').onclick=()=>openClub({join})
+const canOpenInvite=()=>!s&&!sessionStorage.seat&&!modal.open&&!document.querySelector('[data-noir-club]')?.shadowRoot?.querySelector('dialog[open]')
+installInviteLinks(code=>{if(canOpenInvite())join(code)},tag=>{if(canOpenInvite())openClub({join,tag})})
 $('invite').onclick=()=>{
  if(s.t?.official){let t=s.t;return dialog('<h2>'+esc(t.name)+'</h2><p>賞金の総額　'+(t.spin?'<b>'+chips(t.spin.total)+'</b>(×'+t.spin.m/10+')　'+prizeTxt(t):span(t.base)+'(始まる時にルーレットで決まります)')+'<br>配り方　'+esc(t.split)+'</p>'+trialTxt(t)+(t.started?'':'<p>'+seatTxt(t)+'。</p>')+'<button id="exit">'+(t.started?'退席する':'やめる')+'</button>'),$('exit').onclick=leave}
  let url=server().http+'/#'+(s.t?.code||s.id)
@@ -305,6 +315,7 @@ $('invite').onclick=()=>{
  $('exit').onclick=leave
  if(s.priv){
  QR.toCanvas($('qr'),url)
+ inviteButtons($('copy'), s.t?.code||s.id)
  $('send').onclick=async()=>{if(!await shareInvite(url,s.t?.code||s.id))$('copy').click()}
  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);txt('copy','コピーしました')}catch{let r=document.createRange();r.selectNodeContents($('share'));getSelection().removeAllRanges();getSelection().addRange(r);txt('copy','選択したURLを長押しでコピー')}}
  }
@@ -503,7 +514,8 @@ const myRank=v=>{let me=v.seats.find(p=>p.seat===v.me),b=v.seen||v.board;return 
 function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　・　'))}
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
 function draw(v){
- let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat))}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
+ let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat),()=>table?.taps?.())}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
+ if(!old){let a=frameArt(),b=$('avatar').parentElement,r=b.querySelector('.ring');r?.remove();if(a){r=new Image();r.className='ring';r.alt='';r.src=a;$('avatar').after(r)}}   // 自分の丸い絵の枠
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits&&!modal.classList.contains('side'))modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
  gekiSetup();table.grab?.({may:mayGrab,put})
@@ -519,10 +531,10 @@ function draw(v){
  if(!p){o.textContent='—';if(v.spots&&!v.spots.includes((i+v.me)%9))o.style.visibility='hidden'}
  else{
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''
- // 装備の飾り: アイコンフレームの色(枠)、ネームプレートの色、称号、エモートの吹き出し
+ // 装備の飾り: アイコンフレームの色(枠)と、枠を着けた人の丸い絵、ネームプレートの色、称号、エモートの吹き出し
  if(p.deco?.frame)o.style.borderColor=p.deco.frame;if(p.deco?.plate?.[0])o.style.background=p.deco.plate[0]+'f2';if(p.deco?.plate?.[1])o.style.color=p.deco.plate[1]
- if(p.deco?.title)o.title=p.deco.title
- o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ if(p.deco?.title)o.title=p.deco.title;if(p.deco?.ring)o.classList.add('framed')
+ o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.deco?.ring?ringed(p):'')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }
@@ -534,6 +546,7 @@ function draw(v){
  // 席ごとの残高と今回の拠出を卓へ渡す(残高だけが変わる再参加・離席も拾う)
  let chipKey=v.phase+v.pot+v.seats.map(p=>p.seat+':'+p.cash+':'+p.bet+':'+p.fold).join()
  if(!old||fresh||old.chipKey!==chipKey||newEnd||undo)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
+ if(old&&!fresh)table.checked?.(checked(old,v))
  // 相手の番には、その席の方へカメラを少しだけ寄せる(シンプルモードでは動かさない)
  table.focus?.(!simple&&v.phase==='play'&&v.turn>=0&&v.turn!==v.me?v.turn:null)
  v.chipKey=chipKey
@@ -623,6 +636,7 @@ function tick(){
 }
 setInterval(tick,250)
 if(/^#[A-Z2-9]{8}$/.test(location.hash))join(location.hash.slice(1))
+else if(bench)startBench(()=>connect({cmd:'quick'}))
 else if(sessionStorage.seat)connect({cmd:'resume',token:sessionStorage.seat})
 else bootHome($('home'),{chip:()=>sfx('chip')})
 // 新しいホームの「対戦形式」「交流」パネル: 右から開き、閉じる・外側・Esc で戻る。開いている間は後ろの操作を止める

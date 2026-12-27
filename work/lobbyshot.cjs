@@ -1,9 +1,9 @@
-// 基準額は撮影用の見本の値(本人が決めた値ではない)。
+// k2 と k6 の基準額は撮影用(ふだんは空)。
 // 大会の一覧・詳細・決まり・待つ画面・ルーレット・運営メニューの確認撮影(スマホ横)。サーバーは中で起動し、時計を金曜の夜に合わせる。
 //   NOIR_TEST_DB=postgres://.../noirtest NOIR_CHROME=/path/chromium node work/lobbyshot.cjs [出力フォルダ]
 const {chromium}=require('playwright'),{Client}=require('pg'),fs=require('fs'),os=require('os'),path=require('path'),{serve,wait,until}=require('./testserver.cjs')
 const out=process.argv[2]||'lobbyshots',FRI=Date.parse('2027-01-01T21:10:00+09:00');fs.mkdirSync(out,{recursive:true})
-const RULES=/VERSION='([^']+)'/.exec(fs.readFileSync(__dirname+'/tourrules.mjs','utf8'))[1],BASE=[3e5,6e5,1.5e6,6e6,5e5,1e6,1.5e6,3e6]
+const RULES=/VERSION='([^']+)'/.exec(fs.readFileSync(__dirname+'/tourrules.mjs','utf8'))[1],BASE=[3e5,6e5,null,null,5e5,1e6,1e7,9e5]
 const shift=path.join(os.tmpdir(),'noir-shift.cjs'),off=FRI-Date.now()
 fs.writeFileSync(shift,"const r=Date.now.bind(Date);Date.now=()=>r()+("+off+")")
 ;(async()=>{
