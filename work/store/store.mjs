@@ -204,7 +204,7 @@ export class Store {
   async wallet(playerId) {
     return this.tx(async c => {
       await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [playerId])
-      let w = (await c.query('select chips from wallets where player_id=$1 for update', [playerId])).rows[0]
+      let w = (await c.query('select chips,diamonds from wallets where player_id=$1 for update', [playerId])).rows[0]
       let chips = Number(w.chips)
       const add = async (amount, kind, ref) => {
         const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref) values($1,$2,$3,$4,$5) on conflict do nothing returning id', [playerId, amount, chips + amount, kind, ref])
@@ -213,7 +213,7 @@ export class Store {
       }
       await add(WALLET.start, 'start', 'start:v1')
       const today = await add(WALLET.login, 'login', 'login:' + jstDay())
-      return { chips, ...(today && { today: WALLET.login }) }
+      return { chips, diamonds:Number(w.diamonds), ...(today && { today: WALLET.login }) }
     })
   }
   // 支払い(参加費)。残高が足りなければ ok:false。同じ ref は1回だけ

@@ -104,13 +104,13 @@ async function loadSeat(base, data) {
   }))
   return out
 }
-export function tableRigs({ scene, base, K, light = () => false }) {
+export function tableRigs({ scene, base, K, light = () => false, allowHands = () => !light() }) {
   let data = null, loading = null, rigs = [], on = false, busyUntil = 0, prev = { no: null, labels: {}, phase: null }
   const tmpP = new T.Vector3(), tmpQ = new T.Quaternion()
   let hands = null, wait = new Map(), fine = null, fineTry = false, onFine = () => {}
   const wantFine = k => FRONT(k) && fine && LOOK && level() === 'high'
   const getFine = () => { if (fineTry || !LOOK || level() !== 'high' || !data) return; fineTry = true; loadSeat(base, data).then(d => { fine = d; onFine() }, e => console.warn('NOIR seat', e)) }
-  const usable = () => !!hands && on && !light() && (typeof localStorage === 'undefined' || localStorage.noirHands !== '0')
+  const usable = () => !!hands && on && allowHands() && (typeof localStorage === 'undefined' || localStorage.noirHands !== '0')
   function load() { return loading ??= loadRig(base, true).then(d => { data = d; setTimeout(() => { try { hands = new TableHands({ anim: d.anim, unit: CLUB_SCALE * K }) } catch (e) { console.warn('NOIR hands', e) } }, 300); return d }) }
   // k 番目の人が、手で掴む動きを始める。始められないとき(人物がいない・動作中・重い)は null。呼んだ側は今までの動きにする
   function hand(k, o, now = performance.now()) {

@@ -3,10 +3,12 @@
 import * as T from 'three'
 import {GUEST_AT, GUEST_OLD, SEAT_GAP, TABLE_W, A, B, K_CLUB, facing} from './spots.mjs'
 
+export const SEAT_LIFT=.16/K_CLUB
 const turn = n => facing(GUEST_AT[n]) - facing(GUEST_OLD[n], 3.43)
 // guest: Guest 0n の節(会場の座標のまま、拡大する前)
 export function moveGuest(guest, n) {
   if (!SEAT_GAP) return
+  guest.position.y += SEAT_LIFT
   guest.position.x = GUEST_AT[n][0]; guest.position.z = GUEST_AT[n][1]
   guest.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), turn(n)))
 }
@@ -26,7 +28,7 @@ export function moveChairs(root) {
       if (chair) for (const q of seats) {
         const dx = v.x - q.o[0], dz = v.z - q.o[1], side = dx * q.c - dz * q.s, front = dx * q.s + dz * q.c   // 人から見た左右と前後
         if (Math.abs(side) > .6 || front > lim || front < -.7) continue
-        v.set(dx, v.y, dz).applyAxisAngle(up, q.a); p.setXYZ(i, ...v.set(v.x + q.to[0], v.y, v.z + q.to[1]).applyMatrix4(inv).toArray())
+        v.set(dx, v.y + SEAT_LIFT*T.MathUtils.smoothstep(v.y,0,.55), dz).applyAxisAngle(up, q.a); p.setXYZ(i, ...v.set(v.x + q.to[0], v.y, v.z + q.to[1]).applyMatrix4(inv).toArray())
         if (n) { v.fromBufferAttribute(n, i).applyMatrix3(nm).applyAxisAngle(up, q.a).applyMatrix3(back).normalize(); n.setXYZ(i, v.x, v.y, v.z) }
         count++; moved = true; break
       }

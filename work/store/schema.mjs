@@ -239,4 +239,7 @@ create table if not exists social_reports (
 alter table social_reports add column if not exists reviewed_at timestamptz;
 alter table social_reports add column if not exists reported_name text;
 `],
+  ['104_wallet_diamonds', `
+alter table wallets add column if not exists diamonds bigint not null default 0 check (diamonds >= 0);
+`],
 ]

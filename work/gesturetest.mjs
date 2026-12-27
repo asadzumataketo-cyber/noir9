@@ -48,3 +48,21 @@ for(const action of ['Bet','Peek','Fold','Check','Win','Lose','Idle']){
   assert.equal(rig.keep.length,0)
 }
 console.log('seated OK')
+
+// 8席の左右。手首を引きすぎて肘が鋭角に折れるのを検出する。
+import {GUEST_AT,K_CLUB as K,facing} from './spots.mjs'
+import {SEAT_LIFT} from './seats.mjs'
+for(const a of GUEST_AT.slice(1)){
+  r.scale.setScalar(1.103/.744*K)
+  r.position.set(a[0]*K,(-1.103+SEAT_LIFT)*K,a[1]*K)
+  r.rotation.y=facing(a)
+  r.translateZ(.24*K)
+  const saved=new Map()
+  clearRail(b,()=>({fix:0,pinch:0,busy:0}),o=>saved.set(o,o.quaternion.clone()),{})
+  for(const side of ['Left','Right']){
+    const [shoulder,elbow,wrist]=['Arm','ForeArm','Hand'].map(n=>b['mixamorig'+side+n].getWorldPosition(new T.Vector3()))
+    const angle=T.MathUtils.radToDeg(shoulder.sub(elbow).angleTo(wrist.sub(elbow)))
+    assert.ok(angle>75 && angle<115,side+' '+angle)
+  }
+  for(const [o,q] of saved)o.quaternion.copy(q)
+}

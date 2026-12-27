@@ -86,6 +86,25 @@ export class HeroArms {
   // 手の向き(まっすぐ前が0、内側が正)から、束の +z の向き(親指 → 人さし指)へ
   axis(g, face) { return -face - Math.PI - this.lead(g) } lead(g) { if (g.lead == null) { const d = v0.set(0, 1, 0).applyQuaternion(q0.copy(g.L.q)); g.lead = Math.atan2(d.x, d.z) } return g.lead }
   // from: [{x,y,z}] 今ある場所(チップの底)、to: {x,z}、near: まわりの山 [{x,z,h}]。返すのは chip(i, 行き先, 向き, 種) で各チップの動きを作れるもの
+  // 手札を左の指先にそろえ、チップと同じ手首の軌道で離す。
+  foldCards(cards, to, now) {
+    const a = this.toss([{x:-.32,y:.045,z:4.45}],to,[],now)
+    const center = V(), tilt = Q(), face = Q().setFromAxisAngle(V(1,0,0),Math.PI/2)
+    const fan = cards.map((_,i)=>Q().setFromAxisAngle(V(0,0,1),i?.055:-.055))
+    const hold = {yaw:0, at:(i,t,p,q)=>{
+      const u=smooth(t/GRIPPED)
+      this.path(a,Math.min(t,MY_RELEASE),center)
+      center.x+=.22+i*.07
+      center.y=Math.max(.018,center.y-.045)+i*.009
+      center.z-=.18
+      p.lerpVectors(cards[i].p,center,u)
+      this.tilt(a,Math.min(t,MY_RELEASE),tilt)
+      q.copy(cards[i].q).slerp(tilt.multiply(face).multiply(fan[i]),u)
+    }}
+    const releasePoint=V()
+    hold.at(0,MY_RELEASE,releasePoint,Q())
+    return {t0:now,release:MY_RELEASE,rel:{p:releasePoint},hold}
+  }
   toss(from, to, near, now) {
     const n = from.length, g = this.grip[clamp(n, 1, 6)], cols = new Map(); from.forEach((p, i) => { const k = [...cols.keys()].find(c => Math.hypot(c.x - p.x, c.z - p.z) < R) || p; (cols.get(k) || cols.set(k, []).get(k)).push(i) })
     // いちばん多く取る山で挟む。ほかの山のチップは、手が届くまでにその上へ寄せる

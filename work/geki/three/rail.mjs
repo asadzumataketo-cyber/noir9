@@ -32,7 +32,7 @@ const e0 = new T.Vector3()
 
 const V = () => new T.Vector3(), Q = () => new T.Quaternion(), PRE = 'mixamorig', DEG = Math.PI / 180
 const S = V(), E = V(), W = V(), M = V(), O = V(), C = V(), ax = V(), u = V(), v = V(), E1 = V(), W1 = V(), TH = V(), TIP = V(), p = V(), a1 = V(), b1 = V(), q0 = Q(), q1 = Q(), q2 = Q(), hq = Q(), pq = Q()
-const ARM = [0.27, 0.19], WRIST = 0.19, BACK = 0.42, SIDES = ['Left', 'Right']                 // 前腕の太さ(ひじ側、手首側)
+const ARM = [0.27, 0.19], WRIST = 0.19, BACK = 0.08, SIDES = ['Left', 'Right']                 // 前腕の太さ(ひじ側、手首側)
 // 前腕(ひじ E1 → 手首 W1)が木枠に入る深さ
 const deep = () => { let d = -9; for (let i = 0; i <= 8; i++) { const k = i / 8; p.lerpVectors(E1, W1, k); d = Math.max(d, sit(p.x, p.z, lerp(ARM[0], ARM[1], k)) - p.y) } return d }
 const swing = (R, a) => E1.copy(C).addScaledVector(u, R * Math.cos(a)).addScaledVector(v, R * Math.sin(a))

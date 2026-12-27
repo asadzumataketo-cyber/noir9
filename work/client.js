@@ -19,7 +19,7 @@ const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$
 // 名前を HTML に入れるときの文字の置き換え(BOT の名前にも記号があるため)
 const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let socket,s,table,angle=0,deadline=0,leaving=false,historyLog=[],fxTimer,tAt=0,stage=null,raceSeen=0
-function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a;setScene(id==='game'?'table':'lobby')}
+function show(id){for(let a of ['home','game','gallery'])$(a).hidden=id!==a;setScene(id==='game'?'table':'lobby');if(id==='home')loadWallet()}
 // 窓の題名に添える英語と、「名前　値」の形のボタンを左右に分ける整え(押したときの動きは同じ)
 const TITLES=[['設定','SETTINGS'],['トーナメントを作る','CREATE'],['トーナメントクロック','CLOCK'],['トーナメント','TOURNAMENT'],['友達の卓','JOIN'],['招待コード','INVITE'],['公開マッチ','TABLE'],['ハンド履歴','HISTORY'],['最終順位','RESULT'],['順位','RANKING'],['メニュー','MENU']]
 function dress(){const h=modal.querySelector('h2'),t=h&&TITLES.find(([k])=>h.textContent.startsWith(k));if(t)h.dataset.en=t[1]
@@ -119,7 +119,7 @@ $('emote').onclick=()=>{if($('stkbar'))return closeStk();if(!s?.emotes?.length)r
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 // シーズンの入口。開催中だけ出す。届いた報酬があれば赤い点だけで知らせ、画面は勝手に開かない
 $('season').onclick=()=>{location.href=window.NOIR_SERVER?'season.html':'/season'}
-async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;$('season').hidden=false;$('season').firstChild.textContent='シーズン1'+(v.me?'　Lv.'+v.me.level:'');$('season').classList.toggle('new',!!v.me?.fresh.length)}catch{}}
+async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').firstChild.textContent='PASS';$('season').hidden=false;$('season').firstChild.textContent=v.me?'Lv.'+v.me.level:'S1';$('season').classList.toggle('new',!!v.me?.fresh.length)}catch{}}
 // 今日のチップ(毎日の課題3つ、daily.mjs)。終わるとその場で入るので、受け取るボタンはない。催促の印は付けず、進みの数だけ出す
 let today=null,dayGot=[]
 async function loadDaily(){try{let t=seasonToken(),r=await fetch(server().http+'/api/daily',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});today=r.ok?await r.json():null}catch{today=null}
@@ -135,7 +135,7 @@ async function dailyView(back=null){
  if($('dacc'))$('dacc').onclick=()=>$('lounge').onclick();if(back)$('dback').onclick=()=>{modal.close();back()}
 }
 $('daily').onclick=()=>dailyView()
-loadSeason().then(loadDaily)   // お試し用の合言葉はシーズンが作るので、そのあとに読む
+loadSeason().then(loadDaily).then(()=>loadWallet())   // お試し用の合言葉はシーズンが作るので、そのあとに読む
 $('create').onclick=()=>connect({cmd:'create'})
 // 大会(トーナメント)。一覧に載るのは NOIR 9 が開く大会だけ。遊ぶ人が作れるのは、招待コードの友達戦とAI練習(どちらも参加費なし)
 const PRESETS=[['turbo','ターボ','20,000点・5分ごとにブラインドが上がる'],['hyper','ハイパーターボ','10,000点・3分ごと・短時間で決着'],['standard','スタンダード','30,000点・10分ごと・6レベルごとに5分休憩'],['deep','ディープスタック','50,000点・12分ごと・5レベルごとに5分休憩']]
@@ -143,7 +143,13 @@ let tableSize=9,aiMode=0,anteFrom=1,lateMode='preset'
 const fee=x=>x?chips(x)+'チップ':'無料'
 // 保有チップ(ゲーム内通貨)。ラウンジでアカウントを作った人だけ。換金はできない
 let wallet=null,admin=false,gift=0
-async function loadWallet(){if(!localStorage.noirToken)return wallet=null;try{let r=await fetch(server().http+'/api/wallet',{headers:{Authorization:'Bearer '+localStorage.noirToken},cache:'no-store'}),d=r.ok?await r.json():{};wallet=d.chips??null;admin=!!d.admin;if(d.today)gift=d.today}catch{wallet=null}return wallet}
+let balanceRequest=0
+function funds(d){
+ $('coinCount').textContent=d.chips==null?'—':chips(d.chips)
+ $('diaCount').textContent=d.diamonds==null?'—':d.diamonds.toLocaleString('ja-JP')
+}
+addEventListener('pageshow',e=>{if(e.persisted&&!$('home').hidden)loadWallet()})
+async function loadWallet(){let request=++balanceRequest,token=localStorage.noirToken;if(!token){funds({});return wallet=null}try{let r=await fetch(server().http+'/api/wallet',{headers:{Authorization:'Bearer '+localStorage.noirToken},cache:'no-store'}),d=r.ok?await r.json():{};if(request!==balanceRequest||token!==localStorage.noirToken)return wallet;funds(d);wallet=d.chips??null;admin=!!d.admin;if(d.today)gift=d.today}catch{if(request===balanceRequest){funds({});wallet=null}}return wallet}
 const walletTxt=()=>wallet==null?'参加費のある大会はラウンジでアカウントを作ると参加できます':'保有チップ '+chips(wallet)+(gift?'　(今日のログインで +'+chips(gift)+')':'')
 const aiCount=()=>[0,tableSize-1,tableSize*2-1][aiMode],aiLabel=()=>'AIと練習　'+(aiMode?'AI '+aiCount()+'人('+aiMode+'卓分)':'なし')
 const STATUS={soon:['これから','st-over'],open:['受付中','st-open'],off:['準備中','st-over'],running:['進行中','st-run'],over:['終了','st-over']}
@@ -517,7 +523,7 @@ function draw(v){
  else if(me.fold&&!old.seats.find(p=>p.seat===v.me)?.fold&&!simple&&document.querySelector('main').classList.contains('club'))$('hand').replaceChildren()
  // 席ごとの残高と今回の拠出を卓へ渡す(残高だけが変わる再参加・離席も拾う)
  let chipKey=v.phase+v.pot+v.seats.map(p=>p.seat+':'+p.cash+':'+p.bet+':'+p.fold).join()
- if(!old||fresh||old.chipKey!==chipKey||newEnd||undo)table.update?.({multi:true,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
+ if(!old||fresh||old.turn!==v.turn||old.chipKey!==chipKey||newEnd||undo)table.update?.({multi:true,turn:v.turn,no:v.no,me:v.me,button:v.button,seats:v.seats,pot:v.pot,phase:v.phase},on('chips')?1:0)
  // 相手の番には、その席の方へカメラを少しだけ寄せる(シンプルモードでは動かさない)
  table.focus?.(!simple&&v.phase==='play'&&v.turn>=0&&v.turn!==v.me?v.turn:null)
  v.chipKey=chipKey
@@ -617,4 +623,4 @@ else bootHome($('home'),{chip:()=>sfx('chip')})
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)close()})
  panel.addEventListener('click',e=>{if(e.target.closest('.p-body button'))setTimeout(close,0)})}}
 // 画面に戻ったら、切れていれば同じ席へ戻る(iPhone は裏に回ると通信が切れる)
-onResume(()=>{if(sessionStorage.seat&&!leaving&&(!socket||socket.readyState>1))connect({cmd:'resume',token:sessionStorage.seat})})
+onResume(()=>{if(!$('home').hidden)loadWallet();if(sessionStorage.seat&&!leaving&&(!socket||socket.readyState>1))connect({cmd:'resume',token:sessionStorage.seat})})

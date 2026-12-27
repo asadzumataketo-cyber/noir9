@@ -91,9 +91,9 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // NOIR-Club: 消える札(フォールド・ハンドの終わり)はディーラーの方へ回りながら滑らせ、速さを落として止めてから消す
  if(club&&!simple&&p.o.visible&&p.id!=='enemy'){gone.push({p,t:now+(p.id==='board'?120:0),from:p.o.position.clone(),ry:p.o.rotation.z,rx:p.o.rotation.x,sx:p.o.scale.x});continue}
  scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- for(let g of toss.values()){g.sort((a,b)=>a.i-b.i);let n=gone.filter(x=>x.mv).length>>1,s=1+Math.floor(now)%9973,act=g[0].id==='hand'?null:hooks.fold?.(+g[0].id.slice(4)+1);
+ for(let g of toss.values()){g.sort((a,b)=>a.i-b.i);let n=gone.filter(x=>x.mv).length>>1,s=1+Math.floor(now)%9973,cards=g.map(p=>({p:p.o.position.clone(),q:p.o.quaternion.clone()})),act=g[0].id==='hand'?(g[0].no===main.dataset.hand?hooks.foldSelf?.(cards,now):null):hooks.fold?.(+g[0].id.slice(4)+1);
  if(act&&(act.cards||now-act.t0>400))act=null   // その人が札を掴む動きを始めたところなら、手に付いていく
- if(act){act.cards=1;let h=foldHold(act,g.map(p=>({p:p.o.position.clone(),q:p.o.quaternion.clone()}))),r0=act.rel.p,mv=muckMove(g.map((p,i)=>({x:r0.x,z:r0.z,yaw:h.yaw})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,hold:h,act,t:act.t0+act.release*1000,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}));continue}
+ if(act){act.cards=1;let h=act.hold||foldHold(act,cards),r0=act.rel.p,mv=muckMove(g.map((p,i)=>({x:r0.x,z:r0.z,yaw:h.yaw})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,hold:h,act,t:act.t0+act.release*1000,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}));continue}
  let mv=muckMove(g.map(p=>({x:p.o.position.x,z:Math.min(p.o.position.z,EDGE_Z),yaw:p.id==='hand'?0:p.o.rotation.z})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,t:now,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}))}
  request(spot?3300:1700)   // 配札は1枚ずつずらすので、最後の1枚が置かれるまで描き続ける
  }
@@ -137,11 +137,12 @@ w=w*w*(3-2*w)
  guard.visible=u>0;guard.scale.setScalar(s*1.05);guard.position.copy(gc).addScaledVector(gn,lift).addScaledVector(gu,-ASP*.22*s)
  guard.quaternion.setFromUnitVectors(gt.set(0,1,0),gn)
  return u<1}
- function peekStep(){let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(peek.drag?.55:.22);return true}
+ let peekAt=0
+ function peekStep(now){let dt=Math.max(0,Math.min(50,now-peekAt));peekAt=now;let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(1-Math.exp(-dt/(peek.drag?65:104)));return true}
  {let hand=document.getElementById('hand'),sy=0,sx=0,id=null,g0=0,moved=false
  if(hand){hand.addEventListener('pointerdown',e=>{if(!club||simple)return;id=e.pointerId;sy=e.clientY;sx=e.clientX;g0=peek.goal;moved=false;peek.drag=true;hand.setPointerCapture?.(id);e.preventDefault()})
- hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;main.classList.remove('peekwait');let h=(hand.getBoundingClientRect().height||120)*1.1;peek.bias=Math.max(-1,Math.min(1,(dx-dy)/(dx+Math.abs(dy)+1)));peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})
- let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
+ hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;main.classList.remove('peekwait');let h=(hand.getBoundingClientRect().height||120)*1.32;peek.bias=Math.max(-1,Math.min(1,(dx-dy)/(dx+Math.abs(dy)+1)));peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})
+ let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.61?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
  hand.addEventListener('pointerup',up);hand.addEventListener('pointercancel',up)}}
  const GAP=150,FLY=430,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
  function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return {x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
@@ -168,7 +169,7 @@ w=w*w*(3-2*w)
  if(!rect.width)return
  let cam=hooks.cam||cam0;cam.updateMatrixWorld()
  let now=performance.now()
- if(peekStep())request(120)
+ if(peekStep(now))request(120)
  if(gone.length&&muckStep(now))request(120)
  let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
  for(let p of pieces.values()){
