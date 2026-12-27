@@ -14,6 +14,8 @@ import {loadCatalog} from './cosmetics/load.mjs'
 import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 import {Store,WALLET} from './store/store.mjs'
 import {createApi} from './api.mjs'
+import {Stops} from './stops.mjs'
+import {stopText} from './stopnote.mjs'
 import {chips} from './money.mjs'
 import {spin,odds,byPlace,SPLIT,splitTxt} from './roulette.mjs'
 import {Official,RULES as TIMES,HOST,FORM,titleOf} from './official.mjs'
@@ -58,7 +60,7 @@ const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers[
 let api=null
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
- if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop,daily,tickets}))(req,res,path)
+ if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop,daily,tickets,stops}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  // NOIR 9 が開く大会の一覧と詳細。list=受付中と進行中、soon=これからの回。アプリ版からも読めるよう、許可した送り元には CORS を返す
  if(path==='/tournaments'||path.startsWith('/tournaments/')){
@@ -83,6 +85,11 @@ const catalog=loadCatalog(join(__dirname,'assets','cosmetics','manifests'))
 const bots=new BotPool(botPool(catalog))
 // アカウントの保存先(Neon の PostgreSQL)。DATABASE_URL がなければアカウント機能だけ止まり、卓は今まで通り動く
 const store=process.env.DATABASE_URL?new Store(process.env.DATABASE_URL,catalog):null
+// 運営が止めたアカウント(stops.mjs)。止めた時に、今の席から外して理由を伝える。始まった大会の席は残り、退席した人と同じに扱う
+const stops=store?new Stops({store,kick:(pid,st)=>{
+ let all=[...rooms.values()].flatMap(r=>r.players).concat([...events.values()].flatMap(e=>[...e.rail]))
+ for(let p of new Set(all))if(!p.left&&p.pid&&String(p.pid)===String(pid)){let c=p.c;p.room.drop(p);if(c){c.p=null;send(c,{error:stopText(st),note:true})}}
+}}):null
 // 運営の大会(official.mjs)。NOIR_OFFICIAL は試験用: 'off' で開かない、JSON({limit,rows})でその予定にする(保存してある予定より優先。ask:[] を付けると、決まりが未定でも開く)
 // NOIR_OFFICIAL_ASK=none も試験用で、決まり(tourrules.mjs)が全部決まった物として動かす。本番とお試し用には付けない
 const official=new Official({store,rules:{...TIMES,beat:STALE*333},...(process.env.NOIR_OFFICIAL_ASK==='none'&&{ask:[]}),log:(...a)=>console.log('NOIR 大会',...a),
@@ -584,6 +591,7 @@ ws.on('connection',(c,req)=>{
  // ログインしていれば、名前と他の人に見せる装備を付けて座る
  if(store&&typeof d.auth==='string'&&d.auth.length<120){c.busy=true;store.auth(d.auth).then(async u=>{
   if(c.readyState!==1)return
+  if(!u){let st=await stops.of(d.auth);if(st)return send(c,{error:stopText(st),note:true})}   // 止まっている人を、ゲストとして座らせない
   seatIn(u?{id:u.publicId,pid:u.id,name:u.name,look:await store.publicLook(u).catch(()=>null)}:null)
  }).catch(()=>{if(c.readyState===1)seatIn(null)}).finally(()=>{c.busy=false});return}
  if(!store&&book.trial)c.sk=trialKey(d.auth)

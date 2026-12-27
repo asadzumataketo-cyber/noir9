@@ -7,6 +7,7 @@
 //   POST /api/avatar {settings}  顔・肌・髪色・体型など
 //   GET  /api/wallet             保有チップ(ゲーム内通貨)の残高
 //   GET・POST /api/tourneys      NOIR 9 が開く大会の予定(運営のアカウント players.is_admin だけ。official.mjs)
+//   POST /api/players {op}       運営だけ: 人を探す・止める・戻す・賞金を取り消す(stops.mjs)
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
 //   GET  /api/daily              毎日の課題3つの進み(daily.mjs)
@@ -19,6 +20,7 @@
 import { handleSocial } from './social/server.mjs'
 import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
+import { stopText } from './stopnote.mjs'
 
 // 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
 const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10, '/api/ticket/open': 120 }, OTHER = 60, WINDOW = 60000
@@ -38,7 +40,7 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null, tickets = null }) {
+export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null, tickets = null, stops = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
@@ -69,6 +71,12 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
     if (origin && !allowOrigin(origin, req)) return send(403, { error: 'origin' })
     if (limited(clientIp(req), path)) return send(429, { error: '少し時間をおいてください' })
     if (path === '/api/catalog' && req.method === 'GET') return send(200, publicItems)
+    // 運営が止めたアカウント: 退会のほかは、どの操作も理由を返して断る(401 にすると、端末が合言葉を捨ててしまう)
+    const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+    if (stops && bearer && path !== '/api/account/delete') {
+      try { const st = await stops.of(bearer); if (st) return send(403, { error: stopText(st), stopped: st }) }
+      catch (e) { console.warn('NOIR API', path, e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
+    }
     // 毎日の課題。アカウントがない人には課題の内容だけ返す
     if (daily && path === '/api/daily' && req.method === 'GET') {
       try { const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), id = store ? token && (await store.auth(token))?.id : trialKey(token); if (store && id) await store.wallet(id); return send(200, await daily.view(id)) }
@@ -99,12 +107,13 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
       if (path === '/api/redeem' && req.method === 'POST') {
         const r = await store.redeem(String(body.code || ''))
         if (!r) return send(400, { error: 'コードが違うか、期限が切れています' })
-        return send(200, { token: r.token, me: await store.me(await store.auth(r.token)) })
+        const u = await store.auth(r.token)
+        return send(200, { token: r.token, ...(u ? { me: await store.me(u) } : { stopped: await stops?.of(r.token) }) })
       }
       if (shop && req.method === 'POST' && path === '/api/apple/notifications') { try { return send(200, await shop.notice(body.signedPayload)) } catch (e) { console.warn('NOIR apple notice', e.message); return send(400, { error: 'signature' }) } }
       if (shop?.apple && req.method === 'POST' && path === '/api/apple/login') { const r = await shop.login(body.token, body.nonce); return send(r.error ? 400 : 200, r) }
       const auth = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
-      const user = await store.auth(auth)
+      const user = await store.auth(auth, { suspended: path === '/api/account/delete' })
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
       if (path.startsWith('/api/social/') || path.startsWith('/api/profile/'))
         return handleSocial({ store, shop, user, auth, method: req.method, path, body, send })
@@ -117,6 +126,7 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
         const r = await official.admin(body)
         return send(r.error ? 400 : 200, r)
       }
+      if (path === '/api/players' && req.method === 'POST' && user.admin && stops) { const r = await stops.admin(user, body); return send(r.error ? 400 : 200, r) }
       if (path === '/api/equip' && req.method === 'POST') {
         const r = await store.equip(user, body.change)
         return r.ok ? send(200, await store.me(user)) : send(400, { error: r.error })
