@@ -271,7 +271,7 @@ alter table social_reports add column if not exists reviewed_at timestamptz;
 alter table social_reports add column if not exists reported_name text;
 `],
   // 運営がアカウントを止めた・戻した・賞金を取り消した・賞金を戻した記録(stops.mjs)。表を足すだけで、今のデータは消さない
-  ['104_account_stops', `
+  ['008_account_stops', `
 create table if not exists account_stops (
   id bigint generated always as identity primary key,
   player_id bigint not null references players(id),
