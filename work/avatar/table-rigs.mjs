@@ -1,3 +1,4 @@
+import { seated } from './seated.mjs'
 // 卓に座る対戦相手を本人の NOIR9-Rig(骨格つきキャラ)にする。読み込みと着せ替えはラウンジの共通部品 noir-rig.mjs をそのまま使う。
 // 置き場所: NOIR-Nine の対戦相手(noir-guests.glb の Guest 01〜08)と同じ位置・向き。椅子は会場のもの。
 // 卓用の軽い版(_lod、1人約8,300三角形)。画質「低」とシンプルモードでは作らず、今の人物のまま。
@@ -172,8 +173,18 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   const gazeOn = () => LOOK && on && !!data && !light()
   function gaze(k) { watch = k; if (!gazeOn()) return; for (let i = 1; i < 9; i++) if (rigs[i]?.p.root.visible) aim(i, k == null || i === k ? (i === k ? 'own' : 'board') : rnd(i, k) < .72 ? k : 'board', 80 + rnd(i, k + 5) * 520) }
   // 待っている間の小さな動き(1〜2人が目線を変え、少しして戻る)。呼ぶ間隔は table.js が決める
+  function pose(k, kind, delay=0) {
+    const r=rigs[k]
+    if (!r?.p.root.visible || !gazeOn()) return
+    const start=performance.now()+delay+180*rnd(k,7)
+    const end=start+(kind==='think'?5200:kind==='tap'?3000:3700)
+    r.motion={kind,start,end,side:k%2?1:-1,phase:k*1.7}
+    kick()
+  }
   function life(n) {
     if (!gazeOn()) return; const list = []; for (let k = 1; k < 9; k++) if (rigs[k]?.p.root.visible && !rigs[k].act && k !== watch) list.push(k)
+    const idle=list.filter(k=>!rigs[k].motion && !rigs[k].folded)
+    if (idle.length && prev.phase==='play') pose(idle[Math.floor(Math.random()*idle.length)], ['tap','elbow','back'][Math.floor(Math.random()*3)])
     for (let i = 0; i < 2 && list.length; i++) { const k = list.splice(Math.floor(Math.random() * list.length), 1)[0], c = Math.random(), nb = k + (Math.random() < .5 ? -1 : 1); aim(k, c < .35 ? 'own' : c < .6 ? 'board' : c < .85 && rigs[nb]?.p.root.visible ? nb : watch ?? 'board', i * 350) }
   }
   function turn(r, k, dt, now) {
@@ -219,6 +230,14 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
         const old = prev.labels[p.seat]; prev.labels[p.seat] = p.label
+        const r=rigs[k]
+        if (r) {
+          r.folded=p.fold
+          if (fresh || s.phase!=='play' || (prev.turn===p.seat && s.turn!==p.seat)) r.motion=null
+          if (s.phase==='play' && !p.fold && p.seat===s.turn && (fresh || prev.turn!==s.turn)) pose(k,'think',fresh?2400:550)
+          if (!fresh && old!==p.label && p.label==='FOLD') pose(k,'back',1250)
+          if (!fresh && old!==p.label && /^ALL IN/.test(p.label)) pose(k,'upright',1100)
+        }
         if (fresh) { if (prev.no != null && !p.fold) cue(k, 'Peek', 1200 + k * 90); continue }
         if (old === p.label || !p.label) continue
         if (p.label === 'CHECK') cue(k, 'Check')
@@ -229,19 +248,30 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         const won = new Set((s.pots || []).filter(x => !x.refund).flatMap(x => x.winners || []))
         for (const p of s.seats) { const k = ((p.seat - s.me) % 9 + 9) % 9; if (k && !p.fold) cue(k, won.has(p.name) ? 'Win' : 'Lose', 300) }
       }
+      if (!fresh && gazeOn()) for (const p of s.seats) {
+        if (!/^(RAISE|ALL IN)/.test(p.label) || prev.betLabels?.[p.seat]===p.label) continue
+        const at=((p.seat-s.me)%9+9)%9
+        for (let i=1;i<9;i++) if (i!==at && rigs[i]?.p.root.visible && !rigs[i].folded) aim(i,at,150+rnd(i,at)*460)
+      }
+      prev.betLabels={...prev.labels, [s.me]:s.seats.find(p=>p.seat===s.me)?.label}
+      prev.turn=s.turn
       prev.no = s.no; prev.phase = s.phase
     },
     // 毎コマ: 動きの間だけ true を返して描き直しを続ける
     step(dt, now = performance.now()) {
       if (!on || !data) return false
-      const look = gazeOn()
+      const look = gazeOn(); let moving=false
       for (let k = 1; k < rigs.length; k++) { const r = rigs[k]; if (!r?.p.root.visible) continue
         put(r); r.p.mixer.update(dt)
         if (r.act) { r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null } }
+        if (!look) r.motion=null
+        const fingers=r.motion && seated(r,now)
+        if (r.motion) moving=true
         { const a = r.act, b = r.p.bones; r.keep ??= []; r.deep = clearRail(b, s => a ? hands.holding(a, s, now) : FREE, o => { if (!r.keep.some(x => x[0] === o)) r.keep.push([o, o.quaternion.clone()]) }, walls(k)) }   // 前腕を木枠の上に通す
+        fingers?.()
         if (look) turn(r, k, dt, now)
       }
-      return performance.now() < busyUntil
+      return moving || performance.now() < busyUntil
     },
     // 試験用: 各席の腰と右手の位置(卓面 y=0、卓の中心が原点)
     probe() { const v = new T.Vector3(); return rigs.map((r, k) => r && { k, root: r.p.root.position.toArray().map(x => +x.toFixed(2)), hand: (r.p.bones.mixamorigRightHand?.getWorldPosition(v).toArray() || []).map(x => +x.toFixed(2)) }).filter(Boolean) },

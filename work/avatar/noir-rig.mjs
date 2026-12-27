@@ -86,7 +86,7 @@ export function createRig(data, mask = 'horse', outfit = 'suit') {
   function color(hex) { dyeColor = hex; for (const p of parts) if (p.material.name.startsWith('Dye')) { if (!p.userData.base) p.userData.base = p.material.color.clone(); hex ? p.material.color.set(hex) : p.material.color.copy(p.userData.base) } }
   wear(mask, outfit); play('Idle', 0)
   const head = bones.mixamorigHead || Object.values(bones).find(b => /Head$/.test(b.name))
-  return { root, mixer, bones, head, clips, play, wear, color, get current() { return { ...now } }, dispose() { mixer.stopAllAction(); root.removeFromParent() } }
+  return { root, mixer, bones, head, clips, play, wear, color, get now() { return active?.getClip().name }, get current() { return { ...now } }, dispose() { mixer.stopAllAction(); root.removeFromParent() } }
 }
 
 // 台帳のアイテムから、仮面と衣装の型を選ぶ(アバター = 仮面、衣装の cut = 型)
