@@ -106,20 +106,20 @@ export class Store {
     return { token: player.public_id + '.' + secret, player }
   }
 
-  // 合言葉の確認。token は "公開ID.合言葉"
-  async auth(token) {
+  // 合言葉の確認。token は "公開ID.合言葉"。運営が止めたアカウントは通さない(suspended:true の時だけ、印を付けて返す。退会と、止まった理由を見せるため)
+  async auth(token, { suspended = false } = {}) {
     if (typeof token !== 'string' || token.length > 120) return null
     const [pid, secret] = token.split('.')
     if (!pid || !secret) return null
     const r = await this.q(`select p.id,p.public_id,p.display_name,p.status,p.is_admin,d.id as device,d.secret_hash from players p join player_devices d on d.player_id=p.id
       where p.public_id=$1 and d.secret_hash=$2 and d.revoked_at is null`, [pid, sha(secret)])
     const row = r.rows[0]
-    if (!row || row.status !== 'active') return null
+    if (!row || row.status !== 'active' && !(suspended && row.status === 'suspended')) return null
     const a = Buffer.from(row.secret_hash), b = Buffer.from(sha(secret))
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null
     this.q('update players set last_seen_at=now() where id=$1', [row.id]).catch(() => { })
     this.q('update player_devices set last_seen_at=now() where id=$1', [row.device]).catch(() => { })
-    return { id: row.id, publicId: row.public_id, name: row.display_name, admin: row.is_admin }
+    return { id: row.id, publicId: row.public_id, name: row.display_name, admin: row.is_admin, ...(row.status === 'suspended' && { suspended: true, admin: false }) }
   }
 
   // 会員番号(始めた順)。無い人にだけ、次の番号を付ける
@@ -193,7 +193,7 @@ export class Store {
     return this.tx(async c => {
       const r = await c.query('update transfer_codes set used_at=now() where code_hash=$1 and used_at is null and expires_at>now() returning player_id', [sha(code.toUpperCase())])
       if (!r.rowCount) return null
-      const p = (await c.query("select id,public_id from players where id=$1 and status='active'", [r.rows[0].player_id])).rows[0]
+      const p = (await c.query("select id,public_id from players where id=$1 and status in ('active','suspended')", [r.rows[0].player_id])).rows[0]
       if (!p) return null
       const secret = randomBytes(24).toString('base64url')
       await c.query('insert into player_devices(player_id,secret_hash) values($1,$2)', [p.id, sha(secret)])

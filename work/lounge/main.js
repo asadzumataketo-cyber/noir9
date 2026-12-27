@@ -13,6 +13,7 @@ import { keepGear } from '../season/link.mjs'
 import { changeSession } from '../account/session.mjs'
 import { friendHome } from '../account/return.mjs'
 import { bindAccount } from '../account/entry.mjs'
+import { stopHTML } from '../stopnote.mjs'
 import { apple, canApple, leave } from '../shop/client.mjs'
 
 initMobile()
@@ -127,7 +128,7 @@ kick()
 async function api(path, body) {
   const r = await fetch(srv.http + '/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) { const e = new Error(j.error || '通信できませんでした'); e.status = r.status; e.offline = j.offline; throw e }
+  if (!r.ok) { const e = new Error(j.error || '通信できませんでした'); e.status = r.status; e.offline = j.offline; e.stopped = j.stopped; throw e }
   return j
 }
 // エモートを選んだら、卓で相手に見えるのと同じスタンプをキャラの上に出す
@@ -274,8 +275,16 @@ function accountDialog() {
 // 退会: 何が消えるかを見せてから
 function byeDialog() {
   const d = dialog('<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号、フレンドや招待などの交流データが消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="yes">すべて消して退会する</button><button id="x" class="gold">やめる</button>')
-  d.querySelector('#x').onclick = () => d.close()
+  d.querySelector('#x').onclick = () => halted ? stopped(halted) : d.close()
   d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); sessionStorage.removeItem('seat'); location.href = srv.app ? 'index.html' : '/' } catch (e) { accountNotice(e.message); b.target.disabled = false } }
+}
+// 運営が止めたアカウント: 理由と問い合わせ先を見せる。できるのは退会だけ
+let halted = null
+function stopped(st) {
+  halted = st; $('who').textContent = '停止中'
+  const d = dialog(stopHTML(st) + '<button id="bye">退会する</button><button id="x">ホームへ</button>')
+  d.oncancel = e => e.preventDefault()
+  d.querySelector('#bye').onclick = byeDialog; d.querySelector('#x').onclick = () => { location.href = srv.app ? 'index.html' : '/' }
 }
 function returnToFriend() {
   const home = friendHome(location.hash, srv.app)
@@ -288,7 +297,7 @@ async function redeem(code) {
   if (previous && !confirm('今のデータから切り替えます。Apple未連携で引き継ぎコードもない場合、今のデータに戻れません。続けますか？')) return
   try {
     const r = await fetch(srv.http + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error); return j })
-    changeSession(r.token, previous); token = r.token; if (returnToFriend()) return; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
+    changeSession(r.token, previous); token = r.token; if (r.stopped) return stopped(r.stopped); if (returnToFriend()) return; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
   } catch (e) { accountNotice(e.message) }
 }
 // 初回: 仮面と衣装を選ぶ(全員が同じ見た目にならないように)。髪型は仮面で見えないので聞かず、最初の1つを持ち物に入れておく
@@ -343,6 +352,7 @@ function start(m) {
   try { const current = await api('me'); if (!returnToFriend()) start(current) }
   catch (e) {
     if (e.status === 401) { changeSession('', token); token = null; return onboarding() }
+    if (e.stopped) return stopped(e.stopped)
     if (e.status === 503) return goOffline()
     toast(e.message); goOffline()
   }

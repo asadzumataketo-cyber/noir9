@@ -270,4 +270,18 @@ create table if not exists social_reports (
 alter table social_reports add column if not exists reviewed_at timestamptz;
 alter table social_reports add column if not exists reported_name text;
 `],
+  // 運営がアカウントを止めた・戻した・賞金を取り消した・賞金を戻した記録(stops.mjs)。表を足すだけで、今のデータは消さない
+  ['104_account_stops', `
+create table if not exists account_stops (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references players(id),
+  act text not null check (act in ('stop','restore','void','unvoid')),
+  reason text not null,
+  event text,                      -- 賞金の時だけ: 大会1回ごとの番号
+  amount bigint,                   -- 賞金の時だけ: 動かしたチップ
+  by_id bigint not null references players(id),   -- した人(運営のアカウント)
+  created_at timestamptz not null default now()
+);
+create index if not exists account_stops_player on account_stops(player_id, id);
+`],
 ]

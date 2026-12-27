@@ -1,6 +1,8 @@
 import {react,roomAngle} from './hall'
 import {chips} from './money.mjs'
 import {rules,ADULT,VERSION as RULES} from './tourrules.mjs'
+import {stopHTML} from './stopnote.mjs'
+import {stopAdmin} from './stopadmin.mjs'
 import {seasonView,seasonToken} from './season/link.mjs'
 import {winLight} from './season/gear.mjs'
 import {OPEN as TICKET} from './ticket/table.mjs'
@@ -130,12 +132,15 @@ $('season').onclick=()=>{location.href=window.NOIR_SERVER?'season.html':'/season
 async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;$('season').hidden=false;$('season').firstChild.textContent='シーズン1'+(v.me?'　Lv.'+v.me.level:'');$('season').classList.toggle('new',!!v.me?.fresh.length)}catch{}}
 // 今日のチップ(毎日の課題3つ、daily.mjs)。終わるとその場で入るので、受け取るボタンはない。催促の印は付けず、進みの数だけ出す
 let today=null,dayGot=[]
-async function loadDaily(){try{let t=seasonToken(),r=await fetch(server().http+'/api/daily',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});today=r.ok?await r.json():null}catch{today=null}
+// 運営が止めたアカウント: 理由と問い合わせ先を見せる。退会はラウンジの画面でできる
+let halt=null
+function haltView(){dialog(stopHTML(halt)+'<button id="hbye">退会の手続きへ</button>');$('hbye').onclick=()=>$('lounge').onclick()}
+async function loadDaily(){try{let t=seasonToken(),r=await fetch(server().http+'/api/daily',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});today=r.ok?await r.json():null;halt=r.status===403?(await r.json()).stopped||null:null;if(halt&&!s)haltView()}catch{today=null}
  let on=!!today?.on;$('daily').hidden=!on;if(on)$('daily').firstChild.textContent=dailyTxt();if($('tdaily')){$('tdaily').hidden=!on;if(on)txt('tdaily',dailyTxt())}return today}
 const dayDone=()=>today.tasks.filter(t=>t.have>=t.need),dailyTxt=()=>'今日のチップ'+(today.me?'　'+dayDone().length+'/'+today.tasks.length:'')
 const DART={play5:'cards',win1:'chip',mode1:'owl'}
 async function dailyView(back=null){
- if(!await loadDaily())return dialog('<h2 data-en="DAILY">今日のチップ</h2><p>読み込めませんでした。時間をおいてください。</p>')
+ if(!await loadDaily())return halt||dialog('<h2 data-en="DAILY">今日のチップ</h2><p>読み込めませんでした。時間をおいてください。</p>')
  let d=today,sum=d.tasks.reduce((a,t)=>a+t.chips,0)+d.login,got=(d.me?d.login:0)+dayDone().reduce((a,t)=>a+t.chips,0)
  dialog('<h2 data-en="DAILY">今日のチップ</h2><p class="dsum"><span>'+(d.me?'今日もらった分　<b>'+chips(got)+'</b> / '+chips(sum):'アカウントを作ると、1日に '+chips(sum)+'チップまでもらえます')+'</span><small>ログイン +'+chips(d.login)+(d.me?'　受け取り済み':'')+'</small></p>'
  +'<div class="dtasks">'+d.tasks.map(t=>{let ok=t.have>=t.need;return '<div class="dtask'+(ok?' ok':'')+'"><img src="art/home/'+(DART[t.key]||'chip')+'.webp" alt=""><b>'+esc(t.title)+'</b><small>'+esc(t.note)+'</small><i class="pips">'+Array.from({length:t.need},(_,i)=>'<u'+(i<t.have?' class="on"':'')+'></u>').join('')+'</i><strong>+'+chips(t.chips)+'</strong><em>'+(ok?'入りました':d.me?t.have+' / '+t.need:'')+'</em></div>'}).join('')+'</div>'
@@ -231,8 +236,8 @@ function agree(e){
  modal.scrollTop=0;$('tage').onchange=()=>{$('tgo').disabled=!$('tage').checked};$('tgo').onclick=()=>{if($('tage').checked)connect({cmd:'join',id:e.id,rules:RULES,adult:true})};$('tback').onclick=()=>tourDetail(e.id)
 }
 // 運営メニュー(運営のアカウントだけに出る。できるかどうかはサーバーが決める)。種類ごとに、基準額・開く曜日と時間・お休みを変える
-async function adminCall(body){
- let r=await fetch(server().http+'/api/tourneys',{method:body?'POST':'GET',headers:{Authorization:'Bearer '+localStorage.noirToken,'Content-Type':'application/json'},cache:'no-store',...(body&&{body:JSON.stringify(body)})})
+async function adminCall(body,path='tourneys'){
+ let r=await fetch(server().http+'/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+localStorage.noirToken,'Content-Type':'application/json'},cache:'no-store',...(body&&{body:JSON.stringify(body)})})
  return r.json().catch(()=>({error:'通信できませんでした。'}))
 }
 const daysTxt=a=>a.length===7?'毎日':a.join()==='0,6'?'土日':a.join()==='1,2,3,4,5'?'平日':a.map(x=>WEEK[x]).join('・'),timeTxt=r=>r.from==='00:00'&&r.to==='24:00'?'終日':r.from+'〜'+r.to
@@ -243,8 +248,8 @@ async function adminTours(d,err=''){
  let cell=r=>'<button class="tcell '+(!r.on||!r.base?'off':r.open?'open':'soon')+'" data-row="'+r.id+'"><b>'+(r.base?'基準額 '+chips(r.base):'基準額 未設定')+'</b><small>'+(r.on?daysTxt(r.days)+' '+timeTxt(r):'お休み')+(r.perDay?'　1日'+r.perDay+'回':'')+'</small>'+(r.waiting||r.playing?'<small>'+[r.waiting&&'待ち'+r.waiting+'人',r.playing&&'対戦中'+r.playing+'卓'].filter(Boolean).join('　')+'</small>':'')+'</button>',sizes=[...d.sizes].reverse()
  dialog('<h2>運営メニュー</h2>'+(err?'<p><b>'+esc(err)+'</b></p>':'')+(d.missing.length?'<div class="tmiss"><b>まだ大会は開きません。</b>決まっていない事:<ul>'+d.missing.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'')
  +'<p><small>押すと、基準額・曜日・時間を変えられます。基準額を決めた種類だけが開きます。明るい緑は、今受付中です。</small></p><div class="row fh"><label>1人が1日に出られる回数　<select id="flim">'+(d.limit===null?'<option value="" selected>未設定</option>':'')+[0,1,2,3,5,10,20].concat([0,1,2,3,5,10,20].includes(d.limit)||d.limit===null?[]:[d.limit]).sort((a,b)=>a-b).map(n=>'<option value="'+n+'"'+(n===d.limit?' selected':'')+'>'+(n?n+'回':'決まりなし')+'</option>').join('')+'</select></label></div>'
- +'<div class="tcols">'+sizes.map(n=>'<div><span class="th"><b>'+n+'人卓</b></span>'+d.rows.filter(r=>r.size===n).map(cell).join('')+'<button class="tadd" data-add="'+n+'">＋ 種類を足す</button></div>').join('')+'</div><button id="tpre">大会の決まりの文を見る</button><button id="tback">大会の一覧へ</button>')
- modal.scrollTop=0;$('tback').onclick=()=>{modal.close();tourList()}
+ +'<div class="tcols">'+sizes.map(n=>'<div><span class="th"><b>'+n+'人卓</b></span>'+d.rows.filter(r=>r.size===n).map(cell).join('')+'<button class="tadd" data-add="'+n+'">＋ 種類を足す</button></div>').join('')+'</div><button id="tpre">大会の決まりの文を見る</button><button id="tstop">人を止める・戻す</button><button id="tback">大会の一覧へ</button>')
+ modal.scrollTop=0;$('tback').onclick=()=>{modal.close();tourList()};$('tstop').onclick=()=>stopAdmin({dialog,$,esc,call:b=>adminCall(b,'players'),back:()=>adminTours(d)})()
  $('tpre').onclick=()=>{dialog('<h2>大会の決まり　<small>9人卓の例</small></h2>'+rulesHTML({size:9,limit:d.limit},true)+'<button id="tback">戻る</button>');modal.scrollTop=0;$('tback').onclick=()=>adminTours(d)}
  $('flim').onchange=async()=>{let x=await adminCall({op:'limit',limit:+$('flim').value}).catch(()=>({error:'通信できませんでした。'}));adminTours(x.rows?x:d,x.error)}
  modal.querySelectorAll('[data-row]').forEach(b=>b.onclick=()=>adminForm(d,d.rows.find(x=>x.id===b.dataset.row)))

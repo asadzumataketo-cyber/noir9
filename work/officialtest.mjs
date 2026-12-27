@@ -1,7 +1,7 @@
 // NOIR 9 が開く大会(9人卓・5人卓・3人卓)の予定・進行と、賞金のルーレットの試験(サーバー・ブラウザ不要)
 import assert from 'node:assert/strict'
 import {Official,cleanPlan,cleanRow,hours,DEFAULT,BASE,SIZES,RULES} from './official.mjs'
-import {rules,undecided,APPLE} from './tourrules.mjs'
+import {rules,undecided,APPLE,CONTACT} from './tourrules.mjs'
 import {WHEEL,POCKETS,SPLIT,TAKEALL,spin,share,stopShare,odds,total,allRate} from './roulette.mjs'
 import {chips} from './money.mjs'
 const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
@@ -46,7 +46,7 @@ const boot=async(store,{plan=PLAN(),ask=[]}={})=>{if(plan&&!store.kv.has('tourne
  for(let o of [{ask:['x']},{plan:PLAN({},null)}]){let f=await boot(mem(),o);f.tick(t);assert.equal(f.open.size,0);assert.deepEqual(f.soon(t),[]);assert.equal(f.missing().length,1)}
  {let f=await boot(mem(),{plan:null});f.tick(t);assert.deepEqual([...f.open.values()].map(e=>[e.size,e.base]),[[3,3e5],[5,5e5],[9,1e7]],'決まりがそろえば、本人の決めた額で開く');for(let e of f.open.values())e.close();Ev.all.length=n}
  let f=new Official({make:o=>new Ev(o),store:mem()});await f.load();f.tick(t);assert.equal(f.open.size,0);assert(f.missing().length>=1,'最初は未定が残っている');assert.equal(Ev.all.length,n)
- assert.equal(undecided().length,rules().filter(r=>!r.ok).length);assert(rules({size:9,limit:2}).some(r=>r.text.includes(APPLE)));for(let k of ['host','who','rank','prize','stop'])assert(rules().some(r=>r.key===k&&r.text.length))
+ assert.deepEqual(undecided(),CONTACT?[]:['問い合わせ先のメール']);assert.equal(rules().find(r=>r.key==='host').text.some(x=>x.includes('問い合わせ先')),!!CONTACT);assert(rules({size:9,limit:2}).some(r=>r.text.includes(APPLE)));for(let k of ['host','who','rank','prize','stop'])assert(rules().some(r=>r.key===k&&r.text.length))
 }
 let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(now)}
 { // 席がそろうと始まり、次の卓がすぐ開く。終わると5分後に片付く。待っている卓は種類ごとに1つだけ
