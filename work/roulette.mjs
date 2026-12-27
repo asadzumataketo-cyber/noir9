@@ -21,6 +21,21 @@ export function spin(size,base,rand){
  let slot=rand(100),m=POCKETS[slot],all=rand(100)<allRate(size),sum=total(base,m)
  return {slot,m,all,base,total:sum,prizes:share(sum,all?[100]:SPLIT[size])}
 }
+// 順位が決まった人の賞金。同じ順位が2人いる時は、その分を等分する。places=[{place,…}] と同じ並びで額を返す
+export function byPlace(prizes,places){
+ let out=places.map(()=>0)
+ for(let place of new Set(places.map(x=>x.place))){
+  let same=places.map((x,i)=>i).filter(i=>places[i].place===place),sum=same.reduce((a,_,i)=>a+(prizes[place-1+i]||0),0)
+  if(sum)share(sum,same.map(()=>100/same.length)).forEach((v,i)=>out[same[i]]=v)
+ }
+ return out
+}
+// サーバーが止まって続けられなくなった大会(本人 2026-12-27「残った人で等分」)。places=順位が決まっていた人、alive=持ち点が残っていた人(どちらも保存した記録)。
+// 先に決まっていた順位の賞金はそのまま渡し、残りの全額を alive で等分する。1チップ単位で切り捨て(余りは人数より少ない)
+export function stopShare(prizes,places,alive){
+ let won=byPlace(prizes,places),rest=prizes.reduce((a,b)=>a+b,0)-won.reduce((a,b)=>a+b,0),each=alive.length?Math.floor(rest/alive.length):0
+ return [...places.map((x,i)=>({playerId:x.pid,amount:won[i],place:x.place})),...alive.map(pid=>({playerId:pid,amount:each,place:'stop'}))].filter(x=>x.playerId&&x.amount>0)
+}
 // 参加する前に見せる表: 倍率ごとの確率・総額・順位ごとの賞金
 export const odds=(size,base)=>WHEEL.map(({m,n})=>({m,n,total:total(base,m),prizes:share(total(base,m),SPLIT[size])}))
 export const splitTxt=size=>SPLIT[size].length===1?'1位の総取り':SPLIT[size].map((x,i)=>(i+1)+'位 '+x+'%').join('、')+'('+TAKEALL+'%の確率で1位の総取り)'
