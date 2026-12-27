@@ -33,12 +33,14 @@ for (const main of [0, 1, 2, 3]) for (const n of [1, 2, 3, 4, 5, 6]) for (const 
     if (t > GRIPPED + 0.005 && t < MY_RELEASE - 0.005) { stat.gap = Math.max(stat.gap, mm[1], mm[2], mm[3]); stat.deep = Math.min(stat.deep, min); ok(Math.max(mm[1], mm[2], mm[3]) < 1.2, `${name} 指とチップにすき間 ${mm.map(x => x.toFixed(1))} ${t.toFixed(2)}秒`); ok(min > -0.8, `${name} 指がめり込む ${mm.map(x => x.toFixed(1))} ${t.toFixed(2)}秒`) }
     else if (t > MY_RELEASE) { stat.after = Math.min(stat.after, min); ok(min > -3, `${name} 離したあとに指を通り抜ける ${mm.map(x => x.toFixed(1))} ${t.toFixed(3)}秒`); if (Math.abs(t - MY_RELEASE - 0.06) < dt * 1.01) stat.part = Math.max(stat.part, 0), stat.open = Math.min(stat.open, Math.max(mm[1], mm[2])) }
     else if (t > MY.reach * 0.5) { ok(min > -4, `${name} 近づく時に指がめり込む ${mm.map(x => x.toFixed(1))} ${t.toFixed(2)}秒`); stat.near0 = Math.min(stat.near0 ?? 0, min) }
-    if (t < MY_RELEASE && t > 0.05) for (const o of near) for (const p of V) if (p.p.y < o.h) { const e = (R - Math.hypot(p.p.x - o.x, p.p.z - o.z)) * MM, f = (o.h - p.p.y) * MM; if (e > 0) { if (Math.min(e, f) > stat.near) stat.at = `${name} 指${p.f} ${t.toFixed(2)}秒`; stat.near = Math.max(stat.near, Math.min(e, f)); if (Math.min(e, f) > 22) ok(false, `${name} となりの山に指が入る ${Math.min(e, f).toFixed(1)}mm ${t.toFixed(2)}秒`) } }
+    if (t < MY_RELEASE && t > 0.05) for (const o of near) for (const p of V) if (p.p.y < o.h) { const e = (R - Math.hypot(p.p.x - o.x, p.p.z - o.z)) * MM, f = (o.h - p.p.y) * MM; if (e > 0) { if (Math.min(e, f) > stat.near) stat.at = `${name} 指${p.f} ${t.toFixed(2)}秒`; stat.near = Math.max(stat.near, Math.min(e, f)); if (Math.min(e, f) > 5) ok(false, `${name} となりの山に指が入る ${Math.min(e, f).toFixed(1)}mm ${t.toFixed(2)}秒`) } }
     const F = L.b.RightHand.quaternion.clone().multiply(L.rel.clone().invert()), ang = 2 * Math.acos(Math.min(1, Math.hypot(F.y, F.w))) * 180 / Math.PI; stat.bend = Math.max(stat.bend, ang)
   }
   mv.forEach((m, i) => { const c = m.at(m.dur + 1, {}); ok(Math.hypot(c.x - dst[i].x, c.y - dst[i].y, c.z - dst[i].z) < 1e-6, `${name} 置き場所がずれる`) }); ok(!A.act, '終わらない')
 }
 console.log(`持っている間: すき間 最大${stat.gap.toFixed(2)}mm めり込み 最大${(-stat.deep).toFixed(2)}mm / 近づく時のめり込み ${(-stat.near0).toFixed(1)}mm / 離して0.06秒後の指のすき間 最小${stat.open.toFixed(0)}mm 離したあとの当たり ${(-stat.after).toFixed(1)}mm / となりの山 ${stat.near.toFixed(1)}mm(${stat.at}) 卓 ${(stat.table * MM).toFixed(1)}mm / 手の動き最大${stat.jump.toFixed(0)}mm/刻み 手首の曲がり最大${stat.bend.toFixed(0)}度 / 1コマ${(stat.ms / stat.n).toFixed(3)}ms / 袖が木枠に入る深さ 最大${(stat.rail * MM).toFixed(0)}mm(置いてある時 ${(A.act = null, A.place(), rail() * MM).toFixed(0)}mm)`)
+ok(stat.bend < 60, "掴む時に手首が60度以上曲がる")
+ok(stat.rail * MM < 2, "投げる時に袖が木枠へ2mm以上入る")
 A.act=null; A.place()
 const idle=A.points('R'), discard=A.discard(0)
 for(let ms=0;ms<=800;ms+=10){
