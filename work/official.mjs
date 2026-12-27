@@ -3,7 +3,7 @@
 // 予定は admin_settings の 'tourney_schedule'、終わった大会の記録は 'tourney:コード' に1行ずつ置く(表の形は変えない)。
 // 参加は無料。大会の種類ごとに独立した番号(id)と基準額(base)を持ち、賞金の総額は基準額とルーレットだけで決まる。
 // 基準額・1日の回数・決まり(tourrules.mjs)のどれかが決まっていない間は、大会は開かず、一覧にも出ない。
-import {undecided} from './tourrules.mjs'
+import {undecided,VERSION} from './tourrules.mjs'
 export const HOST='NOIR 9',SIZES=[3,5,9],BASE={min:1e5,max:1e9,step:1e5},LIMIT=50,MAX_ROWS=24
 // 予定を置く場所。参加費があった時の予定('tourney_schedule')は読まず、消さずに残す
 export const PLAN_KEY='tourney_plan_free'
@@ -94,7 +94,7 @@ export class Official{
   ev.saving=(async()=>{for(let n=1;ev.dirty&&n<=60;){
    ev.dirty=false
    let {slot,m,all,total,prizes}=ev.spin||{},end=ev.over||ev.closed
-   let v={state:end?'done':'started',free:true,id:ev.id,size:ev.size,base:ev.base,at:ev.clock?.start,slot,m,all,total,prizes,places:ev.places.map(x=>({place:x.place,name:x.name,pid:x.p?.pid})),alive:end?[]:ev.players().filter(p=>p.pid&&!p.out).map(p=>p.pid)}
+   let v={state:end?'done':'started',free:true,rules:VERSION,id:ev.id,size:ev.size,base:ev.base,at:ev.clock?.start,slot,m,all,total,prizes,places:ev.places.map(x=>({place:x.place,name:x.name,pid:x.p?.pid})),alive:end?[]:ev.players().filter(p=>p.pid&&!p.out).map(p=>p.pid)}
    try{await(ev.recorded?this.store.markRun(ev.code,v):this.store.startRun(ev.code,ev.id,ev.entrants||[],v));ev.recorded=true;n=1}
    catch(e){this.log('大会の記録に失敗',ev.code,e.message);ev.dirty=true;await new Promise(r=>setTimeout(r,Math.min(30000,2000*n++)).unref())}
   }})().finally(()=>{ev.saving=null})

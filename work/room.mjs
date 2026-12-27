@@ -198,6 +198,7 @@ class Event{
  if(this.full())return send(c,{error:'この卓は満席になりました。'})
  if(this.official){
   if(d.rules!==RULES)return send(c,{error:'大会の決まりを確かめてから参加してください。画面が古い時は、アプリを開き直してください。'})
+  if(d.adult!==true)return send(c,{error:'大会に出られるのは、18歳以上で、日本に住んでいる人だけです。あてはまる時は、確かめの欄を押してから参加してください。'})
   if(store){
    if(!who?.pid)return send(c,{error:'NOIR 9 の大会は、ラウンジでアカウントを作ると無料で参加できます。'})
    if(entering.has(who.pid))return send(c,{error:'参加の手続き中です。少し待ってください。'})

@@ -1,6 +1,6 @@
 import {react,roomAngle} from './hall'
 import {chips} from './money.mjs'
-import {rules,VERSION as RULES} from './tourrules.mjs'
+import {rules,ADULT,VERSION as RULES} from './tourrules.mjs'
 import {seasonView,seasonToken} from './season/link.mjs'
 import {winLight} from './season/gear.mjs'
 import {bootHome} from './boot.mjs'
@@ -217,8 +217,8 @@ async function tourDetail(code,tab='info'){
 // 参加する前の決まり。ここのボタンからだけ参加できる(サーバーも、この版の決まりを見たことを確かめる)
 function agree(e){
  clearTimeout(listTimer)
- dialog('<h2>大会の決まり　<small>'+esc(e.kind)+'</small></h2>'+rulesHTML(e)+'<button id="tgo" class="gold">決まりを守って参加する</button><button id="tback">戻る</button>')
- modal.scrollTop=0;$('tgo').onclick=()=>connect({cmd:'join',id:e.id,rules:RULES});$('tback').onclick=()=>tourDetail(e.id)
+ dialog('<h2>大会の決まり　<small>'+esc(e.kind)+'</small></h2>'+rulesHTML(e)+'<label class="tage"><input type="checkbox" id="tage"><span>'+ADULT+'</span></label><button id="tgo" class="gold" disabled>決まりを守って参加する</button><button id="tback">戻る</button>')
+ modal.scrollTop=0;$('tage').onchange=()=>{$('tgo').disabled=!$('tage').checked};$('tgo').onclick=()=>{if($('tage').checked)connect({cmd:'join',id:e.id,rules:RULES,adult:true})};$('tback').onclick=()=>tourDetail(e.id)
 }
 // 運営メニュー(運営のアカウントだけに出る。できるかどうかはサーバーが決める)。種類ごとに、基準額・開く曜日と時間・お休みを変える
 async function adminCall(body){
