@@ -23,7 +23,7 @@ const OLD={rows:[{size:3,buyIn:2e5,on:true,days:DAY,from:'00:00',to:'24:00'}]}
  let kept=(await db.query("select value from admin_settings where key='tourney_plan_free'")).rows[0].value;assert.equal(kept.limit,2);await sv.kill()
  // 予定を DB から読む道も通すため、決まりだけを空にしたサーバーを使う
  let boot=async()=>{sv=await serve({env:{...env,NOIR_OFFICIAL_ASK:'none'}})};await boot()
- let bal=async i=>(await sv.api('/api/wallet',acc[i])).chips,join=(i,id='k5')=>sv.client({cmd:'join',id,rules:RULES,auth:acc[i]});for(let i=0;i<5;i++)await bal(i)
+ let bal=async i=>(await sv.api('/api/wallet',acc[i])).chips,join=(i,id='k5')=>sv.client({cmd:'join',id,rules:RULES,adult:true,auth:acc[i]});for(let i=0;i<5;i++)await bal(i)
  await until(()=>find('k5'),20000,'保存した予定で開く');{let l=await list(),none=v.rows.filter(r=>!r.base).map(r=>r.id);assert(![...l.list,...l.soon].some(x=>none.includes(x.id)),'基準額のない種類は出ない')}
  // 参加 → 通信が切れても席は残り、もう一度参加すると同じ席に戻る
  let p=await join(0);assert(!p.err,p.err);p.terminate();await wait(400);assert.equal((await find('k5')).entries,1);p=await join(0);assert(p.s&&!p.err,p.err);assert.equal(p.s.t.entries,1);assert.match((await join(0)).err,/すでに/)
