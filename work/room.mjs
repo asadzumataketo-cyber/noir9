@@ -15,8 +15,8 @@ import {botPool,publicEquipment} from './cosmetics/catalog.mjs'
 import {Store,WALLET} from './store/store.mjs'
 import {createApi} from './api.mjs'
 import {chips} from './money.mjs'
-import {spin,odds,share,SPLIT,splitTxt} from './roulette.mjs'
-import {Official,HOST,FORM,titleOf} from './official.mjs'
+import {spin,odds,byPlace,SPLIT,splitTxt} from './roulette.mjs'
+import {Official,RULES as TIMES,HOST,FORM,titleOf} from './official.mjs'
 import {VERSION as RULES} from './tourrules.mjs'
 import {Book,trialKey} from './season/book.mjs'
 import {Daily} from './daily.mjs'
@@ -50,6 +50,7 @@ const ORIGINS=new Set(['capacitor://localhost','https://localhost','http://local
 const BOOT=new Date(),rooms=new Map(),events=new Map(),sessions=new Map(),port=Number(process.env.PORT||8790)
 // 試験用: NOIR_PACE を 0.05 などにするとハンド間の待ち時間を縮める(既定1)
 const PACE=Number(process.env.NOIR_PACE)||1
+const STALE=Number(process.env.NOIR_STALE)||90   // 大会の記録がこの秒数より長く書かれなければ、止まった大会と見なす(短くするのは試験だけ)
 const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers['x-forwarded-host']||'').split(',')].map(x=>x?.trim()).filter(Boolean);return hosts.some(h=>['http://'+h,'https://'+h].includes(origin))||ORIGINS.has(origin)}
 // API は台帳と保存先ができてから作る(このファイルでは下で定義しているため、最初の呼び出しで作る)
 let api=null
@@ -82,7 +83,7 @@ const bots=new BotPool(botPool(catalog))
 const store=process.env.DATABASE_URL?new Store(process.env.DATABASE_URL,catalog):null
 // 運営の大会(official.mjs)。NOIR_OFFICIAL は試験用: 'off' で開かない、JSON({limit,rows})でその予定にする(保存してある予定より優先。ask:[] を付けると、決まりが未定でも開く)
 // NOIR_OFFICIAL_ASK=none も試験用で、決まり(tourrules.mjs)が全部決まった物として動かす。本番とお試し用には付けない
-const official=new Official({store,...(process.env.NOIR_OFFICIAL_ASK==='none'&&{ask:[]}),log:(...a)=>console.log('NOIR 大会',...a),
+const official=new Official({store,rules:{...TIMES,beat:STALE*333},...(process.env.NOIR_OFFICIAL_ASK==='none'&&{ask:[]}),log:(...a)=>console.log('NOIR 大会',...a),
  ...(!process.env.NOIR_OFFICIAL?{}:process.env.NOIR_OFFICIAL==='off'?{plan:{rows:[]}}:(p=>({plan:p,...(p.ask&&{ask:p.ask})}))(JSON.parse(process.env.NOIR_OFFICIAL))),
  make:({id,size,base})=>new Event(FORM[size].preset,size,0,{official:true,id,base})})
 // お試し: 保存先のないサーバーでは、賞金は画面に出るだけで、チップは動かない。お試し用のサイトでは、1人でも試せるように10秒待ってもそろわない席にAIが座る
@@ -102,7 +103,10 @@ if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
  // 運営が DB で変えた BOT の装備と稼働停止を反映する
  for(let r of rows){let b=bots.roster.find(x=>x.id===r.bot_id);if(!b)continue;if(!r.enabled)bots.disabled.add(b.id);if(r.equipment)b.equipment=r.equipment;if(r.growth?.hands)b.growth=r.growth}
  console.log('NOIR DB ready');loadOfficial()
- store.stopRuns(BOOT).then(n=>{if(n)console.log('NOIR 中断した大会',n)}).catch(e=>console.warn('NOIR stop',e.message))
+ // サーバーが止まって続けられなくなった大会の賞金を、残っていた人で等分する。入れ替えの間は前のサーバーがまだ動かしていることがあるので、起動から10分は見直す。
+ // そのあとは、ほかに動いている大会がなければ見ない(保存先を休ませる)
+ const sweep=()=>store.stopRuns({sec:STALE,live:[...events.keys()]}).then(({paid,left})=>{for(let x of paid)console.log('NOIR 止まった大会',x.run,x.list.length+'人');return left}).catch(e=>{console.warn('NOIR stop',e.message);return 1}).then(left=>{if(left||Date.now()-BOOT<600000)setTimeout(sweep,STALE*334).unref()})
+ sweep()
  // 参加費があった時の大会で、賞金を配る前に止まった物の参加費を払い戻す(参加無料にした最初の起動で要る)
  store.refundOrphans(BOOT).then(n=>{if(n)console.log('NOIR refunded',n)}).catch(e=>console.warn('NOIR refund',e.message))
  // BOT の戦績は1分ごとにまとめて保存する
@@ -233,15 +237,13 @@ class Event{
  for(let p of all){p.cash=this.cfg.stack}
  let plan=drawSeats(shuffle(all),this.size,()=>randomInt(1<<30)/(1<<30)),old=this.tables
  // 賞金のルーレット: 参加者が決まって受付を締めたこの時に、1回だけ回す。画面で回り終わる(約11秒)まで配らない
- if(this.official){this.enterRun();this.spin=spin(this.size,this.base,randomInt);this.spunAt=now;this.clock=new Clock(this.preset,now+12000*PACE)}
+ if(this.official){this.entrants=all.filter(p=>p.pid).map(p=>p.pid);this.spin=spin(this.size,this.base,randomInt);this.spunAt=now;this.clock=new Clock(this.preset,now+12000*PACE)}
  this.tables=[]
  plan.forEach((list,i)=>{let r=old[i]||new Room(true,this);r.players=[];r.button=-1;r.lastBB=-1;if(!this.tables.includes(r))this.tables.push(r);for(let {p,seat} of list){p.room=r;p.seat=spots(this.size)[seat];r.players.push(p)}})
  for(let r of old)if(!this.tables.includes(r))rooms.delete(r.id)
  this.tables.forEach((r,i)=>{r.no2=i+1;r.until=now+(this.spin?12000:5000)*PACE})
  this.sync();return true
  }
- // 出た記録(1日の回数に数える)。失敗したら少し待ってやり直す
- enterRun(tries=1,pids=this.players().filter(p=>p.pid).map(p=>p.pid)){if(store)store.enterRun(this.code,this.id,pids).then(()=>{this.recorded=true}).catch(e=>{console.warn('NOIR entry',this.code,e.message);if(tries<10)setTimeout(()=>this.enterRun(tries+1,pids),5000*tries).unref()})}
  // 席を移す。移り先の席が敗退者のままなら、その人は結果画面へ
  seat(p,to,seat){
  let from=p.room;if(from)from.players=from.players.filter(q=>q!==p)
@@ -313,6 +315,7 @@ class Event{
  let rest=this.alive()
  if(rest.length===1&&!rest[0].out){rest[0].out=1;this.places.push({name:rest[0].name,place:1,p:rest[0]});this.over=true;this.clock.pause(Date.now());this.settle()}
  this.places.sort((a,b)=>a.place-b.place)
+ if(this.official&&busted.length)official.record(this)
  this.sync()
  }
  ranking(){return this.places.map(({name,place,prize,p})=>({name,place,prize:prize||0,...(p.ai&&{ai:true})}))}
@@ -355,11 +358,8 @@ class Event{
  // 終わったら賞金を保有チップへ。同じ順位が2人いる時は、その分の賞金を等分する
  settle(tries=1){
  if(!this.spin||this.settled)return;this.settled=true
- let pay=this.prizes(),done=this.places.filter(x=>!x.old),list=[]
- for(let place of new Set(done.map(x=>x.place))){
-  let same=done.filter(x=>x.place===place),sum=same.reduce((a,_,i)=>a+(pay[place-1+i]||0),0);if(!sum)continue
-  share(sum,same.map(()=>100/same.length)).forEach((v,i)=>{same[i].prize=v;if(same[i].p?.pid)list.push({playerId:same[i].p.pid,amount:v,place})})
- }
+ let done=this.places.filter(x=>!x.old),list=[]
+ byPlace(this.prizes(),done).forEach((v,i)=>{if(!v)return;let x=done[i];x.prize=v;if(x.p?.pid)list.push({playerId:x.p.pid,amount:v,place:x.place})})
  if(store)store.settle(this.code,this.pool,this.entries,list).catch(e=>{console.warn('NOIR settle',this.code,e.message);if(tries<30)setTimeout(()=>{this.settled=false;this.settle(tries+1)},Math.min(60000,10000*tries))})   // 賞金は1回しか入らない(store.settle)
  }
  // 開始前にやめる: 待っている人をロビーへ帰して理由を伝える

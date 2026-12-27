@@ -82,7 +82,7 @@ function connect(message){
  c.onmessage=e=>{
  if(socket!==c||leaving)return
  let d=JSON.parse(e.data)
- if(d.error){leave();txt('msg',d.error);if(d.note)dialog('<h2>お知らせ</h2><p>'+esc(d.error)+'</p>');return}
+ if(d.error){if(message.cmd==='resume'&&s?.t?.official&&!s.t.over){d.error='大会の席が見つかりませんでした。サーバーが止まっていた時は、残っていた人で賞金を等分し、数分のうちに保有チップへ入れます。';d.note=true}leave();txt('msg',d.error);if(d.note)dialog('<h2>お知らせ</h2><p>'+esc(d.error)+'</p>');return}
  if(d.token){sessionStorage.seat=d.token;return}
  if(d.notice)return dialog('<h2>お知らせ</h2><p>'+esc(d.notice)+'</p>')
  if(d.daily){dayGot.push(...d.daily.got.map(g=>({...g,trial:d.daily.trial})));return}

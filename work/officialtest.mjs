@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {Official,cleanPlan,cleanRow,hours,DEFAULT,BASE,SIZES,RULES} from './official.mjs'
 import {rules,undecided,APPLE} from './tourrules.mjs'
-import {WHEEL,POCKETS,SPLIT,TAKEALL,spin,share,odds,total,allRate} from './roulette.mjs'
+import {WHEEL,POCKETS,SPLIT,TAKEALL,spin,share,stopShare,odds,total,allRate} from './roulette.mjs'
 import {chips} from './money.mjs'
 const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
 { // 盤: 目の数=確率。平均はちょうど1倍
@@ -38,7 +38,7 @@ const M=60000,H=60*M,D=24*H,at=s=>Date.parse(s+'+09:00')
 class Ev{constructor(o){Object.assign(this,{...o,code:'C'+Ev.all.length,n:0,started:false,over:false,closed:false,places:[],title:'x'});Ev.all.push(this)}
  players(){return Array(this.n)}ready(){return this.n===this.size}start(){this.started=true;return true}cancel(w){this.why=w;this.closed=true}close(){this.closed=true}}
 Ev.all=[]
-const mem=()=>{let kv=new Map();return {kv,async setting(k){return kv.get(k)??null},async saveSetting(k,v){kv.set(k,v)},async markRun(k,v){kv.set('t:'+k,v)}}}
+const mem=()=>{let kv=new Map();return {kv,async setting(k){return kv.get(k)??null},async saveSetting(k,v){kv.set(k,v)},async markRun(k,v){kv.set('t:'+k,v)},async startRun(k,kind,pids,v){kv.set('t:'+k,v);kv.set('e:'+k,pids)}}}
 const PLAN=(over={},limit=3)=>({limit,rows:DEFAULT.map((r,i)=>({...r,base:(i+1)*1e5,...over[r.id]}))})
 const boot=async(store,{plan=PLAN(),ask=[]}={})=>{if(plan&&!store.kv.has('tourney_plan_free'))store.kv.set('tourney_plan_free',plan);let f=new Official({make:o=>new Ev(o),store,ask});await f.load();return f}
 { // 決まっていない事が1つでもあれば、開かず、これからの一覧にも出ない
@@ -54,7 +54,7 @@ let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(n
  let e=f.open.get('k1');e.n=2;run(f,at('2026-12-28T19:10'));assert(!e.started,'2人では始まらない');e.n=3;run(f,at('2026-12-28T19:11'))
  assert(e.started);let e2=f.open.get('k1');assert(e2!==e&&!e2.started);assert.equal(Ev.all.length,3)
  e2.n=3;run(f,at('2026-12-28T19:12'));assert(e2.started&&f.live.size===2,'同じ種類が同時に何卓でも進む')
- e.over=true;e.places=[{place:1,name:'ルナ'}];e.spin={m:7};run(f,at('2026-12-28T19:13'));assert.equal(st.kv.get('t:'+e.code).state,'done');assert.equal(st.kv.get('t:'+e.code).m,7);assert(!e.closed);run(f,at('2026-12-28T19:19'));assert(e.closed);assert.equal(f.live.size,1)
+ e.over=true;e.places=[{place:1,name:'ルナ'}];e.spin={m:7};run(f,at('2026-12-28T19:13'));await new Promise(r=>setTimeout(r,20));assert.equal(st.kv.get('t:'+e.code).state,'done');assert.equal(st.kv.get('t:'+e.code).m,7);assert(!e.closed);run(f,at('2026-12-28T19:19'));assert(e.closed);assert.equal(f.live.size,1)
  // 20時に100万の3人卓と5人卓が開き、24時に閉じる。待っていた人には返す。始まった卓は最後まで続く
  run(f,at('2026-12-28T20:01'));assert(f.open.has('k3')&&f.open.has('k5')&&!f.open.has('k7'))
  let w=f.open.get('k5'),g=f.open.get('k3');w.n=4;g.n=3;run(f,at('2026-12-28T23:59')+59000);assert(!w.closed&&g.started)
@@ -76,6 +76,20 @@ let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(n
  let st=mem();st.runsToday=async()=>['k1'];let f=await boot(st,{plan:PLAN({k2:{perDay:1}},3)});f.tick(now);let e=f.open.get('k1'),two=f.open.get('k2');assert.equal(await f.block(7,e),null)
  two.players=()=>[{pid:7}];assert.equal(await f.block(7,e),null);f.live.add({id:'k2',players:()=>[{pid:7}]});assert.match(await f.block(7,e),/回数\(3回\)/);assert.equal(await f.block(8,e),null)
  two.players=()=>[];assert.equal(await f.block(7,e),null);assert.match(await f.block(7,two),/この大会に.*1回/);f.plan.limit=0;assert.equal(await f.block(7,e),null);assert.match(await f.block(7,two),/この大会に/)
+}
+{ // サーバーが止まった大会: 残っていた人で等分。先に決まった順位の賞金はそのまま。どの場合も総額を超えず、余りは人数より少ない
+ let S=(p,pl,al)=>stopShare(p,pl,al).map(x=>[x.playerId,x.amount,x.place]),P=(...a)=>a.map(([pid,place])=>({pid,place}))
+ assert.deepEqual(S([3e5],[],[1,2,3]),[[1,1e5,'stop'],[2,1e5,'stop'],[3,1e5,'stop']]);assert.deepEqual(S([3e5],P([3,3]),[1,2]),[[1,15e4,'stop'],[2,15e4,'stop']])
+ assert.deepEqual(S([1e6],[],[1,2,3]).map(x=>x[1]),[333333,333333,333333],'端数は切り捨て')
+ assert.deepEqual(S([5e6,3e6,2e6],P([9,9],[8,8],[7,7],[6,6],[5,5],[4,4],[3,3]),[1,2]),[[3,2e6,3],[1,4e6,'stop'],[2,4e6,'stop']],'9人卓の3位は決まった賞金');assert.deepEqual(S([1e7],P([3,3]),[1,2]),[[1,5e6,'stop'],[2,5e6,'stop']],'総取りの回も等分')
+ assert.deepEqual(S([65e4,35e4],P([2,2],[1,1],[3,3]),[]),[[2,35e4,2],[1,65e4,1]],'終わっていれば順位どおり');assert.deepEqual(S([65e4,35e4],[],[]),[])
+ for(let size of [3,5,9])for(let {m} of WHEEL)for(let all of [0,1])for(let left=1;left<=size;left++){let sum=total(5e5,m),pr=share(sum,all?[100]:SPLIT[size]),out=stopShare(pr,Array.from({length:size-left},(_,i)=>({pid:100+i,place:size-i})),Array.from({length:left},(_,i)=>i+1)),got=out.reduce((a,x)=>a+x.amount,0);assert(got<=sum&&sum-got<left,[size,m,all,left,sum,got].join())}
+}
+{ // 記録: 始まった時に出た人と一緒に残し、動いている間は30秒ごとに書き、終わったら done。書けない間はやり直し、いつも一番新しい中身を書く
+ let st=mem(),seen=[],bad=1,sr=st.startRun;st.startRun=async(...a)=>{if(bad-->0)throw Error('down');seen.push('start');return sr(...a)};let mr=st.markRun;st.markRun=async(...a)=>{seen.push(a[1].state);return mr(...a)}
+ let f=await boot(st,{plan:PLAN({},3)}),t=at('2026-12-28T19:00');f.tick(t);let e=f.open.get('k1'),men=[1,2,3].map(pid=>({pid}));e.players=()=>men;e.n=3;e.entrants=[1,2,3];f.tick(t+1000);assert(e.started&&!e.recorded)
+ men[2].out=3;e.places=[{place:3,name:'c',p:men[2]}];f.record(e);await new Promise(r=>setTimeout(r,2300));let v=st.kv.get('t:'+e.code);assert(e.recorded);assert.deepEqual([v.state,v.alive,v.places[0].pid],['started',[1,2],3]);assert.deepEqual(st.kv.get('e:'+e.code),[1,2,3])
+ seen.length=0;for(let i=2;i<=62;i++){f.tick(t+i*1000);await 0;await 0;await 0;await 0}await new Promise(r=>setTimeout(r,20));assert.deepEqual(seen,['started','started'],'30秒ごと');e.closed=true;f.tick(t+63000);await new Promise(r=>setTimeout(r,20));v=st.kv.get('t:'+e.code);assert.deepEqual([v.state,v.alive],['done',[]])
 }
 { // 予定を読めるまでは何も開かない
  let f=new Official({make:o=>new Ev(o),store:{setting:async()=>{throw Error('down')}}});await assert.rejects(f.load());f.tick(now);assert.equal(f.open.size,0);assert.deepEqual(f.soon(now),[]);assert((await f.admin({op:'row'})).error)

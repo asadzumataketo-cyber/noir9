@@ -11,7 +11,7 @@ export const PLAN_KEY='tourney_plan_free'
 export const FORM={3:{preset:'hyper',min:20},5:{preset:'hyper',min:30},9:{preset:'turbo',min:60}}
 const MIN=60000,DAY=864e5,JST=9*3600e3
 // 終わった卓は5分後に片付ける。1週間先までの予定を一覧に出す
-export const RULES={keep:5*MIN,ahead:7*DAY}
+export const RULES={keep:5*MIN,ahead:7*DAY,beat:MIN/2}   // beat: 動いている大会の印を書く間隔
 // 最初の8種類の人数と時間(本人が 2026-12-26 に「8種類で入れる」)。基準額(base)は本人が 2026-12-26 に案4: 3人卓30万、5人卓50万、9人卓90万、土日の9人卓だけ1,000万。人数と基準額が同じ種類が並ばないように、残りの4種類は空(null)で閉じておく。9人卓90万は平日。days は 0=日 〜 6=土、時刻は日本時間(to は 24:00 まで)
 const ALLDAY=[0,1,2,3,4,5,6]
 export const DEFAULT=[
@@ -72,8 +72,9 @@ export class Official{
  tick(now=Date.now()){
   if(!this.ready)return
   for(let ev of this.live){
-   if(ev.closed){this.live.delete(ev);continue}
-   if(ev.over&&!ev.endAt){ev.endAt=now;this.record(ev,'done')}
+   if(ev.closed){this.live.delete(ev);if(!ev.endAt)this.record(ev);continue}
+   if(ev.over&&!ev.endAt){ev.endAt=now;this.record(ev)}
+   if(!ev.over&&now-ev.beat>=this.R.beat){ev.beat=now;this.record(ev)}   // 動いている印。途切れたら、止まった大会として賞金を等分する(store.stopRuns)
    if(ev.endAt&&now-ev.endAt>=this.R.keep)ev.close()
   }
   let types=new Map(this.plan.rows.map(r=>[r.id,{r,...this.hours(r,now)}]))
@@ -81,15 +82,22 @@ export class Official{
    if(ev.closed){this.open.delete(key);continue}
    let t=types.get(key)
    if(!t?.open||t.r.base!==ev.base||t.r.size!==ev.size){this.open.delete(key);ev.cancel(t?.open?'大会の内容が変わりました。もう一度、一覧から選んでください。':'受付の時間が終わったため、「'+ev.title+'」は始まりませんでした。');continue}   // 受付中に基準額や人数が変わった卓は、始めずに開き直す
-   if(ev.ready(now)&&ev.start(now)){this.open.delete(key);this.live.add(ev);this.record(ev,'started')}   // 次の卓は、すぐ下で開く
+   if(ev.ready(now)&&ev.start(now)){this.open.delete(key);this.live.add(ev);ev.beat=now;this.record(ev)}   // 次の卓は、すぐ下で開く
   }
   for(let [key,t] of types)if(t.open){let ev=this.open.get(key);if(!ev)this.open.set(key,ev=this.make({id:t.r.id,size:t.r.size,base:t.r.base}));ev.until=t.until}
  }
- // ルーレットの結果と順位の記録(参加者が決まって締めたあとの結果。あとから確かめられるように残す)
- record(ev,state){
+ // ルーレットの結果、決まった順位、残っている人の記録。始まった時・順位が決まるたび・終わった時に残す(サーバーが止まっても、残っていた人に賞金を渡せるように)。
+ // 1つの大会の書き込みは1本ずつ、いつも一番新しい中身で行う。失敗したら少し待ってやり直す
+ record(ev){
   if(!this.store)return
-  let {slot,m,all,total,prizes}=ev.spin||{}
-  this.store.markRun(ev.code,{state,free:true,id:ev.id,size:ev.size,base:ev.base,at:ev.clock?.start,slot,m,all,total,prizes,places:ev.places.map(p=>({place:p.place,name:p.name}))}).catch(e=>this.log('大会の記録に失敗',ev.code,e.message))
+  ev.dirty=true;if(ev.saving)return
+  ev.saving=(async()=>{for(let n=1;ev.dirty&&n<=60;){
+   ev.dirty=false
+   let {slot,m,all,total,prizes}=ev.spin||{},end=ev.over||ev.closed
+   let v={state:end?'done':'started',free:true,id:ev.id,size:ev.size,base:ev.base,at:ev.clock?.start,slot,m,all,total,prizes,places:ev.places.map(x=>({place:x.place,name:x.name,pid:x.p?.pid})),alive:end?[]:ev.players().filter(p=>p.pid&&!p.out).map(p=>p.pid)}
+   try{await(ev.recorded?this.store.markRun(ev.code,v):this.store.startRun(ev.code,ev.id,ev.entrants||[],v));ev.recorded=true;n=1}
+   catch(e){this.log('大会の記録に失敗',ev.code,e.message);ev.dirty=true;await new Promise(r=>setTimeout(r,Math.min(30000,2000*n++)).unref())}
+  }})().finally(()=>{ev.saving=null})
  }
  // 一覧に出す、今は閉じていて1週間のうちに開く種類
  soon(now=Date.now()){
