@@ -1,11 +1,7 @@
 // 買い物・返金・復元・Apple でサインイン・退会の試験。NOIR_TEST_DB=postgres://…(試験用の空の PostgreSQL)と openssl が要る。
 // Apple の代わりに、その場で作った証明書で署名する(本物の Apple の証明書ではないので、ふだんの設定では必ず断られることも確かめる)。
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { createHash, createPrivateKey, generateKeyPairSync, sign, X509Certificate } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { loadCatalog } from './cosmetics/load.mjs'
 import { REWARDS } from './season/rewards.mjs'
@@ -13,20 +9,10 @@ import { MISSIONS } from './season/missions.mjs'
 import { order } from './season/pass.mjs'
 import { Book } from './season/book.mjs'
 import { verifyJws, AppleId } from './shop/apple.mjs'
+import { chain } from './shop/testkeys.mjs'
 import { Shop, BUNDLE, PRODUCT, buyerToken, ageAt, cap } from './shop/shop.mjs'
 const db = process.env.NOIR_TEST_DB; if (!db) { console.log('NOIR_TEST_DB がないので省略'); process.exit(0) }
 
-// ── 証明書3枚 ──
-const dir = mkdtempSync(join(tmpdir(), 'noir-shop-')), f = n => join(dir, n), ssl = (...a) => execFileSync('openssl', a, { stdio: ['ignore', 'pipe', 'pipe'] })
-function chain(tag, leafOid = '1.2.840.113635.100.6.11.1') {
-  for (const n of ['r', 'm', 'l']) ssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', f(tag + n + '.key'))
-  ssl('req', '-x509', '-new', '-key', f(tag + 'r.key'), '-subj', '/CN=Test Root ' + tag, '-days', '900', '-out', f(tag + 'r.pem'))
-  const issue = (n, by, ext) => { writeFileSync(f(tag + n + '.ext'), ext); ssl('req', '-new', '-key', f(tag + n + '.key'), '-subj', '/CN=Test ' + n + tag, '-out', f(tag + n + '.csr')); ssl('x509', '-req', '-in', f(tag + n + '.csr'), '-CA', f(tag + by + '.pem'), '-CAkey', f(tag + by + '.key'), '-CAcreateserial', '-days', '800', '-extfile', f(tag + n + '.ext'), '-out', f(tag + n + '.pem')) }
-  issue('m', 'r', 'basicConstraints=critical,CA:TRUE\n1.2.840.113635.100.6.2.1=DER:0500\n'); issue('l', 'm', `basicConstraints=critical,CA:FALSE\n${leafOid}=DER:0500\n`)
-  const c = ['l', 'm', 'r'].map(n => new X509Certificate(readFileSync(f(tag + n + '.pem')))), key = createPrivateKey(readFileSync(f(tag + 'l.key')))
-  const e = o => Buffer.from(JSON.stringify(o)).toString('base64url')
-  return { root: createHash('sha256').update(c[2].raw).digest('hex'), sign: (body, x5c = c.map(x => x.raw.toString('base64')), alg = 'ES256') => { const d = e({ alg, x5c }) + '.' + e(body); return d + '.' + sign('sha256', Buffer.from(d), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url') }, c }
-}
 const A = chain('a'), B = chain('b'), C = chain('c', '1.2.3.4'), O = { root: A.root }
 let now = Date.now() + 5000; const body = { a: 1, signedDate: Date.now() }, ok = A.sign(body)
 assert.deepEqual(verifyJws(ok, { ...O, now }), body)

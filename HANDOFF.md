@@ -22,7 +22,7 @@ Claude の作業をここで止めて、続きを渡すためのメモです。
 | `wip/app-staging-next` | `0d0d0b0` | まとめる前の土台。staging + くじ + 参加無料の大会(12/26の版) |
 | `codex/app-staging-integration` | `d94f3b9` | ChatGPT が全部を1つにまとめた版。`wip/tourney-update` の `7170215` まで入っている |
 | **`wip/tourney-update`** | この枝の先頭 | **大会の続き: 不正をした人のアカウント停止と、運営者の名前(`5584a53`)。`d94f3b9` とぶつからない** |
-| `wip/purchase` | まだない | 購入の部品。Claude が作成中 |
+| `wip/purchase` | この行のある枝の先頭 | 購入の部品。Claude が入れた。`codex/app-staging-integration` の `6e4a12a` の上に1つ足しただけ |
 | `wip/tourney-free` | `670c6a1` | 大会の新しい版(賞金の額、1日の回数、止まった時の等分、倍率と配分、18歳以上・日本だけ、賞金の同時払いの直しが入った) |
 | `wip/season` | `ba94671` | パスの枠2・ピン2・腕時計、1日の上限なし |
 | `wip/smooth2` | `a6474fb` | 残りのカクカクの直しと、比べるページ |
@@ -56,7 +56,11 @@ Claude の作業をここで止めて、続きを渡すためのメモです。
 | `wip/motion` | どちらも動く。チェックで手が動かなかった不具合も直した。最後の版で流したのは knock だけ | ほかの試験の流し直し、見せる動画 |
 | `wip/lounge-feet` | 直した。試験は合格 | 保存先の要る試験は省いた。iPhoneでの確認 |
 
-購入の部品(`@capgo/native-purchases` 9.0.1)は、Claude が `wip/purchase` で作成中です。
+購入の部品(`@capgo/native-purchases` 9.0.1、MPL-2.0)は、Claude が `wip/purchase` で入れました。
+
+- 変えた物: `mobile/package.json`、`mobile/capacitor.config.json`(部品が先に「済み」にしない設定)、`work/shop/client.mjs`、`work/season/main.js`、`work/client.js`(設定画面の一番下の許諾の1行だけ)、試験の `work/buytest.mjs`・`work/shoptest.mjs`・`work/shop/testkeys.mjs`。`outputs/` は入れていないので、合わせたあとに作り直す
+- 合格: buytest(買う、やめる、二重に押す、通信切れ、承認待ち、復元、返金、チップもくじ券も増えない)、shoptest、weartest、passtest、storetest、apitest、bottest、socialtest、tickettest、officialtest、herotest。iOSの形を作る所(`cap add ios`)まで通る
+- まだ: Xcode での組み立て、本物の Apple での購入。試すには、お試し用サイトに保存先と `NOIR_IAP_SANDBOX=1` と `NOIR_S1_SALE=1` が要る(お試し用サイトだけ)
 
 ## 1-4. 残っている課題
 
@@ -149,7 +153,7 @@ Claude の作業をここで止めて、続きを渡すためのメモです。
 
 1. 本人にiPhoneで見てもらう。重さは、お試し用の住所の最後に `/#kurabe` を付けて「はじめる」を押すと、約1分で前と後の数字が出る
 2. 問い合わせ先のメールが決まったら、`work/tourrules.mjs` の `CONTACT` に書く。大会の決まりと止まった人の画面の両方に出て、大会が開く。`VERSION` も変える
-3. 購入の部品は Claude が `wip/purchase` で作成中。同じ物を作らず、できたら合わせる
+3. 購入の部品は `wip/purchase` にできた。同じ物を作らず、これを合わせて `outputs/` を作り直す
 4. `NOIR_S1_SALE=1` は、本人が販売を決めるまで入れない。`NOIR_IAP_SANDBOX=1` は試験の場所だけ
 5. 本番に出す時は、先に保存先の写しを取り、だれも大会をしていない時間に入れ替える。画面だけおかしい時は `e890227` に戻す。新しい表は古い版のじゃまをしない
 
