@@ -367,22 +367,34 @@ main #home.studio{display:block;padding:0;text-align:left;font-family:var(--n-ja
 /* 帯: 黒いガラスに細い金の線。演出の ALL IN・THE RIVER と同じ形 */
 #home.studio .h-dock:before,#home.studio #quick:before,#home.studio .p-head:before,#home.studio .pick:before{content:'';position:absolute;inset:0;z-index:-1;background:var(--h-line) top/100% 1.5px no-repeat,var(--h-line) bottom/100% 1.5px no-repeat,var(--h-line) 0 4px/100% .5px no-repeat,var(--h-line) 0 calc(100% - 4px)/100% .5px no-repeat,repeating-linear-gradient(118deg,#ffd68c00 0 7cqw,#ffd68c0d 7cqw 10cqw,#ffd68c00 10cqw 17cqw),var(--h-glass)}
 
-/* ── ホーム: 本人の会場の絵の下に、黒い帯と赤い PLAY の帯(本人の選択「案3 会場」)── */
-#home.studio .h-art{background:linear-gradient(#020307c0,#0000 28%,#0000 52%,#030407d8 88%)}
-#home.studio .h-dock{position:absolute;z-index:1;left:-2cqw;right:-2cqw;bottom:11.5cqh;height:max(20cqh,58px);padding:0 calc(var(--n-safe-r) + 31cqw) 0 calc(var(--n-safe-l) + 1cqw);display:grid;grid-template-columns:1fr 1.32fr 1.05fr 1fr;transform:rotate(var(--h-slant));transform-origin:50% 50%}
-#home.studio .h-dock:before{inset:0 -4cqw}
-#home.studio .h-dock button{height:100%;position:relative;text-align:left}#home.studio .h-dock button+button:before{content:'';position:absolute;left:-1.4cqw;top:24%;height:52%;width:1px;background:#e4c49055}
-
-#home.studio .h-dock .en{display:block;font-size:min(4.5cqh,2.1cqw);color:#efd7a2}#home.studio .h-dock .ja{font-size:max(13px,min(3.7cqh,1.75cqw));margin-top:1.5cqh}
-#home.studio .h-cta{position:absolute;z-index:2;right:0;bottom:8cqh;width:calc(27cqw + var(--n-safe-r));height:max(30cqh,96px);transform:rotate(var(--h-slant))}
-#home.studio #quick{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:1.8cqw;padding-right:calc(var(--n-safe-r) - 1cqw)}
-#home.studio #quick:before{inset:0 -4cqw 0 0;clip-path:polygon(3.4cqw 0,100% 0,100% 100%,0 100%);background:var(--h-line) top/100% 2px no-repeat,var(--h-line) bottom/100% 2px no-repeat,var(--h-line) 0 5px/100% .75px no-repeat,var(--h-line) 0 calc(100% - 5px)/100% .75px no-repeat,repeating-linear-gradient(118deg,#ff785000 0 5cqw,#ff785018 5cqw 8cqw,#ff785000 8cqw 14cqw),var(--h-red)}
-#home.studio #quick .en{font:600 14cqh/1 'Noir A',serif;display:block;text-align:center;padding:0 .08em;color:transparent;background:var(--h-gold);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px #1c0406) drop-shadow(0 0 8px #ff3b1e55)}
-#home.studio #quick .ja{font-size:max(12px,3.4cqh);text-align:center;letter-spacing:.3em;margin:.5cqh 0 0 .3em}
-#home.studio #msg{left:var(--n-safe-l);bottom:max(1.6cqh,env(safe-area-inset-bottom))}
-
-#home.studio #quick small{display:block;text-align:center;font-size:max(10px,2.6cqh);margin-top:.9cqh;white-space:nowrap}
-
+/* 横画面のロビー。卓の中央は空ける */
+#home.studio{--floor:max(4cqh,env(safe-area-inset-bottom));--dock:clamp(57px,18cqh,86px);--play:25cqw}
+#home.studio .h-art{background:linear-gradient(#040504ed,transparent 28%,transparent 57%,#030504ef 97%)}
+#home.studio .h-top{top:2cqh;align-items:center}
+#home.studio .logo b{font-size:7cqh;white-space:nowrap}
+#home.studio .logo small{font-size:2.15cqh;margin-top:.6cqh}
+#home.studio .h-sub{gap:1.2cqw;align-items:center}
+#home.studio .h-sub button{font-size:clamp(11px,3.15cqh,16px);justify-content:center}
+#home.studio .h-sub span{border:none;padding:6px 1.3cqw;border-radius:20px;background:#090d0be0;box-shadow:inset 0 0 0 1px #c6a15d70}
+#home.studio #demo span{background:none;box-shadow:none;padding:0 .6cqw}
+#home.studio #settings{width:44px;color:#f0dab0}
+#home.studio #settings svg{width:21px}
+#home.studio #season{position:absolute;top:21cqh;left:0;display:flex;flex-direction:column-reverse;gap:5px;color:#ffdfa0}
+#home.studio #season[hidden]{display:none}
+#home.studio #season svg{width:clamp(44px,13cqh,64px);height:auto;box-sizing:border-box;padding:2.8cqh;background:linear-gradient(155deg,#205042,#081610);border:1.5px solid #efd18f;border-radius:50%;box-shadow:0 3px 9px #0009,inset 0 0 0 3px #0d231e,inset 0 0 0 4px #c4a97380}
+#home.studio #season span{font-size:clamp(10px,2.7cqh,14px);padding:3px 8px}
+#home.studio .h-dock,#home.studio .h-cta{position:absolute;bottom:var(--floor);height:var(--dock);z-index:2}
+#home.studio .h-dock{left:var(--n-safe-l);right:calc(var(--n-safe-r) + var(--play) + 1.7cqw);display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(#14221ff5,#060d0cf5);border:1px solid #ddbd7966;border-radius:13px;box-shadow:0 5px 20px #0007}
+#home.studio .h-dock:before,#home.studio #quick:before,#home.studio .h-dock .en,#home.studio #quick .en{display:none}
+#home.studio .h-dock button{position:relative;display:flex;align-items:center;flex-direction:column;justify-content:center;gap:1cqh;font-size:clamp(12px,3.4cqh,17px);letter-spacing:.08em}
+#home.studio .h-dock svg{color:#ebca88;width:6.1cqh;height:6.1cqh}
+#home.studio .h-dock button+button:before{content:"";position:absolute;left:0;top:25%;height:50%;width:1px;background:#ccaf7245}
+#home.studio .h-cta{right:var(--n-safe-r);width:var(--play)}
+#home.studio #quick{display:flex;justify-content:center;align-items:center;text-align:center;width:100%;height:100%;border-radius:13px;background:linear-gradient(115deg,#f6dfaa,#d1a35c);border:1px solid #ffe7b1;box-shadow:inset 0 0 0 3px #deba7a,inset 0 0 0 4px #7c4b2466,0 4px 16px #0007;text-shadow:none}
+#home.studio #quick .ja{font-size:min(5.5cqh,2.8cqw);letter-spacing:.1em;color:#22170b;font-weight:800}
+#home.studio #quick .ja:after{content:"›";margin-left:.5em}
+#home.studio #quick small{display:block;color:#47331d;font-size:clamp(10px,2.65cqh,14px);margin-top:.6cqh}
+#home.studio #msg{left:var(--n-safe-l);bottom:calc(var(--floor) + var(--dock) + 2.2cqh);font-size:clamp(11px,3cqh,14px);padding:4px 10px;background:#050806ac;border-radius:6px;max-width:90%;white-space:normal}
 /* ── 開いた先: 対戦形式・交流。ホームの上に全面で開き、選ぶものを大きな札にする ── */
 #home.studio #hshade{display:none}
 #home.studio #hpanel{position:absolute;inset:0;z-index:6;background:#04120b url(art/home/felt.webp) center bottom/cover no-repeat;animation:hpanel .26s cubic-bezier(.2,.8,.3,1)}#home.studio #hpanel[hidden]{display:none}
