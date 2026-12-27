@@ -208,6 +208,37 @@ create table if not exists daily_progress (
   last text not null default ''    -- 最後に数えた対戦(同じ対戦を2回数えない)
 );
 `],
+  // くじのチケット(ticket/box.mjs)。1枚1行。表を足すだけで、今のデータには触らない。
+  // source: 配った理由。ログインの日数と無料の課題の日数だけを受け付け、買い物・パス・おわびなど、ほかの理由の行は表が断る
+  ['006_tickets', `
+create table if not exists tickets (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references players(id),
+  rarity text not null check (rarity in ('COMMON','RARE','EPIC','LEGENDARY','MYTHIC')),
+  source text not null check (source ~ '^(login|clear):[0-9]{4}-[0-9]{2}:[0-9]{1,2}$'),   -- 例 login:2027-02:5(その月の5日目)
+  created_at timestamptz not null default now(),
+  opened_at timestamptz,           -- 空なら、まだ削っていない
+  grade int check (grade between 1 and 7),
+  chips bigint check (chips > 0),
+  n int,                           -- 引いた番号(0〜99999)
+  table_version text,              -- 引いた時の確率の表の番号
+  draw_key text,                   -- 画面が作った合言葉(同じ合言葉では1回だけ)
+  unique (player_id, source), unique (player_id, draw_key),
+  check ((opened_at is null) = (chips is null) and (chips is null) = (grade is null) and (chips is null) = (draw_key is null))
+);
+`],
+  // 007(くじの 006 と番号がぶつかったので、あとに回した。中身は同じ)。NOIR 9 の大会(参加無料)に出た記録。1日の回数を数えるのに使う。保有チップの表と前の参加費の記録には触らない
+  ['007_tourney_entries', `
+create table if not exists tourney_entries (
+  event text not null,             -- 大会1回ごとの番号
+  player_id bigint not null references players(id),
+  created_at timestamptz not null default now(),
+  primary key (event, player_id)
+);
+create index if not exists tourney_entries_player on tourney_entries(player_id, created_at);
+`],
+  // 種類ごとの1日の回数のため、どの種類の大会かも残す
+  ['007_tourney_entries_kind', `alter table tourney_entries add column if not exists kind text not null default '';`],
   ['100_profiles', `
 create table if not exists social_profiles (
  player_id bigint primary key references players(id), tag text unique not null,
@@ -238,5 +269,19 @@ create table if not exists social_reports (
   ['103_report_review', `
 alter table social_reports add column if not exists reviewed_at timestamptz;
 alter table social_reports add column if not exists reported_name text;
+`],
+  // 運営がアカウントを止めた・戻した・賞金を取り消した・賞金を戻した記録(stops.mjs)。表を足すだけで、今のデータは消さない
+  ['008_account_stops', `
+create table if not exists account_stops (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references players(id),
+  act text not null check (act in ('stop','restore','void','unvoid')),
+  reason text not null,
+  event text,                      -- 賞金の時だけ: 大会1回ごとの番号
+  amount bigint,                   -- 賞金の時だけ: 動かしたチップ
+  by_id bigint not null references players(id),   -- した人(運営のアカウント)
+  created_at timestamptz not null default now()
+);
+create index if not exists account_stops_player on account_stops(player_id, id);
 `],
 ]

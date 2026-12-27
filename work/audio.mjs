@@ -144,7 +144,8 @@ const check = () => { sfx('check'); sfx('check', 0.15) } // 卓を2回叩く(0.1
 
 // 複数人卓: 前の状態と今の状態を比べて鳴らす
 // lag(席): その人が手で掴んで投げる間の遅れ(秒)。チップが着く頃・札を離す頃に鳴らす
-export function fromMulti(old, v, lag = () => 0) {
+// taps(): チェックの叩く音を、卓の動きが手の着く瞬間に鳴らす時は true(ここでは鳴らさない)
+export function fromMulti(old, v, lag = () => 0, taps = () => false) {
   if (!v) return
   const fresh = !old || old.no !== v.no || old.id !== v.id
   if (fresh) { if (v.phase !== 'end') { sfx('shuffle'); if (!dealMode.perCard) sfx('deal', 0.45) } return }
@@ -160,7 +161,7 @@ export function fromMulti(old, v, lag = () => 0) {
   if (best === 'ALL IN') sfx('all-in')
   else if (best === 'RAISE' || best === 'BET') sfx('bet', late)
   else if (best === 'CALL') sfx('call', late)
-  else if (best === 'CHECK') check()
+  else if (best === 'CHECK') taps() || check()
   else if (best === 'FOLD') sfx('fold', late * 0.8)
   if (v.phase === 'end' && old.phase !== 'end') {
     const me = v.seats?.find(p => p.seat === v.me)

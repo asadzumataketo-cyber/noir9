@@ -3,6 +3,7 @@
 import pg from 'pg'
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { MIGRATIONS } from './schema.mjs'
+import { stopShare } from '../roulette.mjs'
 import { starterKit, starterEquipment, applyEquip, publicEquipment } from '../cosmetics/catalog.mjs'
 
 const sha = s => createHash('sha256').update(s).digest('hex')
@@ -11,7 +12,7 @@ const STARTER_KEY = 'starter:v1'
 const AVATAR_LIMITS = { face: 5, skin: 5, hairColor: 7, build: 2, mood: 4, beard: 4, dye: 8 }
 // 保有チップの配り方(案。参加費20万〜1億に合わせた桁)。最初の分と、1日1回(日本時間)のログインの分
 export const WALLET = { start: 200000, login: 50000 }
-// 保有チップが増える理由は、ここにあるものだけ。mission=毎日と週の課題、season=シーズンパスの無料の報酬、ticket=くじの当たり(買ったチケットの分も。本人 2026-12-26「大会に使える」)。
+// 保有チップが増える理由は、ここにあるものだけ。mission=毎日と週の課題、season=シーズンパスの無料の報酬、ticket=くじの当たり(チケットはログインと無料の課題でだけ配り、売らない。ticket/box.mjs)。
 // チップを直接売る道と、ほかの買い物から増やす道は作らない
 export const FREE_KINDS = ['start', 'login', 'refund', 'prize', 'mission', 'season', 'ticket']
 // 日本時間の日付(ログインの分を1日1回にするため)
@@ -105,20 +106,20 @@ export class Store {
     return { token: player.public_id + '.' + secret, player }
   }
 
-  // 合言葉の確認。token は "公開ID.合言葉"
-  async auth(token) {
+  // 合言葉の確認。token は "公開ID.合言葉"。運営が止めたアカウントは通さない(suspended:true の時だけ、印を付けて返す。退会と、止まった理由を見せるため)
+  async auth(token, { suspended = false } = {}) {
     if (typeof token !== 'string' || token.length > 120) return null
     const [pid, secret] = token.split('.')
     if (!pid || !secret) return null
     const r = await this.q(`select p.id,p.public_id,p.display_name,p.status,p.is_admin,d.id as device,d.secret_hash from players p join player_devices d on d.player_id=p.id
       where p.public_id=$1 and d.secret_hash=$2 and d.revoked_at is null`, [pid, sha(secret)])
     const row = r.rows[0]
-    if (!row || row.status !== 'active') return null
+    if (!row || row.status !== 'active' && !(suspended && row.status === 'suspended')) return null
     const a = Buffer.from(row.secret_hash), b = Buffer.from(sha(secret))
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null
     this.q('update players set last_seen_at=now() where id=$1', [row.id]).catch(() => { })
     this.q('update player_devices set last_seen_at=now() where id=$1', [row.device]).catch(() => { })
-    return { id: row.id, publicId: row.public_id, name: row.display_name, admin: row.is_admin }
+    return { id: row.id, publicId: row.public_id, name: row.display_name, admin: row.is_admin, ...(row.status === 'suspended' && { suspended: true, admin: false }) }
   }
 
   // 会員番号(始めた順)。無い人にだけ、次の番号を付ける
@@ -192,7 +193,7 @@ export class Store {
     return this.tx(async c => {
       const r = await c.query('update transfer_codes set used_at=now() where code_hash=$1 and used_at is null and expires_at>now() returning player_id', [sha(code.toUpperCase())])
       if (!r.rowCount) return null
-      const p = (await c.query("select id,public_id from players where id=$1 and status='active'", [r.rows[0].player_id])).rows[0]
+      const p = (await c.query("select id,public_id from players where id=$1 and status in ('active','suspended')", [r.rows[0].player_id])).rows[0]
       if (!p) return null
       const secret = randomBytes(24).toString('base64url')
       await c.query('insert into player_devices(player_id,secret_hash) values($1,$2)', [p.id, sha(secret)])
@@ -216,7 +217,7 @@ export class Store {
       return { chips, ...(today && { today: WALLET.login }) }
     })
   }
-  // 支払い(参加費)。残高が足りなければ ok:false。同じ ref は1回だけ
+  // 支払い。大会は参加無料になり、今これを使う所はない(前の参加費の記録と払い戻しの試験に使う)。残高が足りなければ ok:false。同じ ref は1回だけ
   async debit(playerId, amount, ref, kind = 'entry', event = null) {
     await this.wallet(playerId)
     return this.tx(async c => {
@@ -244,20 +245,22 @@ export class Store {
     return tx ? run(tx) : this.tx(run)
   }
   // 賞金を配り終えた印。payouts は [{playerId, amount, place}]。印と入金を1つの処理で行い、2回目は何もしない
-  async settle(event, pool, entries, payouts) {
-    return this.tx(async c => {
+  async settle(event, pool, entries, payouts, tx = null) {
+    const run = async c => {
       const m = await c.query('insert into tourney_settlements(event,pool,entries) values($1,$2,$3) on conflict do nothing returning event', [event, pool, entries])
       if (!m.rowCount) return false
-      for (const x of payouts) {
+      // 財布は番号の順に押さえる(2つの大会を同時に配っても、互いに待ち合って止まらない)
+      for (const x of [...payouts].sort((a, b) => Number(a.playerId) - Number(b.playerId))) {
         await c.query('insert into wallets(player_id,chips) values($1,0) on conflict do nothing', [x.playerId])
         const chips = Number((await c.query('select chips from wallets where player_id=$1 for update', [x.playerId])).rows[0].chips)
         const t = await c.query('insert into wallet_transactions(player_id,amount,balance,kind,ref,event) values($1,$2,$3,$4,$5,$6) on conflict do nothing returning id', [x.playerId, x.amount, chips + x.amount, 'prize', 't:' + event + ':prize:' + x.place, event])
         if (t.rowCount) await c.query('update wallets set chips=$2,updated_at=now() where player_id=$1', [x.playerId, chips + x.amount])
       }
       return true
-    })
+    }
+    return tx ? run(tx) : this.tx(run)
   }
-  // 起動時: 精算されていない大会(再起動で消えた大会)の参加費を払い戻す。走っている大会がない起動直後にだけ呼ぶ
+  // 起動時: 参加費があった時の大会で、精算されていない物(再起動で消えた大会)の参加費を払い戻す。参加無料の大会には kind='entry' の記録がないので関係しない。走っている大会がない起動直後にだけ呼ぶ
   async refundOrphans(before = new Date()) {
     const r = await this.q(`select t.player_id,t.amount,t.ref,t.event from wallet_transactions t
       where t.kind='entry' and t.event is not null and t.created_at < $1 and not exists (select 1 from tourney_settlements s where s.event=t.event and s.entries>0)
@@ -271,11 +274,46 @@ export class Store {
     return n
   }
 
+  // NOIR 9 の大会(参加無料)が始まった時: 出た記録(同じ大会は1人1件)と、大会の記録を1つの処理で残す。片方だけ残ることはない
+  async startRun(run, kind, pids, value) {
+    return this.tx(async c => {
+      if (pids.length) await c.query('insert into tourney_entries(event,kind,player_id) select $1,$2,unnest($3::bigint[]) on conflict do nothing', [run, kind, pids])
+      await this.markRun(run, value, c)
+    })
+  }
+  // 今日(日本時間)出た大会の種類を、出た回数だけ並べて返す。途中で止まった大会も、賞金を配るので数える
+  async runsToday(playerId, now = Date.now()) {
+    const day = new Date(jstDay(now) + 'T00:00:00+09:00')
+    return (await this.q('select kind from tourney_entries where player_id=$1 and created_at>=$2', [playerId, day])).rows.map(r => r.kind)
+  }
+  // サーバーが止まって続けられなくなった大会を見つけて、残っていた人で賞金を等分する(roulette.mjs の stopShare)。
+  // 動いている大会は official.mjs が記録を書き続けるので、sec 秒より長く書かれていない物だけが止まった大会。live は自分が動かしている大会。
+  // 配るのと「止まった」印は1つの処理で、同じ大会に2回は入らない(tourney_settlements)。終わったのに賞金を渡す前に止まった大会は、順位どおりに渡す。
+  // 返す left は、まだ動いているかもしれない、ほかのサーバーの大会の数
+  async stopRuns({ sec = 90, live = [] } = {}) {
+    const old = 'updated_at<now()-make_interval(secs=>$2)', keys = live.map(x => 'tourney:' + x)
+    const open = (await this.q(`select key,${old} as old from admin_settings a where key like 'tourney:%' and value->>'free'='true' and value->>'state' in ('started','done') and not key=any($1::text[])
+      and (value->>'state'='started' or not exists (select 1 from tourney_settlements s where s.event=substr(a.key,9)))`, [keys, sec])).rows
+    const paid = []
+    let left = open.filter(x => !x.old).length
+    for (const { key } of open.filter(x => x.old)) await this.tx(async c => {
+      const v = (await c.query(`select value from admin_settings where key=$1 and ${old} and value->>'state'<>'stopped' for update skip locked`, [key, sec])).rows[0]?.value, run = key.slice(8)
+      if (!v) return
+      const pids = (await c.query('select player_id from tourney_entries where event=$1', [run])).rows.map(x => String(x.player_id)), here = p => pids.includes(String(p))   // 退会した人には渡さない
+      const alive = (v.alive || []).filter(here), list = stopShare(v.prizes || [], v.places || [], alive).filter(x => here(x.playerId))
+      const now = await this.settle(run, v.total || 0, pids.length, list, c)
+      await c.query('update admin_settings set value=value||$2::jsonb where key=$1', [key, JSON.stringify(now && alive.length ? { state: 'stopped', paid: list.map(x => ({ pid: x.playerId, amount: x.amount, place: x.place })) } : { state: 'done' })])
+      if (now) paid.push({ run, list })
+    }).catch(e => { left++; console.warn('NOIR 止まった大会の賞金', key, e.message) })   // 1つが失敗しても、ほかの大会は配る。失敗した分は次の見直しで
+    return { paid, left }
+  }
+
   // 運営の設定(admin_settings)。大会の予定表に使う
   async setting(key) { return (await this.q('select value from admin_settings where key=$1', [key])).rows[0]?.value ?? null }
   async saveSetting(key, value) { await this.q('insert into admin_settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated_at=now()', [key, JSON.stringify(value)]) }
   // 運営の大会の記録(ルーレットの結果と順位)。1つの大会に1行
-  async markRun(run, value) { await this.saveSetting('tourney:' + run, value) }
+  // 止まった大会として配り終えた記録(stopped)は書き換えない
+  async markRun(run, value, c = this.pool) { await c.query("insert into admin_settings(key,value) values($1,$2) on conflict(key) do update set value=excluded.value,updated_at=now() where admin_settings.value->>'state' is distinct from 'stopped'", ['tourney:' + run, JSON.stringify(value)]) }
   async pruneRuns() { await this.q("delete from admin_settings where key like 'tourney:%' and updated_at<now()-interval '90 days'") }   // 90日より古い記録は片付ける
 
   // 卓で他の人に見せる装備(共有する部位だけ)

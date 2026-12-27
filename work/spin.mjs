@@ -22,21 +22,21 @@ function wheel(d){
 const money=n=>chips(n).replace(/[億万]/g,x=>'<i>'+x+'</i>')
 let now=null
 export function stopSpin(){now?.stop()}
-// spin: {slot,m,all,fees,total,prizes,ago}、size: 卓の人数。play(名前,待ち,音量,高さ) は効果音
+// spin: {slot,m,all,base,total,prizes,ago}(base=基準額)、size: 卓の人数。play(名前,待ち,音量,高さ) は効果音
 export function showSpin(main,{spin,size,trial},{simple=false,play=()=>{},done=()=>{}}={}){
  stopSpin()
  let ago=spin.ago||0;if(ago>SPIN_MS-1500)return
  let el=document.createElement('div'),W=main.clientWidth,H=main.clientHeight,d=Math.round(Math.max(W*1.02,H*2)),timers=[],at=(ms,f)=>timers.push(setTimeout(f,Math.max(0,ms-ago))),usual=share(spin.total,SPLIT[size]),names=['1ST','2ND','3RD']
  el.id='spin';el.className='m'+spin.m+(spin.all&&size>3?' all':'')
  el.innerHTML='<div class="sp-wheel" style="width:'+d+'px;height:'+d+'px;margin-left:'+-d/2+'px"></div><div class="sp-pin"></div><div class="sp-flash"></div>'
- +'<div class="sp-top"><p class="sp-fee">参加費の合計　<b>'+money(spin.fees)+'</b></p><p class="sp-x">'+times(spin.m)+'</p><p class="sp-sum"><small>賞金の総額</small><b></b></p></div>'
+ +'<div class="sp-top"><p class="sp-fee">基準額　<b>'+money(spin.base)+'</b></p><p class="sp-x">'+times(spin.m)+'</p><p class="sp-sum"><small>賞金の総額</small><b></b></p></div>'
  +'<div class="sp-split">'+usual.map((p,i)=>'<div class="sp-p p'+(i+1)+'"><b>'+names[i]+'</b><span>'+money(p)+'</span></div>').join('')+'</div>'
  +'<p class="sp-all">WINNER TAKES ALL</p><p class="sp-note">'+(trial?'お試し用: チップは動きません　・　':'')+'タップで飛ばす</p>'
  main.append(el);main.classList.add('spinning')
  let disc=el.firstChild;disc.append(wheel(d))
  let still=simple||ago>4200||matchMedia('(prefers-reduced-motion: reduce)').matches,turn=-(spin.slot*STEP)-1440+(spin.slot%5-2)*.5
  let set=(...c)=>el.classList.add(...c),sum=el.querySelector('.sp-sum b')
- let count=(ms)=>{let t0=performance.now(),f=()=>{let k=Math.min(1,(performance.now()-t0)/ms),e=1-(1-k)**3;sum.innerHTML=money(k<1?Math.round((spin.fees+(spin.total-spin.fees)*e)/1e4)*1e4:spin.total);if(k<1&&now===me)requestAnimationFrame(f)};f()}
+ let count=(ms)=>{let t0=performance.now(),f=()=>{let k=Math.min(1,(performance.now()-t0)/ms),e=1-(1-k)**3;sum.innerHTML=money(k<1?Math.round((spin.base+(spin.total-spin.base)*e)/1e4)*1e4:spin.total);if(k<1&&now===me)requestAnimationFrame(f)};f()}
  let end=()=>{if(now!==me)return;now=null;timers.forEach(clearTimeout);main.classList.remove('spinning');el.classList.add('out');setTimeout(()=>el.remove(),350);done()}
  let settle=()=>{set('stop','sum','split');if(spin.all&&size>3)set('take');sum.innerHTML=money(spin.total);el.querySelector('.p1 span').innerHTML=money(spin.prizes[0])}
  let me=now={stop:end}
