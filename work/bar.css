@@ -104,7 +104,7 @@ main.boardfelt #game #pot.felt{font-size:4.3cqh}
 /* 操作ボタン: 幅を詰めて右下(親指の位置)へ。見た目は小さく、押せる高さは44px、ボタンの間も空ける。
    「ハンド履歴」「再参加」などの1つだけのボタンも同じ大きさで右下に置く(手札にかぶらないように) */
 #game #actions,#game #edit{width:min(36%,300px);height:34px;margin-left:auto;gap:8px}
-#game #next{position:relative;width:auto;min-width:min(19%,150px);max-width:min(34%,280px);height:34px;margin-left:auto;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1.45vw,15px)}
+#game #next{position:relative;inset:auto;width:auto;min-width:min(19%,150px);max-width:min(34%,280px);height:34px;margin-left:auto;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1.45vw,15px)}
 #game #actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 /* 見た目の板は34px。押せる広さは上下に5pxずつ広げて44pxにする(:after を見えない当たりにする) */
 #game .key{--cut:6px;gap:4px;min-width:0;padding:0 3px;clip-path:none;font-size:clamp(11px,1.45vw,14px);overflow:visible}
@@ -153,3 +153,20 @@ dialog.side #qr{max-width:30dvh}
 .seat .aitag,#seat .aitag{display:inline-block;margin-left:.35em;padding:0 .35em;border:1px solid #9fd6ff99;border-radius:4px;font:700 .72em/1.35 system-ui,sans-serif;font-style:normal;letter-spacing:.04em;color:#bfe6ff;background:#0d1c26cc;vertical-align:.12em}
 /* 長い名前は省いて「…」にし、AIの印が隣の席の名札に重ならないようにする */
 .seat .nm{display:inline-block;max-width:6.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+
+/* 横持ちの親指で押す領域と座席の識別 */
+@media(orientation:landscape){
+ #game #actions,#game #edit{width:clamp(300px,52vw,620px);height:clamp(38px,11.8dvh,58px);gap:1vw}
+ #game #actions .key,#game #edit .key{--cut:8px;font-size:clamp(12px,1.72vw,20px);gap:.6vw}
+ #game #actions .key svg,#game #edit .key svg{width:2.15vw}
+ #game #actions .key strong{font-size:1.12em}
+ #game #bar{background:linear-gradient(transparent,#080708bd 22%,#060608f7)}
+ #game .seat.framed .pf{width:2.45em;height:2.45em;left:.2em}
+ #game .seat.framed .pf i{background-color:#181611;border:1px solid #c1a16a}
+ main.club #game .seat.framed:not(.compact){font-size:clamp(10px,2.6cqh,15px);padding:.7cqh 1cqw;border-radius:6px}
+ #game #pot.felt{background:#091611de;padding:0 6px;border-radius:4px}
+}
+@media(max-width:680px){#game #actions,#game #edit{width:60vw;gap:5px}#game .seat.framed .pf{display:none}#game .seat.framed{padding-left:1vw!important}}
+
+main.boardfelt #game #pot.felt{font-size:clamp(12px,3.8cqh,20px);line-height:1.12;border:1px solid #96754588;border-radius:6px;padding:2px 7px}
+main.boardfelt #game #pot.felt::after{display:none}

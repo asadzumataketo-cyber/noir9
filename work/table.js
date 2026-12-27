@@ -63,7 +63,7 @@ export function setup(el){
  // d=目から卓面の注視点までの距離、z=注視点の奥行き、w=その距離での横の半分の幅。視点ボタンの残り2つは少し高い・低い
  // 本人が選んだ「案B」: 卓面から0.5(NOIR-Club の単位)の座った目線。卓の手前の縁から0.4ほど後ろ、下向き16°。
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
- const PITCHES=[.28,.391,.33],EYE={d:5.75,z:1.94,w:6.16}
+ const PITCHES=[.31,.391,.35],EYE={d:10.35,z:-1.15,w:11.4}
  // 画角の広さ(1 が前の画角。目線の高さは変えない)
  const WIDE=Math.min(1.4,Math.max(.8,+localStorage.noirWide||1.22))   // 本人の選択(Dec 25):「3 もっと広い」
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
@@ -84,7 +84,7 @@ export function setup(el){
  function aim(neutral){
  let f=neutral?0:1,tx=foc.x*f,tz=EYE.z+foc.z*f,d=EYE.d*(1-.05*f*Math.min(1,foc.length()/.6))
  cam.position.set(tx,d*Math.sin(pitch),tz+d*Math.cos(pitch));cam.lookAt(tx,0,tz)
- let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?.06:.09),w,h);cam.updateMatrixWorld()
+ let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?-.01:.09),w,h);cam.updateMatrixWorld()
  // 見回し: 配置やカードの位置合わせは正面の向き(camL)で行い、描く時だけ首を回した向きにする
  camL.copy(cam,false);camL.updateMatrixWorld()   // false: 演出の飾り(cam の子)まで写さない。写すと毎コマ増え続け、遊ぶほど重くなる
  if(!neutral&&window.__noirView){let v=window.__noirView;cam.clearViewOffset();cam.position.set(...v.p);cam.lookAt(...v.t);cam.fov=v.f;cam.updateProjectionMatrix();cam.updateMatrixWorld()}   // 試験用: 寄った画像を撮る視点
@@ -93,7 +93,7 @@ export function setup(el){
  }
  function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*WIDE/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();let k=renderScale(simple);r.setSize(Math.min(1750,w*k),Math.min(1400,h*k),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
- let fxl=null;const deckHooks={upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),palm:(at,now,out)=>dealHand?.palm(at,now,out)}
+ let fxl=null;const deckHooks={canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),palm:(at,now,out)=>dealHand?.palm(at,now,out)}
  // 奥のぼけ(重い)は画質「高」と「中」だけ。低とシンプルモードは普通に描く
  const useDof=()=>!simple&&level()!=='low'
  function draw(){
@@ -124,10 +124,10 @@ export function setup(el){
  }
  // 光源: 卓の真上の吊り灯(影を落とす主光)+ 手前からの弱い補助光 + 空間の回り込み
  const salonOn=LOOK&&localStorage.noirSalon!=='0'
- scene.add(new T.HemisphereLight(0xffdcb4,0x140d10,salonOn?.32:.22))
- const key=new T.SpotLight(0xffd3a0,4.4,0,.7,.75,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
+ scene.add(new T.HemisphereLight(0xffedd6,0x49353a,salonOn?.5:.22))
+ const key=new T.SpotLight(0xffe7c9,3.7,0,.7,.75,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
  key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=7;key.shadow.camera.far=17;key.shadow.bias=-.0004;key.shadow.normalBias=.012
- const fill=new T.DirectionalLight(0xffd9b0,.38);fill.position.set(2,5,12);scene.add(fill)
+ const fill=new T.DirectionalLight(0xffe5cc,.59);fill.position.set(2,5,12);scene.add(fill)
 
  // フェルト: 中央が明るく縁が沈むベース色 + 繊維の凹凸 + 起毛の艶(sheen)
  const felt=tex(1024,c=>{
@@ -239,6 +239,22 @@ export function setup(el){
  if(m)o.material=m})}
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset(SEAT_GAP===5&&localStorage.noirFull!=='1'?'art/noir-club-seat.glb':'noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
+ // 奥の卓上灯。発光面と真鍮の環だけで、光源やシャドウは追加しない
+ const lamp=new T.Group(),rim=new T.MeshStandardMaterial({color:0xa4763c,metalness:.74,roughness:.36})
+ const diffuser=new T.MeshBasicMaterial({color:0xffdfaa,side:T.DoubleSide})
+ const shade=new T.Mesh(new T.CylinderGeometry(2.38,2.42,.24,64,1,true),rim)
+ const disc=new T.Mesh(new T.CircleGeometry(2.36,64),diffuser)
+ disc.rotation.x=Math.PI/2;disc.position.y=-.09;lamp.add(shade,disc)
+ for(const radius of [1.93,2.39]){
+   const trim=new T.Mesh(new T.TorusGeometry(radius,.036,6,64),rim)
+   trim.rotation.x=Math.PI/2;trim.position.y=-.13;lamp.add(trim)
+ }
+ lamp.position.set(0,5.84,-5.3);scene.add(lamp)
+ const stays=new T.MeshStandardMaterial({color:0x7f552d,metalness:.65,roughness:.38})
+ for(const x of [-1.6,1.6]){
+   const wire=new T.Mesh(new T.CylinderGeometry(.027,.027,1.8,6),stays)
+   wire.position.set(x,.96,0);lamp.add(wire)
+ }
  g.scene.userData.chairs=moveChairs(g.scene)   // 椅子を spots.mjs の並びへ(work/seats.mjs)
  if(level()==='high')dressClub(g.scene)   // 卓の布とニス塗りの木の質感(work/feltwood.mjs)。画質「高」だけ(軽い画質は今までの材質)。下の置き換えより先に、材質の名前で探す
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();if(n.startsWith('feltwood'))return;o.userData.fwFrom=n
@@ -462,7 +478,9 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
  if(kids)for(let e of kids){if(!on){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact','beside','r')}}
  // POT と場の名前(RIVER など)は、自分の手札の右・自分の賭けたチップの手前へ横に並べる。
  // 場の札と手札の間はせまく、手札は伏せている間は半枚ぶん奥にあるので、そこへ置くと数字が手札にかぶる(本人 Dec 26「ポットが手札と被るわ」)
- let pot=document.getElementById('pot'),st=document.getElementById('street');if(pot){if(on&&last?.seats){let b=seatSpots(0).bet,[,by]=screen(new T.Vector3(b.x,0,b.z+R)),pb=(pot.offsetParent||el).getBoundingClientRect(),hr=document.getElementById('hand')?.getBoundingClientRect(),x=Math.max(pb.width*.57,(hr?.width?hr.right-pb.left:0)+pb.width*.012),y=by-pb.top+pb.height*.008
+ let pot=document.getElementById('pot'),st=document.getElementById('street');if(pot){if(on&&last?.seats){let pb=(pot.offsetParent||el).getBoundingClientRect()
+ // ポットとストリートを場札の奥、中央にまとめる
+ let x=(pb.width-pot.offsetWidth-(st?.offsetWidth||0)-pb.width*.01)/2,y=pb.height*.399
  pot.classList.add('felt');pot.style.left=x.toFixed(0)+'px';pot.style.top=y.toFixed(0)+'px';if(st){st.style.left=(x+pot.offsetWidth+pb.width*.01).toFixed(0)+'px';st.style.top=(y+(pot.offsetHeight-st.offsetHeight)*.6).toFixed(0)+'px'}}else{for(let e of [pot,st])if(e){e.style.removeProperty('left');e.style.removeProperty('top')}pot.classList.remove('felt')}}
  if(!on)return
  // 離した並びでは左上の角に人が来るので、「○○の番」はロゴの右へ出す

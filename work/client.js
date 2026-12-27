@@ -529,6 +529,7 @@ function draw(v){
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
  let wins=potResults(v),winner=wins[0]?.seats[0]
  $('seats').replaceChildren()
+ const seatMasks=masksOf(v)
  for(let i=1;i<9;i++){
  let [x,y]=coords[i],p=v.seats.find(p=>p.seat===(i+v.me)%9),o=document.createElement('div')
  o.className='seat '+(!p?'blank':p.seat===v.turn?'on':p.fold||!p.online?'off':'')
@@ -538,8 +539,8 @@ function draw(v){
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''
  // 装備の飾り: アイコンフレームの色(枠)と、枠を着けた人の丸い絵、ネームプレートの色、称号、エモートの吹き出し
  if(p.deco?.frame)o.style.borderColor=p.deco.frame;if(p.deco?.plate?.[0])o.style.background=p.deco.plate[0]+'f2';if(p.deco?.plate?.[1])o.style.color=p.deco.plate[1]
- if(p.deco?.title)o.title=p.deco.title;if(p.deco?.ring)o.classList.add('framed')
- o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.deco?.ring?ringed(p):'')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ if(p.deco?.title)o.title=p.deco.title;o.classList.add('framed')
+ o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.deco?.ring?ringed(p):'<span class="pf"><i style="background-image:url(art/home/lg-mask-'+(seatMasks.get(p.seat)?.mask||'horse')+'.webp)"></i></span>')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }

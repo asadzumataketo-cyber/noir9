@@ -34,8 +34,8 @@ function inject(m,{vert=true,head='',color='',rough='',normal='',coat='',metal='
  return m}
 
 function felt(base,deep){
- // 今の色: 会場の布の色(少し明るくしたもの)を中心に、明るい側と暗い側のムラ。深い緑: 資料の #0B3B24 と #072918
- let a=deep?new T.Color('#0B3B24'):base.clone().multiplyScalar(1.12),b=deep?new T.Color('#072918'):base.clone().multiplyScalar(.78)
+ // 今の色: 会場の布の色(少し明るくしたもの)を中心に、明るい側と暗い側のムラ。深い緑: 資料の #094532 と #073927
+ let a=deep?new T.Color('#094532'):base.clone().multiplyScalar(1.12),b=deep?new T.Color('#073927'):base.clone().multiplyScalar(.78)
  {let c=cloth();if(c){a=new T.Color(c[0]);b=new T.Color(c[1])}}   // シーズンの報酬の布
  let own=cloth(),sheen=own?new T.Color(own[2]):deep?new T.Color('#3f6b55'):base.clone().lerp(new T.Color(1,1,1),.22)
  let m=new T.MeshPhysicalMaterial({name:'feltwood-felt',color:0xffffff,roughness:.9,metalness:0,specularIntensity:.3,sheen:.28,sheenRoughness:.55,sheenColor:sheen,envMapIntensity:.3})
@@ -82,8 +82,8 @@ function rail(orig){
 
 // 布の色(画質「中」「低」でも同じ色にそろえるため table.js が使う)。深い緑のときだけ値を返す
 export const feltLook=()=>localStorage.noirFelt||'deep'
-export const feltBase=()=>cloth()?new T.Color(cloth()[0]).lerp(new T.Color(cloth()[1]),.5):feltLook()==='deep'?new T.Color('#0B3B24').lerp(new T.Color('#072918'),.5):null   // 画質「中」: 2色の中間の1色
-export const lowTint=()=>cloth()?((n,d)=>new T.Color(1.17*n.r/d.r,.52*n.g/d.g,.40*n.b/d.b))(feltBase(),new T.Color('#0B3B24').lerp(new T.Color('#072918'),.5)):feltLook()==='deep'?new T.Color(1.17,.52,.40):null   // 画質「低」の作った卓(明るい緑の絵)に掛けて深い緑に寄せる
+export const feltBase=()=>cloth()?new T.Color(cloth()[0]).lerp(new T.Color(cloth()[1]),.5):feltLook()==='deep'?new T.Color('#094532').lerp(new T.Color('#073927'),.5):null   // 画質「中」: 2色の中間の1色
+export const lowTint=()=>cloth()?((n,d)=>new T.Color(1.17*n.r/d.r,.52*n.g/d.g,.40*n.b/d.b))(feltBase(),new T.Color('#094532').lerp(new T.Color('#073927'),.5)):feltLook()==='deep'?new T.Color(1.17,.52,.40):null   // 画質「低」の作った卓(明るい緑の絵)に掛けて深い緑に寄せる
 
 export function dressClub(root){
  let look=feltLook();if(look==='off')return 0

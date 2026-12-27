@@ -41,7 +41,7 @@ export class HeroArms {
       this.arm[s] = {m, b, off: V()}
     }
     this.root.updateMatrixWorld(true); const inv = Q(), wp = o => { const v = V().setFromMatrixPosition(o.matrixWorld); v.divideScalar(K).y += FLOOR; return v }, wq = o => o.getWorldQuaternion(Q())
-    for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.pole = V(a.m * 0.7, -0.9, 0.3); a.W.y += REST[0] / K; a.S.y += REST[0] / K; a.S.x += a.m * 0.065; a.qh.premultiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -REST[1])) }
+    for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.pole = V(a.m * 1.05, -0.85, 0.3); a.W.y += REST[0] / K; a.S.y += REST[0] / K; a.S.x += a.m * 0.145; a.W.z+=.025; a.W.x+=a.m*.025; a.qh.premultiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -REST[1])) }
     // 指の形。右手で作り、左手は鏡に映す
     const bind = k => { const f = FINGERS.find(f => k.includes(f)), i = +k.slice(-1); return src[k].quaternion.clone().multiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -CURL[f][i - 1] * DEG)) }, both = five => { const R1 = fingerTable(bind, five); return {R: R1, L: Object.fromEntries(Object.entries(R1).map(([k, q]) => [k, flip(q.clone())]))} }
     this.rest = {R: {}, L: {}}; for (const s of ['R', 'L']) for (const k of names) if (/\d$/.test(k)) this.rest[s][k] = this.arm[s].b[k].quaternion.clone()
@@ -95,7 +95,7 @@ export class HeroArms {
     const m=this.discarding,t=(this.rightTime-m.t0)/1000
     if(t>=.78){this.discarding=null;return false}
     const w=smooth(t/.22)*(1-smooth((t-.44)/.34)), follow=1-(1-clamp((t-m.release)/.08))**2
-    m.point(t,W1); W1.x+=.14-.18*follow; W1.z+=.81-.30*follow
+    m.point(t,W1); W1.x+=.14+.25*follow; W1.z+=.81-.09*follow
     W1.y+=.245+.14*follow+.22*Math.sin(Math.PI*clamp(t/.22))
     W1.divideScalar(this.K); W1.y+=FLOOR
     W1.lerp(W2.copy(a.W).add(a.off),1-w)
