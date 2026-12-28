@@ -1,7 +1,8 @@
 // 買い物・返金・Apple のアカウントとのつながり・退会。どれもサーバーで確かめて決める。
 // 買い物は「見た目の報酬の列を開ける」だけ。保有チップには、ここから一切つながない。
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { verifyJws, APPLE_ROOT_G3 } from './apple.mjs'
+import { Identity } from '../account/identity.mjs'
 import { REWARDS } from '../season/rewards.mjs'
 
 export const BUNDLE = 'com.asazumataketo.noir9'
@@ -16,7 +17,7 @@ export const buyerToken = publicId => { const h = sha('noir9:' + publicId); retu
 
 export class Shop {
   // sandbox: 試験の買い物(TestFlight と審査)を使えるようにするか。本番では、ふだん false
-  constructor({ store, book, apple = null, sandbox = false, root = APPLE_ROOT_G3, now = Date.now }) { Object.assign(this, { store, book, apple, sandbox, root, now }) }
+  constructor({ store, book, apple = null, ids = new Identity({ store, apple, now: () => this.now() }), sandbox = false, root = APPLE_ROOT_G3, now = Date.now }) { Object.assign(this, { store, book, ids, sandbox, root, now }) }
 
   // 買う前の確かめ: 売っているか、生まれた年と月、1か月の上限
   async ready(user, birth) {
@@ -83,24 +84,9 @@ export class Shop {
     if (hit) await c.query('update user_equipment set equipment=$2,updated_at=now() where player_id=$1', [player, JSON.stringify(e)])
   }
 
-  // ── Apple でサインイン ── つなぐ(今のアカウントを守る)/ 戻す(別の端末や、入れ直したあと)
-  async sub(token, nonce) { if (!this.apple) throw Error('準備中'); return sha('apple:' + await this.apple.verify(token, nonce, this.now())) }
-  async link(user, token, nonce) {
-    let k; try { k = await this.sub(token, nonce) } catch (e) { console.warn('NOIR apple', e.message); return { error: 'サインインを確かめられませんでした' } }
-    await this.store.q("insert into player_identities(provider,subject,player_id) values('apple',$1,$2) on conflict do nothing", [k, user.id])
-    const own = (await this.store.q("select player_id from player_identities where provider='apple' and subject=$1", [k])).rows[0]
-    if (!own) return { error: 'このアカウントは、別の Apple のアカウントとつながっています' }
-    return String(own.player_id) === String(user.id) ? { ok: true, linked: true } : { other: true }   // すでに別の NOIR 9 のアカウントとつながっている → 画面で、切り替えるか聞く
-  }
-  async login(token, nonce) {
-    let k; try { k = await this.sub(token, nonce) } catch (e) { console.warn('NOIR apple', e.message); return { error: 'サインインを確かめられませんでした' } }
-    return this.store.tx(async c => {
-      const p = (await c.query("select p.id,p.public_id from player_identities i join players p on p.id=i.player_id where i.provider='apple' and i.subject=$1 and p.status in ('active','suspended')", [k])).rows[0]
-      if (!p) return { error: 'この Apple のアカウントとつながった NOIR 9 のアカウントは、まだありません' }
-      const secret = randomBytes(24).toString('base64url'); await c.query('insert into player_devices(player_id,secret_hash) values($1,$2)', [p.id, sha(secret)])
-      return { token: p.public_id + '.' + secret }
-    })
-  }
+  // ── Apple でサインイン ── つなぐ・戻すの中身は account/identity.mjs(Google・メールと同じ)
+  link(user, token, nonce) { return this.ids.link(user, 'apple', { token, nonce }) }
+  login(token, nonce) { return this.ids.login('apple', { token, nonce }) }
   async linked(user) { return (await this.store.q('select 1 from player_identities where player_id=$1', [user.id])).rowCount > 0 }
 
   // ── 退会 ── 名前・持ち物・進み・つながりを消す。買い物の記録と会員番号の欠番だけを残す(返金の対応と、番号を使い回さないため)
@@ -110,6 +96,8 @@ export class Shop {
       // 退会した人が相手側の記録も消す。購入の保持方針は変更しない。
       for (const t of ['social_links', 'social_blocks', 'social_reports', 'social_invites'])
         await c.query(`delete from ${t} where player_id=$1 or peer_id=$1`, [id])
+      // 頼んだままのメールの番号も消す(自分のメールの分と、今のアカウントに付けようとした分)
+      await c.query("delete from email_codes where player_id=$1 or subject in (select subject from player_identities where player_id=$1 and provider='email')", [id])
       for (const t of ['social_profiles', 'player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'daily_progress', 'tickets', 'tourney_entries', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
       await c.query("update players set status='deleted',display_name='退会した人',public_id='x'||id::text||'-'||substr(md5(random()::text),1,12) where id=$1", [id])
       return { ok: true }
