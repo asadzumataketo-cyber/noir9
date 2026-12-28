@@ -4,6 +4,8 @@ import * as T from 'three'
 import { LoungeScene, STATIONS, WIDE } from './scene.js'
 import { Extras } from './avatar.js'
 import { RigAvatar } from './rig-avatar.js'
+import { lookKey, savePortrait, readPortrait } from '../mine.mjs'
+import { takePortrait } from './portrait.js'
 import { loadRig, maskOf, MASKS, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { StillLife, FxPreview } from './props.js'
@@ -80,7 +82,7 @@ async function seat() {
 $('wait').onclick = seat; seat()
 { const r = $('room'), bl = $('blur'); scene.onView = (c, k, b) => { r.style.transform = 'translate3d(' + (-c.x * k).toFixed(1) + 'px,' + (-c.y * k).toFixed(1) + 'px,0) scale(' + k.toFixed(4) + ')'; bl.style.opacity = b.toFixed(3) } }   // 部屋の絵を、人物と同じ寄り方で動かす。寄るほど奥をぼかす
 const still = new StillLife(scene.items, base)
-if (new URLSearchParams(location.search).has('shoot')) window.__shoot = { T, STATIONS, scene, still, loadGlb, get avatar() { return avatar }, get byId() { return byId } }   // 一覧の小さな画像を撮るとき用
+if (new URLSearchParams(location.search).has('shoot')) window.__shoot = { T, STATIONS, scene, still, loadGlb, takePortrait, get avatar() { return avatar }, get byId() { return byId } }   // 一覧の小さな画像を撮るとき用
 const fx = new FxPreview(scene.scene, new T.Vector3(0, 1.25, .1))
 scene.anims.add(dt => { avatar.update(dt); fx.update(dt) })
 const fit = () => { const a = document.querySelector('aside').getBoundingClientRect(); scene.free = a.left / innerWidth; document.documentElement.style.setProperty('--mid', a.left / 2 + 'px'); scene.resize(innerWidth, innerHeight) }; addEventListener('resize', () => { fit(); kick() }); fit()
@@ -112,6 +114,17 @@ for (const t of ['pointerdown', 'click', 'keydown']) document.addEventListener(t
 { const m = T.DefaultLoadingManager; m.onProgress = m.onLoad = () => kick() }   // 絵や形が届いたら描き直す
 still.changed = kick
 kick()
+// ホームに出す自分の姿: 装備が決まって人物が落ち着いたら、1枚だけ撮って端末に残す。試着中の姿は撮らない
+let shotFor = '', shotTimer = 0
+async function portrait(wait = 1200) {
+  clearTimeout(shotTimer); if (offline || !me || !LS.noirToken) return
+  const key = lookKey(saved, me.avatar); if (shotFor === key) return
+  if ((await readPortrait())?.key === key) return void (shotFor = key)
+  shotTimer = setTimeout(async () => {
+    if (document.hidden || !avatar?.rig || busy() || Object.keys(trial).length || key !== lookKey(saved, me.avatar)) return portrait()
+    try { const b = await takePortrait(scene); if (b) { await savePortrait(key, b); shotFor = key } } catch (e) { console.warn('姿を撮れませんでした', e); shotFor = key }
+  }, wait)
+}
 
 // 操作: ドラッグで視点(部屋は絵なので、人物と品物が回る)、ピンチ・ホイールで拡大縮小
 {
@@ -234,7 +247,7 @@ $('save').onclick = async () => {
     if (offline) throw Object.assign(new Error('お試しモードなので保存できません'), { offline: true })
     if (Object.keys(change).length) me = await api('equip', { change })
     if (trial._avatar) me = await api('avatar', { settings: avatarSettings })
-    keepGear(me.equipment); saved = me.equipment; avatarSettings = { ...me.avatar }; trial = {}; wear(saved); list(); toast('装備しました')
+    keepGear(me.equipment); saved = me.equipment; avatarSettings = { ...me.avatar }; trial = {}; wear(saved); list(); toast('装備しました'); portrait()
   } catch (e) { toast(e.message) }
 }
 $('reset').onclick = () => {
@@ -374,7 +387,7 @@ function start(m) {
   me = { wallet: me?.id === m.id ? me.wallet : undefined, ...m }; saved = m.equipment; if (!offline) keepGear(saved)   // 卓が使う控え
   avatarSettings = { ...m.avatar }; trial = {}
   $('who').textContent = m.name + (offline ? '(お試し)' : '')
-  wear(saved); openStation(scene.station || 'avatar')
+  wear(saved); openStation(scene.station || 'avatar'); portrait(2500)
 }
 
 // 起動

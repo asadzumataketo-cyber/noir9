@@ -6,3 +6,4 @@
 | avatars/armchair.glb(椅子) | コードで作成(noir9/home/tools/armchair.py) | Claude が作成 | 自作 | 2026-12-26 |
 | avatars/lounge_suit.glb、lounge_jacket.glb と _lite(ラウンジの座り姿の服) | 本人の NOIR9-Rig の服から仕立て直し(noir9/home/tools/tailor.py) | Claude が作成 | 本人の素材の加工 | 2026-12-26 |
 | art/home/lg-*.webp(一覧の小さな画像) | ゲームの3Dを撮ったもの(noir9/home/tools/thumbs.cjs) | Claude が作成 | 自作 | 2026-12-26 |
+| art/home/me/*.webp、art/home/bonus.webp(ホームに座る自分、チップ2枚) | ゲームの3Dを撮ったもの(work/lounge/portrait.js、noir9/home/tools/mock-1228/body.cjs) | Claude が作成 | 自作 | 2026-12-28 |

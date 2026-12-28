@@ -98,7 +98,7 @@ export class Shop {
         await c.query(`delete from ${t} where player_id=$1 or peer_id=$1`, [id])
       // 頼んだままのメールの番号も消す(自分のメールの分と、今のアカウントに付けようとした分)
       await c.query("delete from email_codes where player_id=$1 or subject in (select subject from player_identities where player_id=$1 and provider='email')", [id])
-      for (const t of ['social_profiles', 'player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'daily_progress', 'tickets', 'tourney_entries', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
+      for (const t of ['social_profiles', 'player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'daily_progress', 'daily_opened', 'tickets', 'tourney_entries', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
       await c.query("update players set status='deleted',display_name='退会した人',public_id='x'||id::text||'-'||substr(md5(random()::text),1,12) where id=$1", [id])
       return { ok: true }
     })

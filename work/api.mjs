@@ -10,7 +10,7 @@
 //   POST /api/players {op}       運営だけ: 人を探す・止める・戻す・賞金を取り消す(stops.mjs)
 //   POST /api/transfer           別の端末への引き継ぎコードを作る
 //   POST /api/redeem {code}      引き継ぎコードでこの端末を登録 → {token, me}
-//   GET  /api/daily              毎日の課題3つの進み(daily.mjs)
+//   GET  /api/daily              毎日の課題3つの進みと、ログインの7日分(daily.mjs)。POST /api/daily/open {day} で「今日の分を見た」印を付ける(チップは動かない)
 //   GET  /api/ticket             くじのチケットの枚数と、全部の確率(ticket/box.mjs)。POST /api/ticket/open {rarity,key,v} で1枚削る。閉じている間は 404
 //   GET  /api/season             シーズンの段階・課題の一覧・報酬(正解は送らない)。/api/season/q?id=M18 は出題1問
 //   POST /api/season/answer {id,choice} | wear {item,off} | seen
@@ -23,10 +23,11 @@
 import { handleSocial } from './social/server.mjs'
 import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
+import { maskId } from './mine.mjs'
 import { stopText } from './stopnote.mjs'
 
 // 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
-const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10, '/api/apple/enter': 10, '/api/google/login': 10, '/api/google/enter': 10, '/api/email/login': 20, '/api/email/enter': 20, '/api/email/start': 5, '/api/ticket/open': 120 }, OTHER = 60, WINDOW = 60000, MAIL_HOUR = 20   // メールを送るのは、1つの送り元で1時間に20通まで
+const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10, '/api/apple/enter': 10, '/api/google/login': 10, '/api/google/enter': 10, '/api/email/login': 20, '/api/email/enter': 20, '/api/email/start': 5, '/api/ticket/open': 120, '/api/me': 120, '/api/profile/me': 120, '/api/daily': 120, '/api/daily/open': 120 }, OTHER = 60, WINDOW = 60000, MAIL_HOUR = 20   // メールを送るのは、1つの送り元で1時間に20通まで
 const hits = new Map()
 export function limited(ip, path, now = Date.now()) {
   const max = LIMITS[path] || OTHER, key = (LIMITS[path] ? path : '*') + ' ' + ip
@@ -90,8 +91,14 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
       catch (e) { console.warn('NOIR API', path, e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
     }
     // 毎日の課題。アカウントがない人には課題の内容だけ返す
-    if (daily && path === '/api/daily' && req.method === 'GET') {
-      try { const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), id = store ? token && (await store.auth(token))?.id : trialKey(token); if (store && id) await store.wallet(id); return send(200, await daily.view(id)) }
+    if (daily && (path === '/api/daily' && req.method === 'GET' || path === '/api/daily/open' && req.method === 'POST')) {
+      try {
+        const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), id = store ? token && (await store.auth(token))?.id : trialKey(token); if (store && id) await store.wallet(id)
+        if (req.method === 'GET') return send(200, await daily.view(id))
+        if (!id || !daily.on) return send(401, { error: 'アカウントを作ると使えます' })
+        const body = await readJson(req).catch(() => null); if (typeof body?.day !== 'string') return send(400, { error: 'JSON が不正' })
+        return send(200, await daily.open(id, body.day))
+      }
       catch (e) { console.warn('NOIR daily', e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
     }
     // くじのチケット。閉じている間は、あることも知らせない
@@ -139,7 +146,7 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
       if (!user) return send(401, { error: 'もう一度ログインしてください' })
       if (path.startsWith('/api/social/') || path.startsWith('/api/profile/'))
         return handleSocial({ store, shop, user, auth, method: req.method, path, body, send })
-      if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); return send(200, { ...await store.me(user), wallet: await store.wallet(user.id) }) }
+      if (path === '/api/me' && req.method === 'GET') { await store.grantStarters(user.id); const me = await store.me(user); return send(200, { ...me, mask: maskId(catalog.byId.get(me.equipment.avatar)?.look), wallet: await store.wallet(user.id) }) }
       // 保有チップ(ゲーム内通貨)の残高。読むたびに1日1回の補充を確かめる
       if (path === '/api/wallet' && req.method === 'GET') return send(200, { ...await store.wallet(user.id), ...(user.admin && { admin: true }) })
       // 運営だけ: 大会の予定を見る・変える。運営でない人には、ないページと同じ答えを返す
