@@ -19,10 +19,10 @@ Claude の作業をここで止めて、続きを渡すためのメモです。
 |---|---|
 | `main` `e890227` | 本番。触らない(出すかは本人が毎回決める) |
 | `staging` | お試し用サイト。下の `wip/tidy-1228` と同じ |
-| **`wip/tidy-1228`** | **12月28日にバラバラの枝を整理した版。** `codex/app-staging-integration` の `f23d11c` の上に、パスの追加特典を外す直し(`b3a80ed`)を1つ足した。登録(Apple・Google・メール)の `wip/account-login` もこの上に足す |
+| **`wip/tidy-1228`** | **12月28日にバラバラの枝を整理した版。** `codex/app-staging-integration` の `f23d11c` の上に、パスの追加特典を外す直し(`b3a80ed`)を1つ足した。その上に、登録(Apple・Google・メール)の `wip/account-login` `4aec68d` を合わせた(パスの追加特典の表 `104_pass_spent` は入れず、`105_email_codes` だけ足す) |
 | `testflight` `a924d43` | iPhone の試験版の元。`70ea4ec` と同じ中身で、つなぐ先だけお試し用。お試し用を本人が見たあとに合わせるか聞く |
 | `codex/app-staging-integration` `f23d11c` | ChatGPT のまとめ。`wip/tidy-1228` の土台 |
-| `wip/account-login` | 登録(Apple・Google・メール)。別のスレッドが作った。`f23d11c` が土台 |
+| `wip/account-login` `4aec68d` | 登録(Apple・Google・メール)。`wip/tidy-1228` に入り済み。鍵が無い間はボタンが出ない。設定は `work/account/README.md` |
 
 ## 1-2. 整理した結果(12月28日)
 
@@ -46,6 +46,7 @@ Claude の作業をここで止めて、続きを渡すためのメモです。
 ## 1-3. 試験(12月28日、`wip/tidy-1228`)
 
 - 計算と通信の24種、保存先ありの8種(store・pass・daily・shop・social・buy・wear・ticket)、通しの試験(dailyflow・officialflow・prizetest・stoptest・lobbytest・migrateflow・tourtest・mtttest)、画面を動かす4種、結果を先に出さない試験15場面: すべて合格。dailyflow は1回目に時間切れ、2回目で合格
+- 登録を合わせたあとも、上の試験と登録の試験(signintest・signinflow)はすべて合格。保存先が無くても、ホーム・ラウンジ・パス・くじ・大会・卓の7画面は誤りなく開く
 - finaltest は Windows の Edge が要るので流していない
 
 購入の部品(`@capgo/native-purchases` 9.0.1、MPL-2.0)は、Claude が `wip/purchase` で入れました。
