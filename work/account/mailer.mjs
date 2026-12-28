@@ -9,7 +9,7 @@ export class Mailer {
   async send(to, code, minutes) {
     const { subject, text } = letter(code, minutes)
     const r = await this.call('https://api.brevo.com/v3/smtp/email', { method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'api-key': this.key, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ sender: { name: 'NOIR 9', email: this.from }, to: [{ email: to }], subject, textContent: text }) })
+      body: JSON.stringify({ sender: { name: 'NOIR 9', email: this.from }, to: [{ email: to }], subject, textContent: text, htmlContent: '<p>' + text.trim().replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>') + '</p>' }) })
     if (!r.ok) throw Error('Brevo ' + r.status + ' ' + ((await r.json().catch(() => ({}))).code || ''))
   }
 }

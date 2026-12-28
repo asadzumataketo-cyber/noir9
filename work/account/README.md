@@ -42,7 +42,6 @@ NOIR_TEST_DB=…空の試験用DB NOIR_CHROME=…chromium node work/signinflow.c
 
 ## まだ確かめていない事
 - 本物の Apple・Google・メールでの登録(作り物だけ)。iPhone の実機と Xcode での組み立て
-- Brevo が文字だけのメール(textContent だけ)を受けること(説明書に、はっきり書かれていない)
 
 ## 申請の前に残る事
 - Apple は、退会した時に Apple 側のつながりも切る(トークンの取り消し)ことを求めている。Apple の鍵(.p8)が要るので、まだ作っていない
