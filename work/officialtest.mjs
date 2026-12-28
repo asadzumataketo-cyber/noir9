@@ -75,9 +75,6 @@ let now=at('2026-12-28T19:00');const run=(f,to)=>{for(;now<to;now+=1000)f.tick(n
 { // 1日の回数: 記録した分と、ほかの種類で待っている席と、記録前の大会を数える。種類ごとの回数もある
  let st=mem();st.runsToday=async()=>['k1'];let f=await boot(st,{plan:PLAN({k2:{perDay:1}},3)});f.tick(now);let e=f.open.get('k1'),two=f.open.get('k2');assert.equal(await f.block(7,e),null)
  two.players=()=>[{pid:7}];assert.equal(await f.block(7,e),null);f.live.add({id:'k2',players:()=>[{pid:7}]});assert.match(await f.block(7,e),/回数\(3回\)/);assert.equal(await f.block(8,e),null)
- st.extraEntries=async()=>1;assert.match(await f.block(7,e),/回数/)
- const prev=st.runsToday;st.runsToday=async()=>['k1','k1','k1']
- assert.equal(await f.block(8,e),null);assert.match(await f.block(8,two),/回数/);st.runsToday=prev;delete st.extraEntries
  two.players=()=>[];assert.equal(await f.block(7,e),null);assert.match(await f.block(7,two),/この大会に.*1回/);f.plan.limit=0;assert.equal(await f.block(7,e),null);assert.match(await f.block(7,two),/この大会に/)
 }
 { // サーバーが止まった大会: 残っていた人で等分。先に決まった順位の賞金はそのまま。どの場合も総額を超えず、余りは人数より少ない

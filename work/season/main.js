@@ -1,5 +1,3 @@
-import {milestones} from './bonus.mjs'
-const bonus=r=>r.track!=='plus'?'':milestones.draw.includes(r.level)?'チップくじ':milestones.entry.includes(r.level)?'大会＋1回':''
 // シーズン(ROYAL NOIR)の画面: 50段階の飾り棚、課題、受け取り、パスの確認。
 // 段階・正解・受け取り・購入はサーバー(/api/season)が決める。ここは見せるだけ。ふだんは動かず、触ったときだけ描き直す。
 import { initMobile, onResume, server } from '../mobile.mjs'
@@ -36,14 +34,14 @@ function draw() {
   $('pips').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${L >= 50 || i < L % 5 ? 'on' : ''}"></i>`).join('')
   $('hands').textContent = L >= 50 || S.season.state !== 'open' ? '' : `課題を1つ解くか、卓であと${3 - me.carry % 3}回遊ぶと1段階進む`
   $('toq').textContent = canPlay() && L < 50 ? '課題をする' : '課題を見る'
-  $('tob').textContent = me.premium ? '大会＋1回券　'+(S.entries||0)+'枚' : S.sale.on ? 'パス ' + S.sale.price + '円' : 'パスを見る'
+  $('tob').textContent = me.premium ? 'パスを使用中' : S.sale.on ? 'パス ' + S.sale.price + '円' : 'パスを見る'
   $('founder').hidden = !S.founder?.items.length
   const coinCell = c => { const own = has(c), far = c.level > L && c !== coin
     return `<button class="it c${far ? ' far' : ''}${c === coin && c.level < (nextLv ?? 99) ? ' near' : ''}" data-k="${c.key}" aria-label="レベル${c.level} 保有チップ${man(c.chips)}${own ? ' 受け取り済み' : ''}"><img src="${base}art/season/chips-${c.chips / 1e4}.webp" alt="" loading="lazy">${own ? `<i class="mk ok">${OK}</i>` : ''}<span class="pl"><small>チップ</small><b>${man(c.chips)}</b></span></button>` }
   const cell = r => { const own = has(r), far = r.level > L && r.level !== nextLv, near = r.level === nextLv
     const plus = r.track === 'free' && S.chips.find(c => c.level === r.level)   // 20と40は、見た目の報酬とチップの両方
     const mk = own ? `<i class="mk ok">${OK}</i>` : !open(r) ? `<i class="mk">${LOCK}</i>` : ''
-    return `<button class="it${far && !own ? ' far' : ''}${near ? ' near' : ''}${r.ready ? '' : ' wait'}" data-k="${r.key}" aria-label="レベル${r.level} ${esc(r.name)}${own ? ' 受け取り済み' : r.ready ? '' : ' 準備中'}"><img src="${img(r)}" alt="" loading="lazy">${mk}${bonus(r)?`<i class="add">${bonus(r)}</i>`:''}${plus ? `<i class="add">＋${man(plus.chips)}</i>` : ''}<span class="pl"><small>${esc(kind(r))}</small><b>${esc(short(r))}</b></span></button>` }
+    return `<button class="it${far && !own ? ' far' : ''}${near ? ' near' : ''}${r.ready ? '' : ' wait'}" data-k="${r.key}" aria-label="レベル${r.level} ${esc(r.name)}${own ? ' 受け取り済み' : r.ready ? '' : ' 準備中'}"><img src="${img(r)}" alt="" loading="lazy">${mk}${plus ? `<i class="add">＋${man(plus.chips)}</i>` : ''}<span class="pl"><small>${esc(kind(r))}</small><b>${esc(short(r))}</b></span></button>` }
   $('free').innerHTML = '<span class="tag f">無料</span>' + S.rewards.filter(r => r.track === 'free').map(r => coinCell(S.chips.filter(c => c.level < r.level).pop()) + cell(r)).join('')
   $('plus').innerHTML = '<span class="tag p">パス</span>' + S.rewards.filter(r => r.track === 'plus').map(cell).join('')
   // 真鍮の線: 1区切り(5段階)に、チップの棚と見た目の報酬の棚が1つずつ。それぞれの棚の中央がその段階
@@ -60,7 +58,7 @@ function detail(r) {
     $('info').innerHTML = `<div class="bx"><img src="${img(r)}" alt=""><div class="t"><p>レベル${r.level}　無料</p><h2>保有チップ ${man(r.chips)}</h2><p>${own ? '受け取り済みです。' : `レベル${r.level}で受け取れます。`}</p><p>大会は参加無料です。だれでも同じ量で、パスを買っても増えません。</p><div class="bt"><button class="line x">閉じる</button></div></div></div>`; return open_('info') }
   const own = has(r), lock = r.track === 'plus' && !me.premium
   const st = !r.ready ? 'この報酬は準備中です。完成したら、段階に届いている人へ自動で届きます。' : own ? '受け取り済みです。ずっとあなたの物です。' : lock ? `パスの報酬です。レベル${r.level}で受け取れます。` : `レベル${r.level}で受け取れます。あと${r.level - me.level}段階です。`
-  $('info').innerHTML = `<div class="bx"><img src="${img(r)}" alt=""><div class="t"><p>レベル${r.level}　${r.track === 'free' ? '無料' : 'パス'}</p><h2>${esc(r.name)}</h2><p>${st}</p>${bonus(r)?`<p>追加特典　${bonus(r)}券 1枚</p>`:""}${r.ready ? `<p>${r.see === 'all' ? '卓にいる全員に見えます。' : '自分の画面だけで見えます。'}</p>` : ''}<div class="bt"><button class="line x">閉じる</button>${own ? `<button class="red w">${worn(r) ? '元に戻す' : '着ける'}</button>` : lock && r.ready ? '<button class="red b">パスを見る</button>' : ''}</div></div></div>`
+  $('info').innerHTML = `<div class="bx"><img src="${img(r)}" alt=""><div class="t"><p>レベル${r.level}　${r.track === 'free' ? '無料' : 'パス'}</p><h2>${esc(r.name)}</h2><p>${st}</p>${r.ready ? `<p>${r.see === 'all' ? '卓にいる全員に見えます。' : '自分の画面だけで見えます。'}</p>` : ''}<div class="bt"><button class="line x">閉じる</button>${own ? `<button class="red w">${worn(r) ? '元に戻す' : '着ける'}</button>` : lock && r.ready ? '<button class="red b">パスを見る</button>' : ''}</div></div></div>`
   open_('info'); on('info', '.w', async b => { if (await wear(r, b)) close_('info') }); on('info', '.b', () => { close_('info'); buy() })
 }
 const open_ = id => { const d = $(id); d.hidden = false; d.onclick = e => { if (e.target === d || e.target.closest('.x')) close_(id) } }, close_ = id => { $(id).hidden = true; $(id).innerHTML = '' }
@@ -140,7 +138,7 @@ $('founder').onclick = founder
 function buy() {
   const p = S.rewards.filter(r => r.track === 'plus'), now = p.filter(r => r.level <= me.level).length, on_ = S.sale.on && !me.premium && !!S.me
   $('buy').innerHTML = `<div class="bx"><div class="g">${p.map(r => `<span><img src="${img(r)}" alt=""><b>${esc(short(r))}</b></span>`).join('')}</div><div class="t"><div class="hd"><b class="en">ROYAL NOIR</b><small>シーズン1のパス</small></div><p class="pr">${S.sale.price}<small>円(税込)　1回だけの支払い</small></p>
-<dl><dt>プレミアム</dt><dd>Lv.10・30・50で通常チップくじ各1枚。Lv.20・40で大会＋1回券各1枚。通常枠の後、個別上限のない大会の開始時に自動使用。</dd><dt>更新</dt><dd>自動の更新はありません</dd><dt>もらえる物</dt><dd>今すぐ${now}個、これから${p.length - now}個</dd><dt>期限</dt><dd>月が変わっても、残りを進められます</dd><dt>変わらない物</dt><dd>札、ランク、進む速さ、大会の開始点</dd><dt>販売</dt><dd>${md(S.season.end - 1)} 23:59まで</dd><dt>返金</dt><dd>Appleへの申し込みになります</dd></dl>
+<dl><dt>更新</dt><dd>自動の更新はありません</dd><dt>もらえる物</dt><dd>今すぐ${now}個、これから${p.length - now}個</dd><dt>期限</dt><dd>月が変わっても、残りを進められます</dd><dt>変わらない物</dt><dd>札、ランク、進む速さ、もらえるチップ</dd><dt>販売</dt><dd>${md(S.season.end - 1)} 23:59まで</dd><dt>返金</dt><dd>Appleへの申し込みになります</dd></dl>
 <div class="bt"><button class="red p" ${on_ ? '' : 'disabled'}>${me.premium ? '購入済み' : on_ ? S.sale.price + '円で買う' : '販売前です'}</button><button class="line x">今はやめる</button><button class="rs"><u>前に買った物を戻す</u></button></div></div></div>`
   open_('buy'); on('buy', '.p', b => pay(b)); on('buy', '.rs', async b => { b.disabled = true; const r = await restore(); b.disabled = false; r.ok ? opened('前に買った物を戻しました') : r.cancel || toast(r.error) })
 }

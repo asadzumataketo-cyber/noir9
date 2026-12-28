@@ -284,12 +284,4 @@ create table if not exists account_stops (
 );
 create index if not exists account_stops_player on account_stops(player_id, id);
 `],
-  ['104_pass_spent', `
-create table if not exists pass_spent (
- player_id bigint not null references players(id), season_id text not null,
- level int not null, kind text not null check(kind in ('draw','entry')),
- ref text not null, result jsonb, used_at timestamptz not null default now(),
- primary key(player_id,season_id,kind,level), unique(player_id,kind,ref)
-);
-`],
 ]

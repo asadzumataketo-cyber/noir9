@@ -110,7 +110,7 @@ export class Shop {
       // 退会した人が相手側の記録も消す。購入の保持方針は変更しない。
       for (const t of ['social_links', 'social_blocks', 'social_reports', 'social_invites'])
         await c.query(`delete from ${t} where player_id=$1 or peer_id=$1`, [id])
-      for (const t of ['social_profiles', 'player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'daily_progress', 'pass_spent', 'tickets', 'tourney_entries', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
+      for (const t of ['social_profiles', 'player_devices', 'transfer_codes', 'player_identities', 'user_inventory', 'inventory_transactions', 'user_equipment', 'user_avatar_settings', 'user_achievements', 'season_players', 'season_clears', 'season_hands', 'daily_progress', 'tickets', 'tourney_entries', 'wallet_transactions', 'wallets', 'buyer_births']) await c.query(`delete from ${t} where player_id=$1`, [id])
       await c.query("update players set status='deleted',display_name='退会した人',public_id='x'||id::text||'-'||substr(md5(random()::text),1,12) where id=$1", [id])
       return { ok: true }
     })
