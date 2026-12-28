@@ -11,7 +11,7 @@ import {letGo, PUSH_AT} from './hands.mjs'
 import {FINGERS, fingerTable, MY_GRIP} from './grips.mjs'
 import {overRail} from './rail.mjs'
 import {CheckMotionController} from '../knock.mjs'
-export const ARM_METRES = Object.freeze({upper:.30, forearm:.255})
+export const ARM_METRES = Object.freeze({upper:.283, forearm:.270})
 export const SIZE = 1.103 / 0.744 * 1.1, FLOOR = 1.103                        // 手の大きさ(Rig 1m → 会場の m)と、会場での卓の高さ
 export const MY = {reach: 0.25, close: 0.09, lift: 0.12, swing: 0.14, follow: 0.13, back: 0.48}
 export const GRIPPED = MY.reach + MY.close, MY_RELEASE = GRIPPED + MY.lift + MY.swing

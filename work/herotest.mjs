@@ -70,7 +70,7 @@ for (const side of ['R','L']) {
   const shoulder=pt('RightArm'),elbow=pt('RightForeArm'),hand=pt('RightHand')
   const upper=shoulder.distanceTo(elbow)*MM, lower=elbow.distanceTo(hand)*MM
   console.log(side,'上腕・前腕 (mm)',upper.toFixed(2),lower.toFixed(2))
-  ok(Math.abs(upper-300)<.01 && Math.abs(lower-255)<.01,side+' 上腕・前腕の基準長')
+  ok(Math.abs(upper-283)<.01 && Math.abs(lower-270)<.01,side+' 上腕・前腕の基準長')
   const id=A.skeleton.bones.indexOf(b.RightArm)
   for (const mesh of A.meshes.filter(m=>/suit|Satin/.test(m.material.name))) {
     const frame=A.skeleton.boneInverses[id].clone().multiply(mesh.bindMatrix)

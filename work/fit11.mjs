@@ -1,3 +1,4 @@
+import {fitBody} from './avatar/mannequin.mjs'
 import {seatMotion} from './avatar/seat-motion.mjs'
 import {HeroArms} from './geki/three/heroarms.mjs'
 import {K_CLUB as K,columnsAt,seatSpots} from './spots.mjs'
@@ -22,7 +23,7 @@ for(let side of ['Right','Left']){
  for(let o of [...dots,line]){o.renderOrder=30;sc.add(o)}
  marks.push(()=>{dots.forEach((m,i)=>{bs[i].getWorldPosition(m.position);m.visible=el('bones').checked});line.visible=el('bones').checked;line.geometry.setFromPoints(dots.map(m=>m.position));line.frustumCulled=false})
 }
-let yaw=.73,pitch=.18,down,active=false,last=0
+let yaw=1.04,pitch=.135,down,active=false,last=0
 function draw(){
  const w=el('stage').clientWidth,h=el('stage').clientHeight
  if(!w||!h)return
@@ -33,7 +34,8 @@ function draw(){
    camFP.updateProjectionMatrix();camFP.position.set(0,3.02,7.04);camFP.lookAt(0,.36,4.32)
    r.render(sceneFP,camFP);return
  }
- const full=el('full').checked,y=full?.69:1.00,d=(full?3.12:1.98)*Math.max(1,.96/cam.aspect)
+ body.furniture.visible=el('desk').checked
+ const full=el('full').checked,y=full?.69:1.035,d=(full?3.12:2.15)*Math.max(1,(full?.69:.98)/cam.aspect)
  cam.position.set(Math.sin(yaw)*Math.cos(pitch)*d,y+d*Math.sin(pitch),.16+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(0,y,.16)
  rig.root.updateMatrixWorld(true);marks.forEach(fn=>fn());r.render(sc,cam)
 }
@@ -41,11 +43,12 @@ const cv=r.domElement
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]}
 cv.onpointermove=e=>{if(down){yaw=down[2]-(e.clientX-down[0])*.01;pitch=T.MathUtils.clamp(down[3]+(e.clientY-down[1])*.008,-.32,1.38);draw()}}
 cv.onlostpointercapture=()=>down=null
-for(let id of ['bones','full'])el(id).onchange=draw
-el('wear').onchange=()=>{rig.wear('jackal',el('wear').value);pose.fitClothes();wear();pose();draw()}
+for(let id of ['bones','full','desk'])el(id).onchange=draw
+el('wear').onchange=()=>{const form=el('wear').value==='form';rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
 rig.mixer.update(.05)
+const body=fitBody(rig,sc)
 const hero=new HeroArms(data.arms.scene,K)
-const pose=seatMotion(rig,hero)
+const pose=seatMotion(rig,hero,body.scale)
 const stacks=columnsAt('S',seatSpots(0).stack,4)
 function wear(){
  const color=el('wear').value==='jacket'?0x25384b:0x303137
@@ -148,8 +151,8 @@ for(let b of document.querySelectorAll('[data-clip]'))b.onclick=()=>{
 el('time').oninput=()=>{active=false;sample(+el('time').value);draw()}
 el('fp').onchange=()=>{el('profile').checked=false;draw()}
 el('profile').onchange=()=>{el('fp').checked=false;draw()}
-el('side').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=Math.PI/2;pitch=.07;draw()}
+el('side').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=Math.PI/2;pitch=0;draw()}
 el('front').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=0;pitch=.22;draw()}
-sample(0);draw();el('loading').remove();new ResizeObserver(draw).observe(el('stage'))
+el("wear").onchange();sample(0);draw();el('loading').remove();new ResizeObserver(draw).observe(el('stage'))
 }
 start().catch(e=>el('loading').textContent=e.message)

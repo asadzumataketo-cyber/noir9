@@ -12,7 +12,7 @@ function aim(b,child,dir){
   const before=unit(pos(b),pos(child))
   orient(b,new T.Quaternion().setFromUnitVectors(before,dir).multiply(rot(b)))
 }
-export function seatMotion(rig,hero){
+export function seatMotion(rig,hero,scale=1){
   const flip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI)
   // Distinct skin joints lengthen the garment without scaling the hand
   // or propagating a nonuniform scale into the elbow rotation.
@@ -42,21 +42,32 @@ export function seatMotion(rig,hero){
     const shoulder=pos(arm),elbow=pos(fore),rest=pos(hand)
     const a=hero.arm[side[0]].L1*hero.K/hero.unit
     const b=hero.arm[side[0]].L2*hero.K/hero.unit
-    resize(arm,fore,a)
-    resize(fore,hand,b)
-    rest.z+=.05
-    const base=pos(driver),origin=rot(driver).invert(),home=rot(hand)
+    resize(arm,fore,a/scale)
+    resize(fore,hand,b/scale)
+    rest.set(Math.sign(shoulder.x)*.165,.802,.425)
+    const base=pos(driver),origin=rot(driver).invert(),home=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/30).multiply(rot(hand))
     const pole=elbow.clone().sub(shoulder)
+    pole.x=Math.sign(shoulder.x)*.137
     const neutral=[arm,fore,hand].map(bone=>bone.quaternion.clone())
     const fingers=Object.entries(src).filter(([name])=>/^RightHand.+[123]$/.test(name)).map(([name,bone])=>{
       const target=get(name.slice(5))
       return {target,bone,inv:bone.quaternion.clone().invert(),rest:target.quaternion.clone()}
     })
-    return ()=>{
+    const glove=rig.root.getObjectByName('Hands').children.find(m=>m.isSkinnedMesh)
+    const samples=[],v=new T.Vector3()
+    if(glove){
+      const attr=glove.geometry.attributes.position
+      for(let i=0;i<attr.count;i++){
+        v.fromBufferAttribute(attr,i).applyMatrix4(glove.bindMatrix)
+        if(v.x*shoulder.x>0)samples.push(i)
+      }
+    }
+    return (lift=0)=>{
       arm.quaternion.copy(neutral[0]);fore.quaternion.copy(neutral[1]);hand.quaternion.copy(neutral[2])
       const delta=pos(driver).sub(base).applyQuaternion(flip).multiplyScalar(.72/hero.unit)
       // At an inward reach the wrist also travels forward across the felt.
       delta.z+=Math.abs(delta.x)*.50
+      delta.y+=lift
       const ray=rest.clone().add(delta).sub(shoulder)
       const len=T.MathUtils.clamp(ray.length(),Math.abs(a-b)+.002,a+b-.003)
       ray.normalize()
@@ -67,8 +78,18 @@ export function seatMotion(rig,hero){
       aim(fore,hand,ray.multiplyScalar(len).sub(target).normalize())
       orient(hand,flip.clone().multiply(rot(driver)).multiply(origin).multiply(flip.clone().invert()).multiply(home))
       for(const f of fingers) f.target.quaternion.copy(f.rest).multiply(f.inv).multiply(f.bone.quaternion)
+      // Measure glove clearance after finger curl, then solve again at fixed link lengths.
+      if(lift===0 && glove){
+        arm.updateWorldMatrix(true,true)
+        let min=.75
+        for(const i of samples){
+          glove.getVertexPosition(i,v).applyMatrix4(glove.matrixWorld)
+          if(v.z>.318)min=Math.min(min,v.y)
+        }
+        return .75-min
+      }
     }
   })
   fitClothes()
-  return Object.assign(()=>links.forEach(apply=>apply()),{fitClothes})
+  return Object.assign(()=>links.forEach(apply=>{const lift=apply();if(lift>.0001)apply(lift+.0003)}),{fitClothes})
 }
