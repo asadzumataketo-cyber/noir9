@@ -292,4 +292,18 @@ create table if not exists pass_spent (
  primary key(player_id,season_id,kind,level), unique(player_id,kind,ref)
 );
 `],
+  // メールで届く6桁の番号(account/identity.mjs)。表を足すだけ。メールの住所も番号も、そのままは残さない
+  ['105_email_codes', `
+create table if not exists email_codes (
+ flow_hash text primary key,      -- 番号を頼んだ端末だけが持つ合言葉のハッシュ
+ subject text not null,           -- メールの住所のハッシュ(player_identities.subject と同じ形)
+ code_hash text not null,         -- 合言葉と番号を合わせたハッシュ
+ player_id bigint references players(id),   -- 今のアカウントに付ける時だけ。その人しか使えない
+ tries int not null default 0,
+ created_at timestamptz not null default now(),
+ expires_at timestamptz not null,
+ used_at timestamptz
+);
+create index if not exists email_codes_subject on email_codes(subject, created_at);
+`],
 ]

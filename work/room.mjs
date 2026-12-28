@@ -25,6 +25,9 @@ import {Daily} from './daily.mjs'
 import {Box} from './ticket/box.mjs'
 import {Shop,BUNDLE} from './shop/shop.mjs'
 import {AppleId} from './shop/apple.mjs'
+import {GoogleId} from './account/google.mjs'
+import {Mailer} from './account/mailer.mjs'
+import {Identity} from './account/identity.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))],['/season',readFileSync(join(__dirname,'Season.html'))]]}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','season')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/season/'+f,readFileSync(join(__dirname,'art','season',f))])}catch{return []}})(),   // シーズンの報酬の絵と、着けた時の柄
@@ -102,7 +105,11 @@ if(!store)loadOfficial()
 // シーズン1。始める月は環境変数 NOIR_S1(例 2027-02)。決まるまで本番には何も出ない。お試し用(staging)では毎月、同じ中身で動く(NOIR_S1=trial でも同じ)
 const S1=process.env.NOIR_S1||'',book=new Book({store,catalog,first:S1,rolling:S1==='trial'||!S1&&/staging/.test(process.env.RENDER_EXTERNAL_HOSTNAME||''),sale:process.env.NOIR_S1_SALE==='1'})
 // 買い物・返金・Apple でサインイン・退会。試験の購入(TestFlight と審査)は NOIR_IAP_SANDBOX=1 の所だけで使える
-const shop=store?new Shop({store,book,apple:new AppleId({aud:BUNDLE}),sandbox:process.env.NOIR_IAP_SANDBOX==='1'}):null
+// 登録の方法。Google とメールは、鍵(環境変数)がそろっている所だけで使える。ない間は、画面にボタンも出ない
+const ENV=process.env,ids=store?new Identity({store,apple:new AppleId({aud:BUNDLE}),
+ google:ENV.GOOGLE_CLIENT_ID&&ENV.GOOGLE_CLIENT_SECRET?new GoogleId({web:ENV.GOOGLE_CLIENT_ID,secret:ENV.GOOGLE_CLIENT_SECRET,ios:ENV.GOOGLE_IOS_CLIENT_ID}):null,
+ mail:ENV.BREVO_API_KEY&&ENV.MAIL_FROM?new Mailer({key:ENV.BREVO_API_KEY,from:ENV.MAIL_FROM}):null}):null
+const shop=store?new Shop({store,book,ids,sandbox:process.env.NOIR_IAP_SANDBOX==='1'}):null
 // 進みに数える対戦: 公開の卓とBOT卓で、自分で1回以上操作した対戦(時間切れだけの席は数えない)。友達の卓と大会は、仲間どうしで回数を稼げるので数えない
 // 毎日の課題(daily.mjs)。どの卓でも、自分で1回以上操作した対戦を数える。終わった課題は本人だけに送り、画面は次の対戦が配られてから知らせる(勝ち負けを先に見せない)
 const daily=new Daily(process.env.NOIR_DAILY==='off'?{}:{store,trial:book.trial})   // NOIR_DAILY=off は賞金の試験用

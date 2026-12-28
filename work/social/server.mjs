@@ -57,10 +57,12 @@ async function execute(c, { user, auth, path, method, body, store }) {
     return {reports}
   }
   if (path === '/api/profile/status' && method === 'GET') {
-    return { linked: !!await one("select 1 from player_identities where player_id=$1 and provider='apple'") }
+    // linked は、前の版のアプリが読む Apple の印
+    const methods = (await q('select provider from player_identities where player_id=$1 order by provider')).map(x=>x.provider)
+    return { linked: methods.includes('apple'), methods }
   }
   if (path === '/api/profile/logout' && method === 'POST') {
-    if (body.confirm !== 'logout' || !await one("select 1 from player_identities where player_id=$1 and provider='apple'")) return reject('先にAppleと連携してください。')
+    if (body.confirm !== 'logout' || !await one('select 1 from player_identities where player_id=$1')) return reject('先にアカウントを登録してください。')
     await q('update player_devices set revoked_at=now() where player_id=$1 and secret_hash=$2',[id,session])
     return { ok:true }
   }

@@ -12,9 +12,10 @@ import { initMobile, server, renderScale, level } from '../mobile.mjs'
 import { keepGear } from '../season/link.mjs'
 import { changeSession } from '../account/session.mjs'
 import { friendHome } from '../account/return.mjs'
-import { bindAccount } from '../account/entry.mjs'
+import { bindAccount, bindWays, wayButtons, DONE } from '../account/entry.mjs'
+import { ways, googleReturn } from '../account/methods.mjs'
 import { stopHTML } from '../stopnote.mjs'
-import { apple, canApple, leave } from '../shop/client.mjs'
+import { leave } from '../shop/client.mjs'
 
 initMobile()
 const $ = id => document.getElementById(id)
@@ -262,15 +263,24 @@ function accountNotice(message) {
 function accountDialog() {
   if (offline) return dialog('<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x">閉じる</button>').querySelector('#x').onclick = () => $('modal').close()
   const d = dialog('<h2>アカウント</h2><p>名前: <b>' + esc(me.name) + '</b>　所持アイテム ' + me.inventory.length + ' 種</p>' +
-    '<p>別の端末で同じアカウントを使うときは、引き継ぎコードを作って、もう一方の端末のラウンジで入力します(10分間・1回だけ有効)。</p>' +
-    '<button id="mk">引き継ぎコードを作る</button><p id="code"></p><div class="row"><input id="in" maxlength="8" placeholder="コードを入力" autocomplete="off"><button id="go">この端末で使う</button></div>' +
-    '<p id="account-state" role="status">連携状態を確認中…</p>' +
-    (canApple() ? '<div class="row"><span><button id="apl" hidden>Appleと連携する</button></span><span><button id="apb" hidden>Appleで切り替える</button></span><span><button id="signout" hidden>ログアウト</button></span></div>' : '') + '<div class="row"><button id="bye">退会する</button><button id="x">閉じる</button></div>')
-  bindAccount(d, api, accountNotice)
+    '<p id="account-state" role="status">登録の状態を確認中…</p><div id="ways" class="ways" hidden></div>' +
+    '<p>引き継ぎコードでも、別の端末に移せます(10分間・1回だけ有効)。</p>' +
+    '<div class="row"><button id="mk">コードを作る</button><input id="in" maxlength="8" placeholder="コードを入力" autocomplete="off"><button id="go">この端末で使う</button></div><p id="code"></p>' +
+    '<div class="row"><button id="swap" hidden>前のデータに切り替える</button><button id="signout" hidden>ログアウト</button><button id="bye">退会する</button><button id="x">閉じる</button></div>')
+  const ready = bindAccount(d, api, ui, { reopen: accountDialog, arrive })
   d.querySelector('#bye').onclick = byeDialog
   d.querySelector('#x').onclick = () => d.close()
-  d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '引き継ぎコード: <b class="big">' + esc(r.code) + '</b>' } catch (e) { accountNotice(e.message) } }
+  d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '<b class="big">' + esc(r.code) + '</b>' } catch (e) { accountNotice(e.message) } }
   d.querySelector('#go').onclick = () => redeem(d.querySelector('#in').value.trim())
+  return ready
+}
+const ui = { dialog, notice: accountNotice }
+// 登録した、または前のデータに戻ったあと。この端末の合言葉は、もう新しい物に替わっている
+async function arrive(r) {
+  token = LS.noirToken || null
+  if (returnToFriend()) return
+  try { const m = await api('me'); $('modal').close(); start(m); toast(r.fresh ? DONE : '前のデータに戻りました') }
+  catch (e) { if (e.stopped) return stopped(e.stopped); throw e }
 }
 // 退会: 何が消えるかを見せてから
 function byeDialog() {
@@ -294,36 +304,34 @@ function returnToFriend() {
 }
 async function redeem(code) {
   const previous = token || ''
-  if (previous && !confirm('今のデータから切り替えます。Apple未連携で引き継ぎコードもない場合、今のデータに戻れません。続けますか？')) return
+  if (previous && !confirm('今のデータから切り替えます。登録していなくて引き継ぎコードもない場合、今のデータに戻れません。続けますか？')) return
   try {
     const r = await fetch(srv.http + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error); return j })
     changeSession(r.token, previous); token = r.token; if (r.stopped) return stopped(r.stopped); if (returnToFriend()) return; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
   } catch (e) { accountNotice(e.message) }
 }
 // 初回: 仮面と衣装を選ぶ(全員が同じ見た目にならないように)。髪型は仮面で見えないので聞かず、最初の1つを持ち物に入れておく
-function onboarding() {
+function onboarding(prev) {   // prev: メールの画面などから戻った時の、選んでいた見た目
   // 仮面は同じ見た目のものを1つにまとめて4種から選ぶ
-  const ch = { ...catalog.starters }, sel = { avatar: ch.avatar[0], outfit: ch.outfit[0], hair: ch.hair[0] }
+  const ch = { ...catalog.starters }, sel = { avatar: ch.avatar[0], outfit: ch.outfit[0], hair: ch.hair[0], ...prev }
   ch.avatar = MASKS.map(m => ch.avatar.find(id => maskOf(L(id)) === m)).filter(Boolean)
   const row = (slot, n) => '<div class="pickrow"><p>' + n + '</p><div class="pick" data-s="' + slot + '">' + ch[slot].map(id => tile(sel[slot] === id ? ' on' : '', 'data-id="' + id + '"', thumb(byId.get(id)), slot === 'avatar' ? MASK_NAMES[maskOf(L(id))] : byId.get(id).name)).join('') + '</div></div>'
-  const d = dialog('<h2>ようこそ、NOIR 9 のラウンジへ</h2>' + '<div class="picks">' + row('avatar', '仮面') + row('outfit', '衣装') + '</div><button id="ok" class="gold">ゲストで始める</button>' + (canApple() ? '<button id="recover" style="background:#fff;color:#000;min-height:44px">Appleでサインイン</button><p>以前のデータに戻ります。初めての方はゲストで始め、アカウント画面でAppleと連携してください。</p>' : '') + '<button id="have">引き継ぎコードを持っている</button>')
+  const d = dialog('<h2>ようこそ、NOIR 9 のラウンジへ</h2>' + '<div class="picks">' + row('avatar', '仮面') + row('outfit', '衣装') + '</div><div id="signup" hidden><p>登録すると、機種を変えても続きから遊べます。前に登録した人は、同じ方法で続きに戻れます。</p><div class="ways"></div></div><div class="row"><button id="ok" class="gold">ゲストで始める</button><button id="have">引き継ぎコードを持っている</button></div>')
   const preview = () => { saved = { ...saved, ...sel }; wear(saved) }
   d.onclick = e => { const b = e.target.closest('.pick button'); if (!b) return; sel[b.parentElement.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); preview() }
   const lock = value => d.querySelectorAll('button').forEach(b => b.disabled = value)
-  if (canApple()) d.querySelector('#recover').onclick = async () => {
-    lock(true)
-    try {
-      const r = await apple('login')
-      if (r.token) { if (!returnToFriend()) location.reload() }
-      else accountNotice(r.error || 'サインインをやめました')
-    } finally { lock(false) }
-  }
+  // 使える登録の方法が届いたら、ボタンを出す。1つもなければ、ゲストだけの今までの画面
+  ways().then(l => {
+    const box = d.querySelector('#signup'); if (!l.length || !box) return
+    box.hidden = false; box.lastChild.innerHTML = wayButtons(l, 'で続ける'); d.querySelector('#ok').className = ''
+    bindWays(d, box, ui, { mode: 'enter', picks: () => sel, done: arrive, back: () => onboarding(sel) })
+  })
   d.querySelector('#ok').onclick = async () => {
     lock(true)
     try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; if (returnToFriend()) return; d.close(); start(r.me); toast('アカウントを作りました') }
     catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else accountNotice(e.message) } finally { lock(false) }
   }
-  d.querySelector('#have').onclick = () => { const x = dialog('<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード"><button id="go" class="gold">この端末で使う</button><button id="back">戻る</button>'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = onboarding }
+  d.querySelector('#have').onclick = () => { const x = dialog('<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード"><button id="go" class="gold">この端末で使う</button><button id="back">戻る</button>'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = () => onboarding(sel) }
   preview()
 }
 function goOffline(picks = {}) {
@@ -345,11 +353,19 @@ function start(m) {
 ;(async () => {
   try { catalog = await api('catalog') } catch { $('who').textContent = 'サーバーにつながりません'; return }
   byId = new Map(catalog.items.map(i => [i.id, i]))
+  const back = await googleReturn()   // Google の画面から戻ってきた所なら、続きをする
+  token = LS.noirToken || null
+  if (back?.token) try { return await arrive(back) } catch { }
   if (!token) {
     onboarding()
+    if (back?.error) accountNotice(back.error)
     return
   }
-  try { const current = await api('me'); if (!returnToFriend()) start(current) }
+  try {
+    const current = await api('me'); if (returnToFriend()) return
+    start(current)
+    if (back) { await accountDialog(); accountNotice(back.linked ? DONE + '。' : back.other ? 'このGoogleは、前に作った別のデータとつながっています。そちらを使うときは「前のデータに切り替える」を押してください。' : back.error || 'Googleの画面を閉じました。') }
+  }
   catch (e) {
     if (e.status === 401) { changeSession('', token); token = null; return onboarding() }
     if (e.stopped) return stopped(e.stopped)
