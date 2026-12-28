@@ -1,3 +1,4 @@
+import {athleticStudy} from './avatar/athletic.mjs'
 import {fitBody} from './avatar/mannequin.mjs'
 import {seatMotion} from './avatar/seat-motion.mjs'
 import {HeroArms} from './geki/three/heroarms.mjs'
@@ -23,7 +24,7 @@ for(let side of ['Right','Left']){
  for(let o of [...dots,line]){o.renderOrder=30;sc.add(o)}
  marks.push(()=>{dots.forEach((m,i)=>{bs[i].getWorldPosition(m.position);m.visible=el('bones').checked});line.visible=el('bones').checked;line.geometry.setFromPoints(dots.map(m=>m.position));line.frustumCulled=false})
 }
-let yaw=1.04,pitch=.135,down,active=false,last=0
+let yaw=.79,pitch=.135,down,active=false,last=0
 function draw(){
  const w=el('stage').clientWidth,h=el('stage').clientHeight
  if(!w||!h)return
@@ -37,16 +38,17 @@ function draw(){
  body.furniture.visible=el('desk').checked
  const full=el('full').checked,y=full?.69:1.035,d=(full?3.12:2.15)*Math.max(1,(full?.69:.98)/cam.aspect)
  cam.position.set(Math.sin(yaw)*Math.cos(pitch)*d,y+d*Math.sin(pitch),.16+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(0,y,.16)
- rig.root.updateMatrixWorld(true);marks.forEach(fn=>fn());r.render(sc,cam)
+ rig.root.updateMatrixWorld(true);study(el('wear').value==='athletic');marks.forEach(fn=>fn());r.render(sc,cam)
 }
 const cv=r.domElement
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]}
 cv.onpointermove=e=>{if(down){yaw=down[2]-(e.clientX-down[0])*.01;pitch=T.MathUtils.clamp(down[3]+(e.clientY-down[1])*.008,-.32,1.38);draw()}}
 cv.onlostpointercapture=()=>down=null
 for(let id of ['bones','full','desk'])el(id).onchange=draw
-el('wear').onchange=()=>{const form=el('wear').value==='form';rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
+el('wear').onchange=()=>{const form=['form','athletic'].includes(el('wear').value);rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
 rig.mixer.update(.05)
 const body=fitBody(rig,sc)
+const study=athleticStudy(rig,sc)
 const hero=new HeroArms(data.arms.scene,K)
 const pose=seatMotion(rig,hero,body.scale)
 const stacks=columnsAt('S',seatSpots(0).stack,4)
