@@ -82,8 +82,28 @@ function bindSleeve(g, bones, arm, start, end) {
   const {position,skinIndex,skinWeight} = g.attributes
   const fore = bones.indexOf(arm.b.RightForeArm), helper = bones.indexOf(arm.roll)
   const inv = arm.b.RightForeArm.matrixWorld.clone().invert().multiply(arm.b.RightArm.parent.matrixWorld)
+  const frame=inv.clone().invert(), upper=bones.indexOf(arm.b.RightArm)
   const p = V()
   for (let i=start; i<end; ++i) {
+    // Blend the sleeve over a band centered on the real elbow. The crease
+    // in the seated asset used to read as a second hinge closer to the cuff.
+    p.fromBufferAttribute(position,i).applyMatrix4(inv)
+    const u = p.y/arm.L2
+    if(Math.abs(u)<.43){
+      const band=1-smooth(Math.abs(u)/.43)
+      const radius=Math.hypot(p.x,p.z)
+      if(radius>1e-6){
+        const k=lerp(1,(.097-.013*u)/radius,band*.63)
+        p.x*=k; p.z*=k
+        p.applyMatrix4(frame)
+        position.setXYZ(i,p.x,p.y,p.z)
+      }
+      const weight=smooth((u+.35)/.70)
+      const wristShare = weight*smooth((u-.08)/.80)
+      skinIndex.setXYZW(i,upper,helper,fore,0)
+      skinWeight.setXYZW(i,1-weight,weight-wristShare,wristShare,0)
+      continue
+    }
     let slot=-1, free=-1
     for (let j=0; j<4; ++j) {
       if (!skinWeight.getComponent(i,j)) free=j
@@ -100,6 +120,7 @@ function bindSleeve(g, bones, arm, start, end) {
   }
 }
 
+const shoulderBase=V()
 export class HeroArms {
   // scene: 読み込んだ腕、K: 会場の1mが卓の何単位か、dress(mesh): 材質と影を決める
   constructor(scene, K, dress = () => {}) {
@@ -110,6 +131,31 @@ export class HeroArms {
       const b = {}, m = s === 'R' ? 1 : -1
       for (const k of names) { const o = src[k], c = b[k] = new T.Bone(); c.name = 'My' + s + k; c.position.copy(o.position); c.quaternion.copy(o.quaternion); if (m < 0) { c.position.x *= -1; flip(c.quaternion) } bones.push(c); const up = names.find(p => src[p] === o.parent); (up ? b[up] : this.root).add(c) }
       this.arm[s] = {m, b, off: V()}
+    }
+    // Fit the original seated sleeve to a longer forearm once in bind space.
+    // Keep the hand (and therefore all fingertip targets) in its old frame.
+    this.root.updateMatrixWorld(true)
+    const delta = .048 * SIZE
+    const right = this.arm.R.b
+    const wrist = V().setFromMatrixPosition(right.RightHand.matrixWorld).sub(this.root.position).divideScalar(K)
+    const dir = FWD.clone().applyQuaternion(right.RightForeArm.getWorldQuaternion(Q()))
+    const length = right.RightHand.position.length()
+    for (const {b,m} of Object.values(this.arm)) {
+      const shift = dir.clone().multiplyScalar(-delta)
+      shift.x *= m
+      b.RightArm.position.add(shift)
+      b.RightHand.position.setLength(length+delta)
+    }
+    const fit = (out,c)=>{
+      const pos=out.attributes.position,p=V()
+      for(let i=0;i<c;i++){
+        p.fromBufferAttribute(pos,i)
+        const distance = v0.subVectors(wrist,p).dot(dir)
+        const weight = smooth((distance-.065)/(length-.065))
+        p.addScaledVector(dir,-delta*weight)
+        pos.setXYZ(i,p.x,p.y,p.z)
+        pos.setXYZ(i+c,-p.x,p.y,p.z)
+      }
     }
     this.root.updateMatrixWorld(true); const inv = Q(), wp = o => { const v = V().setFromMatrixPosition(o.matrixWorld); v.divideScalar(K).y += FLOOR; return v }, wq = o => o.getWorldQuaternion(Q())
     for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.W.y += REST[0] / K; a.W.z += .166; a.W.x += a.m * .015;
@@ -134,10 +180,12 @@ export class HeroArms {
       const g = o.geometry, c = g.attributes.position.count, out = new T.BufferGeometry(), dbl = (a, size, Kind, f, norm = false) => { const w = new Kind(c * 2 * size); for (let i = 0; i < c; i++) for (let j = 0; j < size; j++) { const x = a.array[i * (a.isInterleavedBufferAttribute ? a.data.stride : size) + (a.offset || 0) + j]; w[i * size + j] = x; w[(c + i) * size + j] = f(x, j) } return new T.BufferAttribute(w, size, norm) }, mir = (x, j) => j ? x : -x
       out.setAttribute('position', dbl(g.attributes.position, 3, Float32Array, mir)); out.setAttribute('normal', dbl(g.attributes.normal, 3, Float32Array, mir)); const J = g.attributes.skinIndex, W = g.attributes.skinWeight; out.setAttribute('skinIndex', dbl(J, 4, J.array.constructor, x => x + n)); out.setAttribute('skinWeight', dbl(W, 4, W.array.constructor, x => x, W.normalized))
       const ix = g.index.array, all = new Uint16Array(ix.length * 2); all.set(ix); for (let i = 0; i < ix.length; i += 3) { all[ix.length + i] = ix[i] + c; all[ix.length + i + 1] = ix[i + 2] + c; all[ix.length + i + 2] = ix[i + 1] + c } out.setIndex(new T.BufferAttribute(all, 1))
+      if (/^(Dye_suit|Satin|Cotton|Champagne)$/.test(o.material.name)) fit(out,c)
       tailor(out, o.material.name, this.arm.R.b.RightHand.matrixWorld.clone().premultiply(this.root.matrixWorld.clone().invert()), c, K)
       if (/^(Dye_suit|Satin|Cotton|Champagne)$/.test(o.material.name)) {
         bindSleeve(out,bones,this.arm.R,0,c)
         bindSleeve(out,bones,this.arm.L,c,2*c)
+        if (/^(Dye_suit|Satin)$/.test(o.material.name)) out.computeVertexNormals()
       }
       const m = new T.SkinnedMesh(out, o.material); m.name = o.name; m.frustumCulled = false; dress(m); this.root.add(m); m.updateMatrixWorld(true); m.bind(skel, m.matrixWorld); this.meshes.push(m)
     }
@@ -156,26 +204,39 @@ export class HeroArms {
   // W 手首の場所(会場)、q 手の向き。slide は待機姿勢。動作時のみ山の高さを考慮する。
   solve(a, W, q, slide = false) {
     const {b} = a; if (a.m < 0) { this.cur.W.copy(W); this.cur.q.copy(q) }
-    // 一人称の仮想肩はカメラの外側に残し、手首を基点に肘を手前へ引く。
-    // 卓の中央に手を出すほど、前腕と上腕の向きを揃える。
-    const d = v1, S = v0, E = v2, K = this.K
-    const reach = smooth((a.m * (a.W.x - W.x) * K + (a.W.z - W.z) * K * .55) / 2.4)
-    const anchor = a.m * (4.00 - .58 * reach) / K
-    d.set(anchor - W.x, 0, Math.max(1.4 / K, 7.55 / K - W.z)).normalize()
-    const axis = t0.copy(FWD).applyQuaternion(q).negate()
-    axis.y = 0
-    d.lerp(axis.normalize(), .30).normalize()
-    const slope = clamp((FLOOR + .76 / K - W.y) / a.L2, -.04, .42)
-    d.y = slope
-    E.copy(W).addScaledVector(d.normalize(), a.L2)
-    // 上腕を肩の方向に向ける。レール用の仮想延長は実際の骨には適用しない。
-    S.set(a.m*(3.35 - .88*reach)/K, FLOOR+.97/K, 7.55/K)
-    S.sub(E).normalize().multiplyScalar(a.L1).add(E)
-    const on = v => { v.y -= FLOOR; return v.multiplyScalar(K) }
-    on(E); on(S)
-    overRail(on(t0.copy(W)), E, S, THICK, a.m, slide ? null : this.act?.near)
-    S.sub(E).normalize().multiplyScalar(a.L1*K).add(E)
-    for (const v of [E,S]) v.multiplyScalar(1/K).y += FLOOR
+    // Table coordinates. Start at the shoulder, allow a small forward lean
+    // only at reach, then intersect the two fixed-length bone spheres.
+    const d=v1, S=v0, E=v2, K=this.K
+    const target=t0.copy(W)
+    target.y-=FLOOR
+    target.multiplyScalar(K)
+    const upper=a.L1*K, lower=a.L2*K
+    S.set(a.m*2.16,1.30,8.36)
+    d.subVectors(target,S)
+    const span=d.length(), limit=(upper+lower)*.975
+    d.divideScalar(span)
+    const excess=span-limit
+    const lean=(excess+Math.sqrt(excess*excess+.0144))*.5
+    S.addScaledVector(d,lean)
+    const D=span-lean
+    const along=(upper*upper-lower*lower+D*D)/(2*D)
+    const radius=Math.sqrt(Math.max(0,upper*upper-along*along))
+    E.set(a.m*1.2,-.5,.65)
+    E.addScaledVector(d,-E.dot(d)).normalize().multiplyScalar(radius)
+    E.addScaledVector(d,along).add(S)
+    // During a double tap the elbow stays supported at its resting height.
+    if (a.m>0 && slide && this.tap?.on && E.y<.96) {
+      const height = Math.min(.96-target.y,lower*.9)
+      E.sub(target)
+      E.y=0
+      E.setLength(Math.sqrt(lower*lower-height*height)).add(target)
+      E.y=target.y+height
+    }
+    // Resolve the table contact on the forearm, preserving the upper length.
+    const base=shoulderBase.copy(S)
+    overRail(target,E,S,THICK,a.m,slide?null:this.act?.near)
+    S.subVectors(base,E).setLength(upper).add(E)
+    for(const v of [E,S]) v.multiplyScalar(1/K).y+=FLOOR
     b.RightArm.position.copy(S); const y1 = d.copy(E).sub(S).normalize(); q0.setFromUnitVectors(a.se, y1).multiply(a.qa); b.RightArm.quaternion.copy(q0)
     const y2 = v0.copy(W).sub(E).normalize(); q1.setFromUnitVectors(a.ew, y2).multiply(a.qf)
     // 手首のねじれは、半分を前腕に受け持たせる(袖口がねじ切れて見えないように)
@@ -227,7 +288,8 @@ export class HeroArms {
     this.tap.play(); return true
   }
   tapPose(a, o) {
-    HQ.copy(QA.setFromAxisAngle(v0.set(1, 0, 0), (o.wrist + (o.pitch + 5.4) * o.reach) * DEG)).multiply(a.qh); W2.copy(a.W).add(a.off); W2.y += this.ground * o.reach + o.lift * SIZE; this.solve(a, W2, HQ, true)
+    HQ.copy(QA.setFromAxisAngle(v0.set(1, 0, 0), (o.wrist + (o.pitch + 5.4) * o.reach) * DEG)).multiply(a.qh); W2.copy(a.W).add(a.off); // Move over the felt before lowering the knuckles.
+    W2.z -= .42 * o.reach / this.K; W2.y += this.ground * o.reach + o.lift * SIZE; this.solve(a, W2, HQ, true)
     for (const k in this.rest.R) a.b[k].quaternion.copy(this.rest.R[k]).slerp(this.fist[k], o.reach)
   }
 

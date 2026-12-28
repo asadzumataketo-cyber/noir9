@@ -27,6 +27,7 @@ function draw(){
  const w=el('stage').clientWidth,h=el('stage').clientHeight
  if(!w||!h)return
  if(cam.aspect!==w/h||last!==w){cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h);last=w}
+ if(el('profile').checked){drawProfile(w/h);return}
  if(el('fp').checked){
    camFP.aspect=w/h;camFP.fov=Math.max(45,2*Math.atan(1.01/camFP.aspect)*180/Math.PI)
    camFP.updateProjectionMatrix();camFP.position.set(0,3.02,7.04);camFP.lookAt(0,.36,4.32)
@@ -54,6 +55,29 @@ function wear(){
 wear()
 const sceneFP=new T.Scene(),camFP=new T.PerspectiveCamera(49,1,.04,24)
 sceneFP.add(hero.root,...sc.children.filter(x=>x.isLight).map(x=>x.clone()))
+const profile=new T.OrthographicCamera(-3,3,1.5,-1.5,.1,9)
+const markers=new T.Group()
+const gold=new T.MeshBasicMaterial({color:0xffce79,depthTest:false,depthWrite:false})
+const joints=['RightArm','RightForeArm','RightHand'].map((name,i)=>{
+ const dot=new T.Mesh(new T.SphereGeometry(i===1?.079:.052,16,10),gold)
+ markers.add(dot);dot.renderOrder=22
+ return {name,dot}
+})
+const path=new T.Line(new T.BufferGeometry().setFromPoints(joints.map(j=>j.dot.position)),new T.LineBasicMaterial({color:0xffdaa1,depthTest:false,depthWrite:false}))
+path.frustumCulled=false;path.renderOrder=21;markers.add(path);sceneFP.add(markers)
+function drawProfile(aspect){
+ const arm=hero.arm[action==='Bet'?'L':'R']
+ const sign=arm.m
+ const half=Math.max(1.32,2.78/aspect)
+ profile.left=-half*aspect;profile.right=half*aspect;profile.top=half;profile.bottom=-half
+ profile.position.set(9*sign,.94,5.77);profile.lookAt(0,.94,5.77);profile.updateProjectionMatrix()
+ markers.visible=el('bones').checked
+ for(const {name,dot} of joints)arm.b[name].getWorldPosition(dot.position)
+ path.geometry.setFromPoints(joints.map(j=>j.dot.position))
+ r.render(sceneFP,profile)
+ markers.visible=false
+}
+markers.visible=false
 const felt=new T.Mesh(new T.BoxGeometry(14,.1,6),new T.MeshStandardMaterial({color:0x124937}))
 felt.position.set(0,-.05,2.75);sceneFP.add(felt)
 const rail=new T.Mesh(new T.BoxGeometry(13,.4,.76),new T.MeshStandardMaterial({color:0x161315}))
@@ -113,9 +137,10 @@ for(let b of document.querySelectorAll('[data-clip]'))b.onclick=()=>{
  active=true
 }
 el('time').oninput=()=>{active=false;sample(+el('time').value);draw()}
-el('fp').onchange=draw
-el('side').onclick=()=>{el('fp').checked=false;yaw=Math.PI/2;pitch=.07;draw()}
-el('front').onclick=()=>{el('fp').checked=false;yaw=0;pitch=.22;draw()}
+el('fp').onchange=()=>{el('profile').checked=false;draw()}
+el('profile').onchange=()=>{el('fp').checked=false;draw()}
+el('side').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=Math.PI/2;pitch=.07;draw()}
+el('front').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=0;pitch=.22;draw()}
 sample(0);draw();el('loading').remove();new ResizeObserver(draw).observe(el('stage'))
 }
 start().catch(e=>el('loading').textContent=e.message)

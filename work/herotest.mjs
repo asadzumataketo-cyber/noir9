@@ -102,10 +102,14 @@ ok(stat.bend < 60, "掴む時に手首が60度以上曲がる")
 ok(stat.rail * MM < 2, "投げる時に袖が木枠へ2mm以上入る")
 A.act=null; A.place()
 const idle=A.points('R'), discard=A.discard(0)
+const sx=()=>new T.Vector3().setFromMatrixPosition(A.arm.R.b.RightArm.matrixWorld).x
+const neutralX=sx()
+let shiftX=0
 for(let ms=0;ms<=800;ms+=10){
   A.rightTime=ms; A.place()
   const pts=A.points('R')
   checkSleeve('R')
+  shiftX=Math.max(shiftX,Math.abs(sx()-neutralX)*MM)
   ok(rail()*MM<2,'フォールド中に袖が木枠に入る')
   ok(pts.every(p=>Number.isFinite(p.y)&&p.y>=0),'捨て札で手が卓に入る')
   if(ms>=220&&ms<=360)ok(pts[2].distanceTo(discard.point(ms/1000,new T.Vector3()))<.12,'指と札のずれ')
@@ -113,4 +117,21 @@ for(let ms=0;ms<=800;ms+=10){
 ok(!A.discarding && A.points('R')[1].distanceTo(idle[1])<1e-5,'待機姿勢へ戻らない')
 console.log('袖の折れ角の最大値 (度)',peak.L.toFixed(1),peak.R.toFixed(1))
 console.log('上腕・前腕の最大長さ誤差 (mm)',maxLengthError.toFixed(5))
+// Check both impacts using the actual hand skeleton, not just controller time.
+console.log('フォールドの肩の横移動(mm)',shiftX.toFixed(1))
+ok(shiftX<185,'フォールドで肩が中央に寄りすぎる')
+let impacts=0, elbowTravel=0
+const restElbow=A.points('R')[0]
+A.knock(()=>impacts++)
+for(let i=0;i<150;i++){
+  A.tap.update(1/240)
+  A.place(['R'])
+  const e=A.points('R')[0]
+  checkSleeve('R')
+  elbowTravel=Math.max(elbowTravel,Math.abs(e.y-restElbow.y)*MM)
+  ok(rail()*MM<2,'チェック中に袖がレールに入る')
+}
+console.log('チェック時の肘の最大上下変位(mm)',elbowTravel.toFixed(2),'打数',impacts)
+ok(impacts===2 && !A.tap.on && elbowTravel < 8,'チェック中に肘が浮くか打数が異なる')
+ok(A.points('R')[0].distanceTo(restElbow)*MM<.1,'チェック後の肘の位置')
 console.log(bad ? `不合格 ${bad}` : '合格'); fs.rmSync(tmp, {recursive: true, force: true}); process.exit(bad ? 1 : 0)
