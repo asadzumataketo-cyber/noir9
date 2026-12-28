@@ -5,7 +5,8 @@ import {limited,clientIp,createApi} from './api.mjs'
 { // 一覧を何度見ても、登録と引き継ぎの回数は減らない。それぞれ1分10回まで、ほかは60回まで
  const t=1e6
  for(let i=0;i<60;i++)assert.equal(limited('a','/api/catalog',t),false)
- assert.equal(limited('a','/api/me',t),true)
+ assert.equal(limited('a','/api/wallet',t),true)
+ for(const p of ['/api/me','/api/profile/me','/api/daily','/api/daily/open']){for(let i=0;i<120;i++)assert.equal(limited('a',p,t),false);assert.equal(limited('a',p,t),true)}   // ホームを開くたびに読む物は別に数える(同じWi-Fiの人が多くても、ほかの操作を止めない)
  for(const p of ['/api/register','/api/redeem']){for(let i=0;i<10;i++)assert.equal(limited('a',p,t),false);assert.equal(limited('a',p,t),true)}
  assert.equal(limited('b','/api/register',t),false)            // 別の人には響かない
  assert.equal(limited('a','/api/register',t+60001),false)      // 1分たてば戻る

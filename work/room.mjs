@@ -32,6 +32,7 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/v
  ...readdirSync(join(__dirname,'art')).filter(f=>/^[\w-]+\.(webp|glb|woff2)$/.test(f)).map(f=>['/art/'+f,readFileSync(join(__dirname,'art',f))]),
  ...(()=>{try{return readdirSync(join(__dirname,'art','cards')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/cards/'+f,readFileSync(join(__dirname,'art','cards',f))])}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','geki')).filter(f=>/^[\w-]+\.(woff2|txt)$/.test(f)).map(f=>['/art/geki/'+f,readFileSync(join(__dirname,'art','geki',f))])}catch{return []}})(),
+ ...(()=>{try{return readdirSync(join(__dirname,'art','home','me')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/home/me/'+f,readFileSync(join(__dirname,'art','home','me',f))])}catch{return []}})(),   // ホームに座る自分の絵(仮面×衣装、mine.mjs)
  ...(()=>{try{return readdirSync(join(__dirname,'art','home')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/home/'+f,readFileSync(join(__dirname,'art','home',f))])}catch{return []}})()])   // 1枚ずつの高画質の札
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
@@ -105,7 +106,7 @@ const S1=process.env.NOIR_S1||'',book=new Book({store,catalog,first:S1,rolling:S
 const shop=store?new Shop({store,book,apple:new AppleId({aud:BUNDLE}),sandbox:process.env.NOIR_IAP_SANDBOX==='1'}):null
 // 進みに数える対戦: 公開の卓とBOT卓で、自分で1回以上操作した対戦(時間切れだけの席は数えない)。友達の卓と大会は、仲間どうしで回数を稼げるので数えない
 // 毎日の課題(daily.mjs)。どの卓でも、自分で1回以上操作した対戦を数える。終わった課題は本人だけに送り、画面は次の対戦が配られてから知らせる(勝ち負けを先に見せない)
-const daily=new Daily(process.env.NOIR_DAILY==='off'?{}:{store,trial:book.trial})   // NOIR_DAILY=off は賞金の試験用
+const daily=new Daily(process.env.NOIR_DAILY==='off'?{}:{store,trial:book.trial,gift:(m,n)=>tickets.loginGift(m,n)})   // NOIR_DAILY=off は賞金の試験用
 // くじのチケット(ticket/)。中身と配り方が決まって table.mjs の OPEN を true にするまで閉じている
 const tickets=new Box({store,trial:book.trial})
 const countDaily=(p,x,n=0)=>daily.hand(p.sk,x).then(got=>{if(got.length)send(p.c,{daily:{got:got.map(({title,chips})=>({title,chips})),trial:daily.trial}})}).catch(e=>{if(n<3)setTimeout(()=>countDaily(p,x,n+1),4000*(n+1)).unref();else console.warn('NOIR daily',e.message)})

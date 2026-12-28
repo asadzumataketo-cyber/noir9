@@ -239,6 +239,13 @@ create index if not exists tourney_entries_player on tourney_entries(player_id, 
 `],
   // 種類ごとの1日の回数のため、どの種類の大会かも残す
   ['007_tourney_entries_kind', `alter table tourney_entries add column if not exists kind text not null default '';`],
+  // 毎日のボーナスの画面で、今日の分を見た印(daily.mjs)。1人1行。チップの記録(wallet_transactions)とは別で、チップは動かさない
+  ['009_daily_opened', `
+create table if not exists daily_opened (
+  player_id bigint primary key references players(id),
+  day text not null                -- 'YYYY-MM-DD'(日本時間)
+);
+`],
   ['100_profiles', `
 create table if not exists social_profiles (
  player_id bigint primary key references players(id), tag text unique not null,

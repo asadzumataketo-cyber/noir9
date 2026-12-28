@@ -15,6 +15,8 @@ export class Box {
     Object.assign(this, { store, trial: !store && trial, now, rnd, table: null, give: null, mem: new Map() })
     if (open && odds && give) try { this.table = build(odds); this.give = giveRule(give); this.odds = shown(this.table) } catch (e) { this.table = null; console.warn('NOIR くじを閉じました', e.message) }
   }
+  // その月のログイン何日目にもらえるか(画面に先の日を出すため。配るのは sync だけ)
+  loginGift(month, n) { return this.on && (this.trial || month >= this.give.from) ? this.give.rows.find(g => g.kind === 'login' && g.day === n)?.k || null : null }
   get on() { return !!this.table && (!!this.store || this.trial) }
   // 引いた時の確率をあとから確かめられるように、使う表を番号つきで残す
   async init() { if (this.on && this.store) await this.store.saveSetting('ticket-table:' + this.table.v, this.odds) }
