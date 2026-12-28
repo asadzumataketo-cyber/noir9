@@ -13,6 +13,19 @@ function surface(parent,material,rows){
  const mesh=new T.Mesh(geo,material)
  mesh.frustumCulled=false
  parent.add(mesh)
+ // Draw the cross-sections and longitudinal curves without triangle diagonals.
+ const lines=[]
+ for(let i=0;i<rows;i++)for(let j=0;j<N;j++){
+  const k=i*N+j
+  if(rows<40||i%2===0)lines.push(k,i*N+(j+1)%N)
+  if(i<rows-1&&(rows>40||j%2===0))lines.push(k,k+N)
+ }
+ const grid=new T.BufferGeometry()
+ grid.setAttribute('position',attr)
+ grid.setIndex(lines)
+ const net=new T.LineSegments(grid,new T.LineBasicMaterial({color:0x17232b,transparent:true,opacity:.66}))
+ net.frustumCulled=false
+ mesh.add(net)
  return fn=>{
   const p=new V()
   for(let i=0;i<rows;i++)for(let j=0;j<N;j++){
@@ -28,21 +41,30 @@ const bell=(x,w)=>Math.exp(-(x*x)/(w*w))
 export function athleticStudy(rig,scene){
  const model=new T.Group()
  scene.add(model)
- const mat=new T.MeshStandardMaterial({color:0x849197,roughness:.68})
+ const mat=new T.MeshStandardMaterial({color:0x849197,roughness:.68,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})
  const point=n=>rig.bones['mixamorig'+n].getWorldPosition(new V())
  const neck=point('Neck'),s=point('LeftArm')
  // Height, half-width, depth. Blend from waist through chest to trapezius.
- const profile=new T.CatmullRomCurve3([[.60,.122,.085],[.69,.143,.106],[.79,.143,.103],[.86,.164,.112],[.94,.189,.126],[1.013,.203,.119],[1.055,.202,.093],[1.079,.171,.078],[1.10,.115,.067],[1.124,.063,.059],[1.15,.058,.055],[1.18,.042,.04],[1.19,.001,.001]].map(a=>new V(...a)))
+ const profile=new T.CatmullRomCurve3([[.60,.122,.085],[.69,.143,.106],[.79,.143,.103],[.86,.164,.112],[.94,.189,.126],[1.013,.203,.119],[1.055,.202,.093],[1.079,.158,.079],[1.10,.105,.071],[1.124,.063,.059],[1.15,.058,.055],[1.18,.042,.04],[1.19,.001,.001]].map(a=>new V(...a)))
  const rings=profile.getPoints(54)
  surface(model,mat,rings.length)((i,c,d,p)=>{
   const {x:y,y:w,z:r}=rings[i]
   const chest=bell(y-.974,.068)*Math.max(0,d)
   const z=s.z+(y-s.y)*.176
   p.set(-c*w,y,z+d*r+chest*(.025*bell(Math.abs(c)-.46,.41)-.006*bell(c,.074)))
+  // Twin scapular contours and a shallow channel along the spine.
+  if(d<0)p.z+=d*bell(y-.976,.10)*(.014*bell(Math.abs(c)-.51,.31)-.009*bell(c,.105))
   if(y>1.10)p.z+=(neck.z+.038-z)*Math.min(1,(y-1.10)/.075)
  })
  // Distance from shoulder along arm, lateral and sagittal radii in millimetres.
- const sections=[[-51,1,1],[-48,23,24],[-41,42,44],[-30,56,58],[-12,65,68],[8,70,72],[36,73,76],[60,68,72],[87,59,66],[110,54,65],[132,53,67],[155,52,67],[179,50,64],[205,46,57],[226,43,49],[245,41,42],[262,41,39],[282,41,40],[300,42,40],[319,43,42],[341,44,45],[362,44,46],[385,43,44],[407,41,41],[430,38,38],[456,35,34],[482,32,30],[510,30,27],[535,29,25],[558,29,24],[566,24,19]]
+ const sections=[
+  [-51,1,1],[-48,18,19],[-41,34,35],[-30,46,47],[-12,54,56],
+  [8,58,60],[36,59,62],[60,55,58],[87,49,53],[110,45,51],
+  [132,43,52],[155,42,52],[179,40,49],[205,36,43],[226,33,37],
+  [245,31,33],[262,30,30],[282,31,30],[300,32,31],[319,34,34],
+  [341,37,37],[362,37,38],[385,36,36],[407,34,34],[430,32,32],
+  [456,30,29],[482,28,26],[510,26,23],[535,26,22],[558,29,24],[566,24,19]
+ ]
  const arms=['Left','Right'].map(side=>{
   const update=surface(model,mat,sections.length)
   return ()=>{
@@ -67,15 +89,16 @@ export function athleticStudy(rig,scene){
     const {center,inward,t,w,r}=frames[i]
     const bulge=bell(t-158,54)*Math.max(0,d)*Math.sin(flex)
     const outer=bell(t-355,49)*Math.max(0,d)*c*(side==='Left'?-1:1)
-    p.copy(center).addScaledVector(axis,-c*w*.001).addScaledVector(inward,(d*r+6*bulge+8*outer)*.001)
+    p.copy(center).addScaledVector(axis,-c*w*.001).addScaledVector(inward,(d*r+3*bulge+4*outer)*.001)
     if(p.z>.225)p.y=Math.max(p.y,p.z<.32?.758:.751)
    })
   }
  })
- return enabled=>{
+ return (enabled,wire)=>{
   model.visible=enabled
   if(enabled){
    rig.root.getObjectByName('BaseTorso').visible=false
+   for(const mesh of model.children)mesh.children[0].visible=wire
    arms.forEach(update=>update())
   }
  }

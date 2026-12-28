@@ -45,7 +45,7 @@ function draw(){
  cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(d).add(focus)
  cam.lookAt(focus)
  cam.setViewOffset(w*zoom,h*zoom,w*((zoom-1)/2+px),h*((zoom-1)/2+py),w,h)
- rig.root.updateMatrixWorld(true);study(el('wear').value==='athletic');marks.forEach(fn=>fn());r.render(sc,cam)
+ rig.root.updateMatrixWorld(true);study(el('wear').value==='athletic',el('wire').checked);marks.forEach(fn=>fn());r.render(sc,cam)
 }
 const cv=r.domElement
 const touches=new Map()
@@ -93,8 +93,8 @@ el('home').onclick=()=>{
  el('full').checked=el('profile').checked=el('fp').checked=false
  yaw=.96;pitch=.15;resetView();draw()
 }
-for(let id of ['bones','full','desk'])el(id).onchange=()=>{if(id==='full')resetView();draw()}
-el('wear').onchange=()=>{const form=['form','athletic'].includes(el('wear').value);rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
+for(let id of ['bones','full','desk','wire'])el(id).onchange=()=>{if(id==='full')resetView();draw()}
+el('wear').onchange=()=>{el('wire').disabled=el('wear').value!=='athletic';const form=['form','athletic'].includes(el('wear').value);rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
 rig.mixer.update(.05)
 const body=fitBody(rig,sc)
 const study=athleticStudy(rig,sc)
