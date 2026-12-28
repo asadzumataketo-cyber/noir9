@@ -56,17 +56,21 @@ async function execute(c, { user, auth, path, method, body, store }) {
       where r.reviewed_at is null order by r.reported_at,r.player_id,r.peer_id limit 100`,[])
     return {reports}
   }
+  const enroll = () => q('insert into social_profiles(player_id,tag) values($1,$2) on conflict(player_id) do nothing',[id,tag()])
   if (path === '/api/profile/status' && method === 'GET') {
     // linked は、前の版のアプリが読む Apple の印
     const methods = (await q('select provider from player_identities where player_id=$1 order by provider')).map(x=>x.provider)
-    return { linked: methods.includes('apple'), methods }
+    // tag・joined・counted は、アカウントの画面の会員証に出す(通信を1回で済ませる)
+    await enroll()
+    const card = await one('select s.tag,p.created_at as joined,(select count(*)::int from season_hands where player_id=p.id) as counted from social_profiles s join players p on p.id=s.player_id where p.id=$1')
+    return { linked: methods.includes('apple'), methods, ...card }
   }
   if (path === '/api/profile/logout' && method === 'POST') {
     if (body.confirm !== 'logout' || !await one('select 1 from player_identities where player_id=$1')) return reject('先にアカウントを登録してください。')
     await q('update player_devices set revoked_at=now() where player_id=$1 and secret_hash=$2',[id,session])
     return { ok:true }
   }
-  await q('insert into social_profiles(player_id,tag) values($1,$2) on conflict(player_id) do nothing',[id,tag()])
+  await enroll()
   if (method === 'GET' && path === '/api/profile/me') {
     const me = await one(`select ${who},s.show_activity as activity,p.created_at as joined,
       (select count(*)::int from user_inventory where player_id=p.id) as owned,

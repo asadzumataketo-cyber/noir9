@@ -13,9 +13,10 @@ import { keepGear } from '../season/link.mjs'
 import { changeSession } from '../account/session.mjs'
 import { friendHome } from '../account/return.mjs'
 import { bindAccount, bindWays, DONE } from '../account/entry.mjs'
-import { LOOK, wayButtons, mark, card, page } from '../account/gate.mjs'
+import { wayButtons, card, page, link } from '../account/gate.mjs'
 import { ways, googleReturn } from '../account/methods.mjs'
 import { stopHTML } from '../stopnote.mjs'
+import { chips } from '../money.mjs'
 import { leave } from '../shop/client.mjs'
 
 initMobile()
@@ -89,6 +90,7 @@ const fit = () => { const a = document.querySelector('aside').getBoundingClientR
 const REST = 80   // 止まっている間の間隔(ミリ秒)
 let last = performance.now(), raf = 0, timer = 0, awake = 0, calm = 0
 const busy = () => performance.now() < awake || scene.moving || (!STATIONS[scene.station].item && avatar.moving) || fx.parts.length > 0
+const covered = () => $('modal').open && $('modal').className === 'gate'   // 会員証の画面が上をおおっている間は、見えない人物の呼吸を描かない
 const cancel = () => { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0 }
 function frame(now) {
   raf = 0
@@ -96,7 +98,7 @@ function frame(now) {
   scene.render(Math.min(.12, d), Math.min(.3, d), calm % 4 > 0)   // 止まっている間は、影の描き直しも4回に1回
   if (document.hidden || raf) return
   if (busy()) raf = requestAnimationFrame(frame)
-  else if (!STATIONS[scene.station].item && avatar.rig) timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame) }, REST)
+  else if (!covered() && !STATIONS[scene.station].item && avatar.rig) timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame) }, REST)
 }
 // 何かが変わったとき: すぐ描き、しばらく速いままにする
 function kick(ms = 400) {
@@ -105,7 +107,7 @@ function kick(ms = 400) {
   cancel(); raf = requestAnimationFrame(frame)
 }
 const wake = () => { cancel(); if (!document.hidden) { last = performance.now(); kick() } }
-document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake() })
+document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake() }); $('modal').addEventListener('close', wake)
 for (const t of ['pointerdown', 'click', 'keydown']) document.addEventListener(t, () => kick(), true)
 { const m = T.DefaultLoadingManager; m.onProgress = m.onLoad = () => kick() }   // 絵や形が届いたら描き直す
 still.changed = kick
@@ -248,7 +250,7 @@ $('account').onclick = accountDialog
 
 // --- アカウント ---
 // gate: 画面いっぱいの登録の画面(account/gate.mjs)。なければ、ふつうの窓
-function dialog(html, gate) { const d = $('modal'); d.className = gate ? 'gate' : ''; d.dataset.look = LOOK; d.dataset.page = gate || ''; d.onclick = null; d.innerHTML = html; if (!d.open) d.showModal(); return d }
+function dialog(html, gate) { const d = $('modal'); d.className = gate ? 'gate' : ''; d.dataset.page = gate || ''; d.onclick = null; d.innerHTML = html; if (!d.open) d.showModal(); return d }
 function accountNotice(message) {
   const d = $('modal')
   if (!d.open) return toast(message)
@@ -257,21 +259,20 @@ function accountNotice(message) {
     note = document.createElement('p')
     note.id = 'account-note'
     note.setAttribute('role','status')
-    ;(d.querySelector('.g-r') || d).append(note)
+    const form = d.querySelector('.g-r form')
+    form ? form.before(note) : (d.querySelector('.g-r') || d).append(note)   // 字を打つ画面では、キーボードに隠れない上の方に出す
   }
   note.className = /完了|送りました/.test(message) ? 'ok' : ''
   note.textContent = message
   note.scrollIntoView({block:'nearest'})
 }
 function accountDialog() {
-  if (offline) return dialog('<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x">閉じる</button>').querySelector('#x').onclick = () => $('modal').close()
-  const face = pic('mask-' + maskOf(L(saved.avatar)))
-  const d = dialog(page((LOOK === 'b' ? card(face, '会員', me.name) : '<div class="who"><b>' + esc(me.name) + '</b></div>') + '<dl id="facts"></dl>',
+  if (offline) return dialog(page(memberCard(), '<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x" class="cta">閉じる</button>'), 'note').querySelector('#x').onclick = () => $('modal').close()
+  const d = dialog(page(memberCard() + '<dl id="facts"></dl>',
     '<div class="top"><h2>アカウント</h2><button id="x">閉じる</button></div>' +
     '<div class="rows" id="ways" hidden></div><p id="account-state" role="status">登録の状態を確認中…</p>' +
     '<div class="move"><button id="mk">コードを作る</button><input id="in" maxlength="8" placeholder="引き継ぎコード" aria-label="引き継ぎコード" autocomplete="off"><button id="go">使う</button></div><p id="code"></p>' +
-    '<div class="links"><button id="swap" hidden><span>前のデータに切り替える</span></button><button id="signout" hidden><span>ログアウト</span></button><button id="bye"><span>退会する</span></button></div>'), 'account')
-  showFacts(d)
+    '<div class="links">' + link('swap', '前のデータに切り替える', ' hidden') + link('signout', 'ログアウト', ' hidden') + link('bye', '退会する') + '</div>'), 'account')
   const ready = bindAccount(d, api, ui, { reopen: accountDialog, arrive })
   d.querySelector('#bye').onclick = byeDialog
   d.querySelector('#x').onclick = () => d.close()
@@ -279,18 +280,23 @@ function accountDialog() {
   d.querySelector('#go').onclick = () => redeem(d.querySelector('#in').value.trim())
   return ready
 }
-const ui = { dialog, notice: accountNotice, left: () => LOOK === 'b' ? card(pic('mask-' + maskOf(L((me ? saved : shownPick).avatar))), me ? '会員' : 'お名前', me ? me.name : '登録すると入ります') : mark() }
-let shownPick = {}
+// 会員証。me がまだない時は、最初の画面で選んでいる仮面と衣装
+let picking = {}
+function memberCard(name = me ? me.name : '登録すると入ります') {
+  const g = me ? saved : picking, suit = byId.get(g.outfit)
+  return card({ face: pic('mask-' + maskOf(L(g.avatar))), suit: suit && thumb(suit), label: me || halted ? '会員' : 'お名前', name })
+}
+const ui = { dialog, notice: accountNotice, facts: showFacts, left: () => memberCard() }
 // 登録した、または前のデータに戻ったあと。この端末の合言葉は、もう新しい物に替わっている
 async function arrive(r) {
   token = LS.noirToken || null
   if (returnToFriend()) return
-  try { const m = await api('me'); $('modal').close(); start(m); if (r.fresh && LOOK === 'a') return masks(); toast(r.fresh ? DONE : '前のデータに戻りました') }
+  try { const m = await api('me'); $('modal').close(); start(m); toast(r.fresh ? DONE : '前のデータに戻りました') }
   catch (e) { if (e.stopped) return stopped(e.stopped); throw e }
 }
 // 退会: 何が消えるかを見せてから
 function byeDialog() {
-  const d = dialog('<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号、フレンドや招待などの交流データが消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="yes">すべて消して退会する</button><button id="x" class="gold">やめる</button>')
+  const d = dialog(page(memberCard(), '<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号、フレンドや招待などの交流データが消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="x" class="cta">やめる</button><button id="yes" class="danger">すべて消して退会する</button>'), 'note')
   d.querySelector('#x').onclick = () => halted ? stopped(halted) : d.close()
   d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); sessionStorage.removeItem('seat'); location.href = srv.app ? 'index.html' : '/' } catch (e) { accountNotice(e.message); b.target.disabled = false } }
 }
@@ -298,7 +304,7 @@ function byeDialog() {
 let halted = null
 function stopped(st) {
   halted = st; $('who').textContent = '停止中'
-  const d = dialog(stopHTML(st) + '<button id="bye">退会する</button><button id="x">ホームへ</button>')
+  const d = dialog(page(memberCard(me ? me.name : '停止中'), stopHTML(st) + '<button id="x" class="cta">ホームへ</button><div class="links">' + link('bye', '退会する') + '</div>'), 'note')
   d.oncancel = e => e.preventDefault()
   d.querySelector('#bye').onclick = byeDialog; d.querySelector('#x').onclick = () => { location.href = srv.app ? 'index.html' : '/' }
 }
@@ -321,15 +327,19 @@ function onboarding(prev) {   // prev: メールの画面などから戻った�
   // 仮面は同じ見た目のものを1つにまとめて4種から選ぶ
   const ch = { ...catalog.starters }, sel = { avatar: ch.avatar[0], outfit: ch.outfit[0], hair: ch.hair[0], ...prev }
   ch.avatar = MASKS.map(m => ch.avatar.find(id => maskOf(L(id)) === m)).filter(Boolean)
-  shownPick = sel
-  const face = (id, slot) => '<button type="button" class="' + (sel[slot] === id ? 'on' : '') + '" data-s="' + slot + '" data-id="' + id + '" aria-label="' + esc(name(id, slot)) + '"><img src="' + esc(thumb(byId.get(id))) + '" alt="">' + esc(name(id, slot)) + '</button>', name = (id, slot) => slot === 'avatar' ? MASK_NAMES[maskOf(L(id))] : byId.get(id).name
-  const d = dialog(page(LOOK === 'b' ? card(thumb(byId.get(sel.avatar)), 'お名前', '登録すると入ります') + '<div class="faces">' + ch.avatar.map(id => face(id, 'avatar')).join('') + ch.outfit.map(id => face(id, 'outfit')).join('') + '</div>' : mark('あなたの席が、空いています。'),
-    '<h2>' + (LOOK === 'b' ? '会員証を作る' : '席に着く') + '</h2><p id="why">ゲストで始めて、あとから登録もできます。</p><div id="signup" class="ways" hidden></div><button id="ok" class="cta">ゲストで始める</button><div class="links"><button id="guest" hidden><span>ゲストで始める</span></button><button id="have"><span>引き継ぎコードで続ける</span></button></div>'), 'enter')
+  picking = sel
+  const name = (id, slot) => slot === 'avatar' ? MASK_NAMES[maskOf(L(id))] : byId.get(id).name
+  const face = (id, slot) => '<button type="button" class="' + (sel[slot] === id ? 'on' : '') + '" data-s="' + slot + '" data-id="' + id + '" aria-label="' + esc(name(id, slot)) + '"><img src="' + esc(thumb(byId.get(id))) + '" alt=""></button>'
+  const d = dialog(page(memberCard() + '<div class="faces">' + ch.avatar.map(id => face(id, 'avatar')).join('') + ch.outfit.map(id => face(id, 'outfit')).join('') + '</div>',
+    '<h2>会員証を作る</h2><p id="why">仮面と衣装を選んで、始めましょう。</p><div id="signup" class="ways" hidden></div><button id="ok" class="cta">ゲストで始める</button><div class="links">' + link('guest', 'ゲストで始める', ' hidden') + link('have', '引き継ぎコードで続ける') + '</div>'), 'enter')
+  const right = d.querySelector('.g-r'), show = () => right.classList.remove('wait')
+  right.classList.add('wait'); setTimeout(show, 1500)
   const preview = () => { saved = { ...saved, ...sel }; wear(saved) }
-  d.onclick = e => { const b = e.target.closest('.faces button'); if (!b) return; sel[b.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', sel[x.dataset.s] === x.dataset.id); if (b.dataset.s === 'avatar') d.querySelector('.card img').src = thumb(byId.get(b.dataset.id)); preview() }
+  d.onclick = e => { const b = e.target.closest('.faces button'); if (!b) return; sel[b.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', sel[x.dataset.s] === x.dataset.id); d.querySelector(b.dataset.s === 'avatar' ? '.card .face' : '.card .suit').src = thumb(byId.get(b.dataset.id)); preview() }
   const lock = value => d.querySelectorAll('button').forEach(b => b.disabled = value)
   // 使える登録の方法が届いたら、ボタンを出す。1つもなければ、ゲストだけの今までの画面
   ways().then(l => {
+    show()
     const box = d.querySelector('#signup'); if (!l.length || !box) return
     box.hidden = false; box.innerHTML = wayButtons(l, 'で続ける'); d.querySelector('#ok').hidden = true; d.querySelector('#guest').hidden = false
     d.querySelector('#why').innerHTML = '機種を変えても、続きから遊べます。<br>前に登録した人も、同じボタンで戻れます。'
@@ -337,28 +347,20 @@ function onboarding(prev) {   // prev: メールの画面などから戻った�
   })
   d.querySelector('#ok').onclick = async () => {
     lock(true)
-    try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; if (returnToFriend()) return; d.close(); start(r.me); if (LOOK === 'a') return masks(); toast('アカウントを作りました') }
+    try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; if (returnToFriend()) return; d.close(); start(r.me); toast('アカウントを作りました') }
     catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else accountNotice(e.message) } finally { lock(false) }
   }
   d.querySelector('#guest').onclick = () => d.querySelector('#ok').onclick()
-  d.querySelector('#have').onclick = () => { const x = dialog(page(ui.left(), '<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード" aria-label="引き継ぎコード" autocomplete="off"><button id="go" class="cta">この端末で使う</button><div class="links"><button id="back"><span>‹　戻る</span></button></div>'), 'mail'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = () => onboarding(sel) }
+  d.querySelector('#have').onclick = () => { const x = dialog(page(ui.left(), '<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード" aria-label="引き継ぎコード" autocomplete="off"><button id="go" class="cta">この端末で使う</button><div class="links">' + link('back', '‹　戻る') + '</div>'), 'mail'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = () => onboarding(sel) }
   preview()
 }
-// 案A: 登録やゲストのあとに、本人の人物を見ながら仮面と衣装を選ぶ
-function masks() {
-  const ch = catalog.starters, sel = {}, list = MASKS.map(m => maskOf(L(saved.avatar)) === m ? saved.avatar : ch.avatar.find(id => maskOf(L(id)) === m)).filter(Boolean)
-  const box = (slot, ids, n) => '<div class="faces ' + n + '" data-s="' + slot + '">' + ids.map(id => '<button type="button" data-id="' + id + '"' + (saved[slot] === id ? ' class="on"' : '') + '><img src="' + esc(thumb(byId.get(id))) + '" alt="">' + esc(slot === 'avatar' ? MASK_NAMES[maskOf(L(id))] : byId.get(id).name) + '</button>').join('') + '</div>'
-  const d = dialog(page('<div class="who"><b>' + esc(me.name) + '</b><span>この名前で席に着きます</span></div>', '<h2>仮面を選ぶ</h2>' + box('avatar', list, '') + box('outfit', ch.outfit, 'three') + '<button id="sit" class="cta">この姿で入る</button>'), 'mask')
-  d.onclick = e => { const b = e.target.closest('.faces button'); if (!b) return; sel[b.parentElement.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); wear({ ...saved, ...sel }) }
-  d.querySelector('#sit').onclick = async () => { try { if (!offline && Object.keys(sel).length) start(await api('equip', { change: sel })); d.close() } catch (e) { accountNotice(e.message) } }
-}
-// アカウントの左側: チップ、持ち物、今月の対戦、始めた日。どれもサーバーの記録をそのまま出す。届かなければ何も出さない
-async function showFacts(d) {
-  const [w, p] = await Promise.all([api('wallet').catch(() => null), api('profile/me').catch(() => null)]), box = d.querySelector('#facts')
+// アカウントの左側: チップ、持ち物、パスの進みに数えた対戦(全部の対戦の数は、まだ記録がない)、始めた日。どれもサーバーの記録をそのまま出し、届かない物は出さない
+async function showFacts(d, p) {
+  if (!me.wallet) me.wallet = await api('wallet').catch(() => null)
+  const box = d.querySelector('#facts'), n = me.wallet?.chips, row = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>'
   if (!box) return
-  const n = x => Number(x).toLocaleString('ja-JP'), row = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>'
-  box.innerHTML = (w ? row('チップ', n(w.chips)) : '') + row('持ち物', n(me.inventory.length)) + (p?.me ? row('今月の対戦', n(p.me.counted)) + row('始めた日', new Date(p.me.joined).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })) : '')
-  if (p?.me?.tag) (d.querySelector('.card .n span') || d.querySelector('.who')).insertAdjacentHTML('beforeend', LOOK === 'b' ? '　#' + esc(p.me.tag) : '<span>#' + esc(p.me.tag) + '</span>')
+  box.innerHTML = (n >= 0 ? row('チップ', chips(n - n % (n >= 1e10 ? 1e8 : n >= 1e8 ? 1e4 : 1))) : '') + row('持ち物', me.inventory.length) + (p.joined ? row('パスの対戦', p.counted + '回') + row('始めた日', new Date(p.joined).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })) : '')
+  if (p.tag) d.querySelector('.card .n span').textContent = '会員　#' + p.tag
 }
 function goOffline(picks = {}) {
   offline = true
@@ -369,7 +371,7 @@ function goOffline(picks = {}) {
   $('offline').hidden = false
 }
 function start(m) {
-  me = m; saved = m.equipment; if (!offline) keepGear(saved)   // 卓が使う控え
+  me = { wallet: me?.id === m.id ? me.wallet : undefined, ...m }; saved = m.equipment; if (!offline) keepGear(saved)   // 卓が使う控え
   avatarSettings = { ...m.avatar }; trial = {}
   $('who').textContent = m.name + (offline ? '(お試し)' : '')
   wear(saved); openStation(scene.station || 'avatar')
