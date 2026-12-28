@@ -62,22 +62,50 @@ export function seatMotion(rig,hero,scale=1){
         if(v.x*shoulder.x>0)samples.push(i)
       }
     }
-    return (lift=0)=>{
+    const sign=Math.sign(shoulder.x)
+    const presets={
+      near:[.058,.802,.458,.105,-.21,.048,-.23,.02,.96],
+      think:sign===1?[.069,.994,.272,.048,-.25,.145,-.25,.93,-.36]:null,
+      cross:[-.037,sign>0?.936:.864,sign>0?.328:.353,.03,-.20,.20,-1,sign>0?-.18:.20,-.34],
+      open:sign<0?[.246,.811,.441,.22,-.19,.07,-.52,-.04,.85]:[.073,.807,.395,.07,-.23,.045,-.67,0,.74]
+    }
+    return (lift=0,style)=>{
       arm.quaternion.copy(neutral[0]);fore.quaternion.copy(neutral[1]);hand.quaternion.copy(neutral[2])
       const delta=pos(driver).sub(base).applyQuaternion(flip).multiplyScalar(.72/hero.unit)
       // At an inward reach the wrist also travels forward across the felt.
       delta.z+=Math.abs(delta.x)*.50
       delta.y+=lift
-      const ray=rest.clone().add(delta).sub(shoulder)
+      const preset=presets[style]
+      const goal=rest.clone().add(delta),bend=pole.clone()
+      if(preset){
+        const [x,y,z,i,j,k]=preset
+        goal.set(x*sign,y+lift,z);bend.set(i*sign,j,k)
+      }
+      const ray=goal.sub(shoulder)
       const len=T.MathUtils.clamp(ray.length(),Math.abs(a-b)+.002,a+b-.003)
       ray.normalize()
       const along=(a*a-b*b+len*len)/(2*len)
-      const sideward=pole.clone().addScaledVector(ray,-pole.dot(ray)).normalize()
+      const sideward=bend.addScaledVector(ray,-bend.dot(ray)).normalize()
       const target=ray.clone().multiplyScalar(along).addScaledVector(sideward,Math.sqrt(Math.max(0,a*a-along*along)))
       aim(arm,fore,target.clone().normalize())
       aim(fore,hand,ray.multiplyScalar(len).sub(target).normalize())
       orient(hand,flip.clone().multiply(rot(driver)).multiply(origin).multiply(flip.clone().invert()).multiply(home))
+      if(preset){
+        const forward=new T.Vector3(sign*preset[6],preset[7],preset[8]).normalize()
+        const direction=unit(pos(hand),pos(get('HandMiddle1')))
+        orient(hand,new T.Quaternion().setFromUnitVectors(direction,forward).multiply(rot(hand)))
+      }
       for(const f of fingers) f.target.quaternion.copy(f.rest).multiply(f.inv).multiply(f.bone.quaternion)
+      if(style==='think' && sign>0){
+        for(const name of ['Index','Middle','Ring','Pinky']){
+          const bend=name==='Index'?.16:.50
+          for(let i=1;i<=3;i++){
+            const joint=get('Hand'+name+i)
+            const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-bend)
+            orient(joint,turn.multiply(rot(joint)))
+          }
+        }
+      }
       // Measure glove clearance after finger curl, then solve again at fixed link lengths.
       if(lift===0 && glove){
         arm.updateWorldMatrix(true,true)
@@ -91,5 +119,5 @@ export function seatMotion(rig,hero,scale=1){
     }
   })
   fitClothes()
-  return Object.assign(()=>links.forEach(apply=>{const lift=apply();if(lift>.0001)apply(lift+.0003)}),{fitClothes})
+  return Object.assign(style=>links.forEach(apply=>{const lift=apply(0,style);if(lift>.0001)apply(lift+.0003,style)}),{fitClothes})
 }

@@ -94,7 +94,7 @@ el('home').onclick=()=>{
  yaw=.96;pitch=.15;resetView();draw()
 }
 for(let id of ['bones','full','desk','wire'])el(id).onchange=()=>{if(id==='full')resetView();draw()}
-el('wear').onchange=()=>{el('wire').disabled=el('wear').value!=='athletic';const form=['form','athletic'].includes(el('wear').value);rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
+el('wear').onchange=()=>{el('wire').disabled=el('wear').value!=='athletic';const form=['form','athletic'].includes(el('wear').value);rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();sample(+el('time').value);draw()}
 rig.mixer.update(.05)
 const body=fitBody(rig,sc)
 const study=athleticStudy(rig,sc)
@@ -177,7 +177,7 @@ function sample(ms){
    hero.knock(()=>{});for(let i=0;i<ms;i+=40)hero.tap.update(Math.min(ms-i,40)/1000)
    hero.place()
  }
- pose()
+ pose(el('stance').value)
  rig.root.updateMatrixWorld(true)
  const dims=[]
  for(const side of ['Left','Right']){
@@ -195,11 +195,17 @@ function tick(t){
  if(ms<1250)requestAnimationFrame(tick);else active=false
 }
 for(let b of document.querySelectorAll('[data-clip]'))b.onclick=()=>{
+ el('stance').value='idle'
  action=b.dataset.clip;startAt=performance.now()
  if(!active)requestAnimationFrame(tick)
  active=true
 }
-el('time').oninput=()=>{active=false;sample(+el('time').value);draw()}
+el('stance').onchange=()=>{
+ active=false;action='Bet';el('time').value=0
+ el('profile').checked=el('fp').checked=false
+ sample(0);draw()
+}
+el('time').oninput=()=>{active=false;el('stance').value='idle';sample(+el('time').value);draw()}
 el('fp').onchange=()=>{el('profile').checked=false;draw()}
 el('profile').onchange=()=>{el('fp').checked=false;draw()}
 el('side').onclick=()=>{el('fp').checked=false;el('profile').checked=false;resetView();yaw=Math.PI/2;pitch=0;draw()}
