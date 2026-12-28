@@ -24,11 +24,13 @@ for(let side of ['Right','Left']){
  for(let o of [...dots,line]){o.renderOrder=30;sc.add(o)}
  marks.push(()=>{dots.forEach((m,i)=>{bs[i].getWorldPosition(m.position);m.visible=el('bones').checked});line.visible=el('bones').checked;line.geometry.setFromPoints(dots.map(m=>m.position));line.frustumCulled=false})
 }
-let yaw=.79,pitch=.135,down,active=false,last=0
+let yaw=.96,pitch=.15,active=false,last=0
 function draw(){
  const w=el('stage').clientWidth,h=el('stage').clientHeight
  if(!w||!h)return
  if(cam.aspect!==w/h||last!==w){cam.aspect=w/h;cam.updateProjectionMatrix();r.setSize(w,h);last=w}
+ const special=el('profile').checked||el('fp').checked
+ el('controls').hidden=special
  if(el('profile').checked){drawProfile(w/h);return}
  if(el('fp').checked){
    camFP.aspect=w/h;camFP.fov=Math.max(45,2*Math.atan(1.01/camFP.aspect)*180/Math.PI)
@@ -36,15 +38,62 @@ function draw(){
    r.render(sceneFP,camFP);return
  }
  body.furniture.visible=el('desk').checked
- const full=el('full').checked,y=full?.69:1.035,d=(full?3.12:2.15)*Math.max(1,(full?.69:.98)/cam.aspect)
- cam.position.set(Math.sin(yaw)*Math.cos(pitch)*d,y+d*Math.sin(pitch),.16+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(0,y,.16)
+ const full=el('full').checked
+ const focus=full?new T.Vector3(0,.69,.16):new T.Vector3(.215*Math.sin(yaw),.922,.275)
+ const width=.77-.25*Math.abs(Math.sin(yaw))
+ const d=full?3.12*Math.max(1,.69/cam.aspect):Math.max(.61,width/cam.aspect)/.555
+ cam.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(d).add(focus)
+ cam.lookAt(focus)
+ cam.setViewOffset(w*zoom,h*zoom,w*((zoom-1)/2+px),h*((zoom-1)/2+py),w,h)
  rig.root.updateMatrixWorld(true);study(el('wear').value==='athletic');marks.forEach(fn=>fn());r.render(sc,cam)
 }
 const cv=r.domElement
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]}
-cv.onpointermove=e=>{if(down){yaw=down[2]-(e.clientX-down[0])*.01;pitch=T.MathUtils.clamp(down[3]+(e.clientY-down[1])*.008,-.32,1.38);draw()}}
-cv.onlostpointercapture=()=>down=null
-for(let id of ['bones','full','desk'])el(id).onchange=draw
+const touches=new Map()
+let zoom=1,px=0,py=0
+function zoomAt(factor,x=.5,y=.5,dx=0,dy=0){
+ const next=T.MathUtils.clamp(zoom*factor,.5,4)
+ px=T.MathUtils.clamp((px+x-.5)*next/zoom-(x-.5)-dx,-next*.55,next*.55)
+ py=T.MathUtils.clamp((py+y-.5)*next/zoom-(y-.5)-dy,-next*.55,next*.55)
+ zoom=next;draw()
+}
+function resetView(){
+ zoom=1;px=py=0
+}
+function pair(){
+ const [a,b]=[...touches.values()]
+ return [(a.x+b.x)/2,(a.y+b.y)/2,Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))]
+}
+cv.onpointerdown=e=>{
+ if(touches.size>=2)return
+ cv.setPointerCapture(e.pointerId)
+ touches.set(e.pointerId,e)
+}
+cv.onpointermove=e=>{
+ const old=touches.get(e.pointerId)
+ if(!old)return
+ const before=touches.size===2?pair():null
+ touches.set(e.pointerId,e)
+ if(before){
+  const [x,y,d]=pair(),box=cv.getBoundingClientRect()
+  zoomAt(d/before[2],(before[0]-box.left)/box.width,(before[1]-box.top)/box.height,(x-before[0])/box.width,(y-before[1])/box.height)
+ }else{
+  yaw-=(e.x-old.x)*.01
+  pitch=T.MathUtils.clamp(pitch+(e.y-old.y)*.008,-.32,1.38)
+  draw()
+ }
+}
+cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>touches.delete(e.pointerId)
+cv.onwheel=e=>{
+ e.preventDefault()
+ zoomAt(Math.exp(-e.deltaY*.0015),e.offsetX/cv.clientWidth,e.offsetY/cv.clientHeight)
+}
+el('plus').onclick=()=>zoomAt(1.25)
+el('minus').onclick=()=>zoomAt(.8)
+el('home').onclick=()=>{
+ el('full').checked=el('profile').checked=el('fp').checked=false
+ yaw=.96;pitch=.15;resetView();draw()
+}
+for(let id of ['bones','full','desk'])el(id).onchange=()=>{if(id==='full')resetView();draw()}
 el('wear').onchange=()=>{const form=['form','athletic'].includes(el('wear').value);rig.wear(form?null:'jackal',form?null:el('wear').value);body.set(form);pose.fitClothes();wear();pose();draw()}
 rig.mixer.update(.05)
 const body=fitBody(rig,sc)
@@ -153,8 +202,8 @@ for(let b of document.querySelectorAll('[data-clip]'))b.onclick=()=>{
 el('time').oninput=()=>{active=false;sample(+el('time').value);draw()}
 el('fp').onchange=()=>{el('profile').checked=false;draw()}
 el('profile').onchange=()=>{el('fp').checked=false;draw()}
-el('side').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=Math.PI/2;pitch=0;draw()}
-el('front').onclick=()=>{el('fp').checked=false;el('profile').checked=false;yaw=0;pitch=.22;draw()}
+el('side').onclick=()=>{el('fp').checked=false;el('profile').checked=false;resetView();yaw=Math.PI/2;pitch=0;draw()}
+el('front').onclick=()=>{el('fp').checked=false;el('profile').checked=false;resetView();yaw=0;pitch=.22;draw()}
 el("wear").onchange();sample(0);draw();el('loading').remove();new ResizeObserver(draw).observe(el('stage'))
 }
 start().catch(e=>el('loading').textContent=e.message)
