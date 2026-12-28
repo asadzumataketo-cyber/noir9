@@ -36,7 +36,7 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/v
  ...(()=>{try{return readdirSync(join(__dirname,'art','cards')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/cards/'+f,readFileSync(join(__dirname,'art','cards',f))])}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','geki')).filter(f=>/^[\w-]+\.(woff2|txt)$/.test(f)).map(f=>['/art/geki/'+f,readFileSync(join(__dirname,'art','geki',f))])}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','home','me')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/home/me/'+f,readFileSync(join(__dirname,'art','home','me',f))])}catch{return []}})(),   // ホームに座る自分の絵(仮面×衣装、mine.mjs)
- ...(()=>{try{return readdirSync(join(__dirname,'art','home')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/home/'+f,readFileSync(join(__dirname,'art','home',f))])}catch{return []}})()])   // 1枚ずつの高画質の札
+ ...(()=>{try{return readdirSync(join(__dirname,'art','home')).filter(f=>/^[\w-]+\.(webp|png)$/.test(f)).map(f=>['/art/home/'+f,readFileSync(join(__dirname,'art','home',f))])}catch{return []}})()])   // 1枚ずつの高画質の札、ホームの絵、登録の Google の印(png)
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
 // 効果音とBGM(audio/*.mp3)
