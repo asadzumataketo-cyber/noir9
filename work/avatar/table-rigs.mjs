@@ -143,6 +143,13 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       p.root.translateZ(FWD * K)   // Guest より腕が短いので、手が卓のふちに届くよう少し前へ
       scene.add(p.root); r = rigs[k] = { p, key: null, dye: undefined }
     }
+    if(r.pov!==guest.userData.pov){
+      guest.updateWorldMatrix(true,false)
+      guest.matrixWorld.decompose(tmpP,tmpQ,new T.Vector3())
+      r.p.root.position.copy(tmpP);r.p.root.quaternion.copy(tmpQ)
+      r.p.root.translateZ(FWD*K)
+      r.pov=guest.userData.pov;r.walls=null;r.act=null;r.sit=null
+    }
     if (look && r.key !== key) {
       if (r.key) { const old = r.p, p = createRig(src, look.mask, look.cloth); p.root.position.copy(old.root.position); p.root.quaternion.copy(old.root.quaternion); p.root.scale.copy(old.root.scale); p.root.visible = old.root.visible; old.root.removeFromParent(); old.dispose?.(); scene.add(p.root); r.p = p; r.dye = undefined }
       else r.p.wear(look.mask, look.cloth)
@@ -276,7 +283,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         const old = prev.labels[p.seat]; prev.labels[p.seat] = p.label
         if (fresh) { if (prev.no != null && !p.fold) cue(k, 'Peek', 1200 + k * 90); continue }
         if (old === p.label || !p.label) continue
-        if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && Math.atan2(h.x, h.z); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
+        if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && (h.yaw ?? Math.atan2(h.x, h.z)); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
         else if (/^(CALL|BET|RAISE|ALL IN)/.test(p.label)) wait.set(k, 'Bet')
       }
       if (s.phase === 'end' && prev.phase !== 'end' && !fresh) {

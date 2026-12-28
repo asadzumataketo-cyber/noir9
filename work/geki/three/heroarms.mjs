@@ -14,7 +14,7 @@ import {CheckMotionController} from '../knock.mjs'
 export const SIZE = 1.103 / 0.744 * 1.1, FLOOR = 1.103                        // 手の大きさ(Rig 1m → 会場の m)と、会場での卓の高さ
 export const MY = {reach: 0.25, close: 0.09, lift: 0.12, swing: 0.14, follow: 0.13, back: 0.48}
 export const GRIPPED = MY.reach + MY.close, MY_RELEASE = GRIPPED + MY.lift + MY.swing
-const REST = [0.555, 0.425], THICK = [0.26, 0.38, 0.4]   // 置いてある時に手首を上げる量(卓の単位)と、手を下へ向ける角度。前腕と二の腕の太さ(手首・ひじ・肩)
+const REST = [.493, .37], THICK = [0.275, 0.425, 0.45]   // 置いてある時に手首を上げる量(卓の単位)と、手を下へ向ける角度。前腕と二の腕の太さ(手首・ひじ・肩)
 const CURL = {Thumb: [0, 0, 0], Index: [4, 8, 6], Middle: [5, 10, 8], Ring: [7, 12, 8], Pinky: [8, 12, 8]}   // 置いてある時の曲げ(tools/arms.mjs と同じ)
 const WALL = [[4, 10, 10, 0, -10], [12, 14, 8], [12, 14, 8], [14, 16, 10], [18, 20, 12]]
 const FIST = [[14, 26, 24, 0, -10], [46, 62, 34], [50, 66, 36], [54, 68, 36], [58, 70, 36]]                // 卓を叩く時の、軽く握った形
@@ -43,14 +43,61 @@ function tailor(out, material, frame, count, K) {
       p.x += .56*arch + .83*across*swell*.16
       p.z += .83*arch - .56*across*swell*.16
     } else {
-      // 袖口はそのままに、肘の周囲だけ膨らみを抑える。
-      const taper = 1-.13*smooth((-p.y-.25)/.8)*smooth((p.y+2.18)/.9)
-      p.x *= taper; p.z *= taper
+      // 袖口を残し、骨の中心軸に沿って肘まわりの厚みを戻す。
+      const u = smooth((-p.y-.08)/.93)
+      const width = 1 + .085*u
+      p.x *= width; p.z *= width
     }
     p.divideScalar(K).applyMatrix4(frame)
     pos.setXYZ(i,p.x,p.y,p.z); pos.setXYZ(i+count,-p.x,p.y,p.z)
   }
   out.computeVertexNormals()
+  // 肘の布の陰影を一度だけ平均化。左右や縫い目をまたいで混ぜない。
+  if (material === 'Dye_suit') {
+    const normals = out.attributes.normal, ix = out.index.array
+    const sum = new Float32Array(normals.count * 3), degree = new Uint16Array(normals.count)
+    for (let i = 0; i < ix.length; i += 3) for (let j = 0; j < 3; j++) {
+      const a = ix[i+j], b = ix[i+(j+1)%3]
+      degree[a]++; degree[b]++
+      for (let k = 0; k < 3; ++k) {
+        sum[3*a+k] += normals.array[3*b+k]
+        sum[3*b+k] += normals.array[3*a+k]
+      }
+    }
+    for (let i = 0; i < normals.count; ++i) {
+      if (!degree[i]) continue
+      p.fromBufferAttribute(pos,i)
+      if (i >= count) p.x *= -1
+      const t = -p.applyMatrix4(local).y * K
+      const w = .62 * smooth((t-.42)/.5)
+      for (let k=3*i; k<3*i+3; ++k) normals.array[k] = lerp(normals.array[k], sum[k]/degree[i], w)
+    }
+    out.normalizeNormals()
+  }
+}
+
+// Split forearm rotation between the elbow and cuff. Joint offsets, glove
+// skinning and the hand frame used for chip contact stay unchanged.
+function bindSleeve(g, bones, arm, start, end) {
+  const {position,skinIndex,skinWeight} = g.attributes
+  const fore = bones.indexOf(arm.b.RightForeArm), helper = bones.indexOf(arm.roll)
+  const inv = arm.b.RightForeArm.matrixWorld.clone().invert().multiply(arm.b.RightArm.parent.matrixWorld)
+  const p = V()
+  for (let i=start; i<end; ++i) {
+    let slot=-1, free=-1
+    for (let j=0; j<4; ++j) {
+      if (!skinWeight.getComponent(i,j)) free=j
+      else if (skinIndex.getComponent(i,j)===fore) slot=j
+    }
+    if (slot<0 || free<0) continue
+    const t = p.fromBufferAttribute(position,i).applyMatrix4(inv).y/arm.L2
+    const w = skinWeight.getComponent(i,slot)
+    const part = w * (1-smooth((t-.08)/.80))
+    if (part<=0) continue
+    skinIndex.setComponent(i,free,helper)
+    skinWeight.setComponent(i,free,part)
+    skinWeight.setComponent(i,slot,w-part)
+  }
 }
 
 export class HeroArms {
@@ -61,19 +108,26 @@ export class HeroArms {
     const names = meshes[0].skeleton.bones.map(b => b.name.slice(PRE.length)), n = names.length, bones = []; this.arm = {}
     for (const s of ['R', 'L']) {
       const b = {}, m = s === 'R' ? 1 : -1
-      for (const k of names) { const o = src[k], c = b[k] = new T.Bone(); c.name = 'My' + s + k; c.position.copy(o.position); c.quaternion.copy(o.quaternion); if (m < 0) { c.position.x *= -1; flip(c.quaternion) } bones.push(c); const up = names.find(p => src[p] === o.parent); (up && k !== 'RightForeArm' ? b[up] : this.root).add(c); if (k === 'RightForeArm') { c.position.applyQuaternion(b.RightArm.quaternion).add(b.RightArm.position); c.quaternion.premultiply(b.RightArm.quaternion) } }   // 前腕は二の腕の子にしない(二の腕だけをのばせるように)
+      for (const k of names) { const o = src[k], c = b[k] = new T.Bone(); c.name = 'My' + s + k; c.position.copy(o.position); c.quaternion.copy(o.quaternion); if (m < 0) { c.position.x *= -1; flip(c.quaternion) } bones.push(c); const up = names.find(p => src[p] === o.parent); (up ? b[up] : this.root).add(c) }
       this.arm[s] = {m, b, off: V()}
     }
     this.root.updateMatrixWorld(true); const inv = Q(), wp = o => { const v = V().setFromMatrixPosition(o.matrixWorld); v.divideScalar(K).y += FLOOR; return v }, wq = o => o.getWorldQuaternion(Q())
-    for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.pole = V(a.m * 1.05, -0.85, 0.3); a.W.y += REST[0] / K; a.S.y += REST[0] / K; a.S.x += a.m * 0.145; a.W.z += .205; a.W.x += a.m * .015;
+    for (const a of Object.values(this.arm)) { const {b} = a, S = wp(b.RightArm), E = wp(b.RightForeArm), W = wp(b.RightHand); Object.assign(a, {S, E, W, L1: S.distanceTo(E), L2: E.distanceTo(W), qa: wq(b.RightArm), qf: wq(b.RightForeArm), qh: wq(b.RightHand), se: E.clone().sub(S).normalize(), ew: W.clone().sub(E).normalize()}); a.rel = a.qf.clone().invert().multiply(a.qh); a.W.y += REST[0] / K; a.W.z += .166; a.W.x += a.m * .015;
       a.contact = a.qh.clone().premultiply(yaw(a.m * .52)).premultiply(q0.setFromAxisAngle(v0.set(1,0,0), -.115)); a.qh.premultiply(yaw(a.m * .31)); a.qh.premultiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -REST[1])) }
     // 指の形。右手で作り、左手は鏡に映す
     const bind = k => { const f = FINGERS.find(f => k.includes(f)), i = +k.slice(-1); return src[k].quaternion.clone().multiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -CURL[f][i - 1] * DEG)) }, both = five => { const R1 = fingerTable(bind, five); return {R: R1, L: Object.fromEntries(Object.entries(R1).map(([k, q]) => [k, flip(q.clone())]))} }
     // 待機中は親指を開き、小指側ほど深く曲げる。
-    this.rest = both([[10,14,12,2,6],[16,35,15],[18,39,18],[21,43,20],[25,48,23]])
+    this.rest = both([[10,14,12,2,6],[9,21,12],[11,24,14],[15,28,16],[19,32,20]])
     // 束に触れない小指だけ付け根から10度起こし、隣の山を避ける。
     const liftPinky = pose => pose.map((v,i) => FINGERS[i] === "Pinky" ? [v[0]-10,...v.slice(1)] : v)
     this.grip = MY_GRIP.map(g => { if (!g) return null; const p = V(...g.p), q = Q().set(...g.q); return {f: both(liftPinky(g.f)), o: both(liftPinky(g.o)), R: {p, q: q.clone().invert()}, L: {p: V(-p.x, p.y, p.z), q: flip(q.clone()).invert()}} }); this.wall = both(WALL); this.fist = both(FIST).R
+    // Append after both hand chains so the mirrored indices remain stable.
+    for (const [side,a] of Object.entries(this.arm)) {
+      a.roll = new T.Bone()
+      a.roll.name = 'SleeveRoll'+side
+      a.b.RightForeArm.add(a.roll)
+      bones.push(a.roll)
+    }
     // 左右を1つにまとめる
     this.root.updateMatrixWorld(true); const skel = this.skeleton = new T.Skeleton(bones); this.meshes = []
     for (const o of meshes) {
@@ -81,6 +135,10 @@ export class HeroArms {
       out.setAttribute('position', dbl(g.attributes.position, 3, Float32Array, mir)); out.setAttribute('normal', dbl(g.attributes.normal, 3, Float32Array, mir)); const J = g.attributes.skinIndex, W = g.attributes.skinWeight; out.setAttribute('skinIndex', dbl(J, 4, J.array.constructor, x => x + n)); out.setAttribute('skinWeight', dbl(W, 4, W.array.constructor, x => x, W.normalized))
       const ix = g.index.array, all = new Uint16Array(ix.length * 2); all.set(ix); for (let i = 0; i < ix.length; i += 3) { all[ix.length + i] = ix[i] + c; all[ix.length + i + 1] = ix[i + 2] + c; all[ix.length + i + 2] = ix[i + 1] + c } out.setIndex(new T.BufferAttribute(all, 1))
       tailor(out, o.material.name, this.arm.R.b.RightHand.matrixWorld.clone().premultiply(this.root.matrixWorld.clone().invert()), c, K)
+      if (/^(Dye_suit|Satin|Cotton|Champagne)$/.test(o.material.name)) {
+        bindSleeve(out,bones,this.arm.R,0,c)
+        bindSleeve(out,bones,this.arm.L,c,2*c)
+      }
       const m = new T.SkinnedMesh(out, o.material); m.name = o.name; m.frustumCulled = false; dress(m); this.root.add(m); m.updateMatrixWorld(true); m.bind(skel, m.matrixWorld); this.meshes.push(m)
     }
     // 骨の最初の姿勢は会場の座標で書き出してあるので、まとめたあとの骨組みでもそのまま合う
@@ -95,24 +153,36 @@ export class HeroArms {
   points(s) { this.root.updateMatrixWorld(true); return ['RightForeArm', 'RightHand', 'RightHandMiddle3', 'RightHandPinky3', 'RightHandThumb3'].map(k => V().setFromMatrixPosition(this.arm[s].b[k].matrixWorld)) }
 
   // ---- 腕を置く ----
-  // W 手首の場所(会場)、q 手の向き。slide は、腕ごと平行にずらすだけ(置いてある時)
+  // W 手首の場所(会場)、q 手の向き。slide は待機姿勢。動作時のみ山の高さを考慮する。
   solve(a, W, q, slide = false) {
-    const {b} = a; if (a.m < 0) { this.cur.W.copy(W); this.cur.q.copy(q) } const S = v0.copy(W).sub(a.W), far = S.length()
-    if (slide) S.add(a.S); else { S.z *= 0.7; S.y = lerp(0, -0.17, smooth(far / 0.45)); S.add(a.S); S.x = a.m * Math.max(0.27, a.m * W.x + lerp(a.m * (a.S.x - a.W.x), 0.08, smooth(far / 0.45))) }   // 遠くへ伸ばすほど、体の正面から腕が出る(場の札と自分の山を隠さない)
-    const d = v1.copy(W).sub(S), max = (a.L1 + a.L2) * 0.985; let D = d.length(); if (D > max) { S.addScaledVector(d, (D - max) / D); d.copy(W).sub(S); D = max } d.divideScalar(D)
-    const k = clamp((a.L1 ** 2 + D * D - a.L2 ** 2) / (2 * a.L1 * D), -1, 1), side = v2.copy(a.pole).addScaledVector(d, -a.pole.dot(d)).normalize(), h = a.L1 * Math.sqrt(1 - k * k), E = side.multiplyScalar(h).addScaledVector(d, a.L1 * k).add(S); E.y = Math.max(E.y, FLOOR + 0.042)
-    // 握りに入るほど前腕を手の長軸に寄せる。木枠との接触はこの後に解決する。
-    if (!slide && a.m < 0) {
-      const axis = t0.copy(FWD).applyQuaternion(q)
-      const strength = smooth(far / .32) * .45
-      E.sub(W).normalize().lerp(axis.negate(),strength).normalize().multiplyScalar(a.L2).add(W)
-    }
-    { const K = this.K, on = v => { v.y -= FLOOR; return v.multiplyScalar(K) }, off = v => { v.multiplyScalar(1 / K).y += FLOOR }; on(E); on(S); b.RightArm.scale.y = overRail(on(t0.copy(W)), E, S, THICK, a.m, slide ? null : this.act?.near); off(E); off(S) }   // 前腕と二の腕を、木枠の上に通す(手首の場所は変えない)
+    const {b} = a; if (a.m < 0) { this.cur.W.copy(W); this.cur.q.copy(q) }
+    // 一人称の仮想肩はカメラの外側に残し、手首を基点に肘を手前へ引く。
+    // 卓の中央に手を出すほど、前腕と上腕の向きを揃える。
+    const d = v1, S = v0, E = v2, K = this.K
+    const reach = smooth((a.m * (a.W.x - W.x) * K + (a.W.z - W.z) * K * .55) / 2.4)
+    const anchor = a.m * (4.00 - .58 * reach) / K
+    d.set(anchor - W.x, 0, Math.max(1.4 / K, 7.55 / K - W.z)).normalize()
+    const axis = t0.copy(FWD).applyQuaternion(q).negate()
+    axis.y = 0
+    d.lerp(axis.normalize(), .30).normalize()
+    const slope = clamp((FLOOR + .76 / K - W.y) / a.L2, -.04, .42)
+    d.y = slope
+    E.copy(W).addScaledVector(d.normalize(), a.L2)
+    // 上腕を肩の方向に向ける。レール用の仮想延長は実際の骨には適用しない。
+    S.set(a.m*(3.35 - .88*reach)/K, FLOOR+.97/K, 7.55/K)
+    S.sub(E).normalize().multiplyScalar(a.L1).add(E)
+    const on = v => { v.y -= FLOOR; return v.multiplyScalar(K) }
+    on(E); on(S)
+    overRail(on(t0.copy(W)), E, S, THICK, a.m, slide ? null : this.act?.near)
+    S.sub(E).normalize().multiplyScalar(a.L1*K).add(E)
+    for (const v of [E,S]) v.multiplyScalar(1/K).y += FLOOR
     b.RightArm.position.copy(S); const y1 = d.copy(E).sub(S).normalize(); q0.setFromUnitVectors(a.se, y1).multiply(a.qa); b.RightArm.quaternion.copy(q0)
-    v2.copy(E); b.RightForeArm.position.copy(v2); const y2 = v0.copy(W).sub(v2).normalize(); q1.setFromUnitVectors(a.ew, y2).multiply(a.qf)
+    const y2 = v0.copy(W).sub(E).normalize(); q1.setFromUnitVectors(a.ew, y2).multiply(a.qf)
     // 手首のねじれは、半分を前腕に受け持たせる(袖口がねじ切れて見えないように)
     q2.copy(q1).invert().multiply(q).multiply(bq.copy(a.rel).invert()); let tw = 2 * Math.atan2(q2.y, q2.w); if (tw > Math.PI) tw -= 2 * Math.PI; else if (tw < -Math.PI) tw += 2 * Math.PI; q1.multiply(q2.setFromAxisAngle(FWD, tw * 0.55))
-    b.RightForeArm.quaternion.copy(q1); b.RightHand.position.copy(W).sub(v2).applyQuaternion(q2.copy(q1).invert())   // ひじを卓の上に保った分のずれを、袖口の中で吸収する(手はいつも狙った場所)
+    a.roll.quaternion.setFromAxisAngle(FWD, -.43*tw)
+    // 親の回転を取り除いてローカル回転だけを更新。肩→肘→手首の長さは固定。
+    b.RightForeArm.quaternion.copy(b.RightArm.quaternion).invert().multiply(q1)
     b.RightHand.quaternion.copy(q1.invert()).multiply(q)
   }
   // 束の上の面の真ん中 p(卓の単位)と向き q から、手首
@@ -129,12 +199,18 @@ export class HeroArms {
   discardPose(a) {
     const m=this.discarding,t=(this.rightTime-m.t0)/1000
     if(t>=.78){this.discarding=null;return false}
-    const w=smooth(t/.22)*(1-smooth((t-.44)/.34)), follow=1-(1-clamp((t-m.release)/.08))**2
-    m.point(t,W1); W1.x+=.51+.53*follow; W1.z+=.68+.19*follow
-    W1.y+=.301+.20*follow+.22*Math.sin(Math.PI*clamp(t/.22))
+    // Continue along the release tangent. The cards and hand move at the
+    // same velocity at release, then the hand brakes before returning.
+    const duration=.105, u=clamp((t-m.release)/duration), follow=smooth(u)
+    const w=smooth(t/.22)*(1-smooth((t-m.release-duration)/(.78-m.release-duration)))
+    const trail=duration*u*(1-u)*(1-u)*2/.14
+    m.point(t,W1)
+    W1.x+=.51-.32*trail+.13*follow
+    W1.z+=.68-.52*trail-.075*follow
+    W1.y+=.301+.085*trail+.22*follow+.24*Math.sin(Math.PI*clamp(t/.22))**2
     W1.divideScalar(this.K); W1.y+=FLOOR
     W1.lerp(W2.copy(a.W).add(a.off),1-w)
-    HQ.copy(a.qh).slerp(a.contact,w).premultiply(yaw((.035+.09*follow)*w))
+    HQ.copy(a.qh).slerp(a.contact,w).premultiply(yaw((.035+.075*follow)*w))
     this.solve(a,W1,HQ,t<=0)
     this.fingers('R',this.wall,null,0,w*(1-follow))
     return true
@@ -215,10 +291,10 @@ export class HeroArms {
     const a = this.act; if (!a) return false; const t = (now - a.t0) / 1000, L = this.arm.L; if (t >= a.dur) { this.act = null; this.place(['L']); return false } if (t < 0) return true; if (a.piles) { a.near = a.piles(); a.piles = null }   // 残りのチップを並べ直したあとの山
     const home = W0.copy(L.W).add(L.off), H0 = a.h0?.W || home, q9 = a.h0?.q || L.qh
     if (a.kind === 'toss') {
-      const back = smooth((t - MY_RELEASE - MY.follow) / MY.back), u = Math.min(1, t / MY.reach), w = smooth((u - 0.1) / 0.9), top = this.path(a, t, P0); if (u < 1) top.y += 0.24 * (1 - smooth((u - 0.45) / 0.55))
-      const q = this.tilt(a, t, QA).multiply(q0.setFromAxisAngle(UP, this.axis(a.g, this.face(a, t)))); this.wrist('L', a.g, top, q, W1, HQ); if (w < 1) { const y = lerp(H0.y, W1.y, smooth(u * 2.4)); W1.lerpVectors(H0, W2.copy(W1), w).y = y + Math.sin(u * Math.PI) * 0.03 }   // 先に上げてから、上から下ろす(となりの山に当たらない)
+      const back = smooth((t - MY_RELEASE - MY.follow) / MY.back), u = Math.min(1, t / MY.reach), w = smooth((u - 0.1) / 0.9), top = this.path(a, t, P0); if (u < 1) top.y += 0.26 * (1 - smooth((u - 0.72) / 0.28))
+      const q = this.tilt(a, t, QA).multiply(q0.setFromAxisAngle(UP, this.axis(a.g, this.face(a, t)))); this.wrist('L', a.g, top, q, W1, HQ); if (w < 1) { const y = lerp(H0.y, W1.y, smooth(u * 2.4)); W1.lerpVectors(H0, W2.copy(W1), w).y = y + Math.sin(u * Math.PI) ** 2 * 0.052 }   // 先に上げてから、上から下ろす(となりの山に当たらない)
       if (back > 0) { W1.lerp(home, back); W1.y += Math.sin(back * Math.PI) * 0.03 } const k = Math.min(w, 1 - back); if (k < 1) HQ.copy(QB.copy(back > 0 ? L.qh : q9).slerp(HQ, smooth(k * 1.15))); this.solve(L, W1, HQ)
-      const open = t < GRIPPED ? 1 - smooth((t - MY.reach) / MY.close) : smooth((t - MY_RELEASE) / 0.036); this.fingers('L', a.g.f, a.g.o, open, Math.min(smooth(t / 0.14), 1 - back), back > 0 ? null : a.h0?.f)
+      const open = t < GRIPPED ? 1 - smooth((t - MY.reach) / MY.close) : smooth((t - MY_RELEASE) / 0.023); this.fingers('L', a.g.f, a.g.o, open, Math.min(smooth(t / 0.14), 1 - back), back > 0 ? null : a.h0?.f)
     } else if (a.kind === 'push') {
       const s = clamp(t - PUSH_AT, 0, a.until), u = smooth(t / PUSH_AT), back = smooth((t - PUSH_AT - a.until - 0.06) / MY.back), w = a.run ? a.run.w(s) : pushWay(s, a.T2), c = P0.copy(a.C0).addScaledVector(a.d, w * a.D); this.blade(a, w, c, W1, HQ)
       if (u < 1) W1.lerpVectors(H0, W2.copy(W1), u).y += Math.sin(u * Math.PI) * 0.05; if (back > 0) { W1.lerp(home, back); W1.y += Math.sin(back * Math.PI) * 0.05 } const k = Math.min(u, 1 - back); if (k < 1) HQ.copy(QB.copy(back > 0 ? L.qh : q9).slerp(HQ, k)); this.solve(L, W1, HQ); this.fingers('L', this.wall, null, 0, k, back > 0 ? null : a.h0?.f)
