@@ -61,6 +61,27 @@ ok(alignment > .995 && Math.abs(ratio - 1) < .06, 'フォールド時の手首�
 ok(wristAt(800).distanceTo(restR) * MM < .1 && !A.discarding, '右手が戻らない')
 console.log('左手指先の高さ(mm)', clearance.toFixed(2), '離す前後の速度比', ratio.toFixed(3), '方向の内積', alignment.toFixed(4))
 // 一人称の袖の折れ返りを検出。まっすぐなら0度。
+// Separate measurements from the GLB-derived L1/L2 to catch a constant but
+// disproportionate limb or a model-space scaling mistake.
+A.root.updateMatrixWorld(true)
+for (const side of ['R','L']) {
+  const b=A.arm[side].b
+  const pt=k=>new T.Vector3().setFromMatrixPosition(b[k].matrixWorld)
+  const shoulder=pt('RightArm'),elbow=pt('RightForeArm'),hand=pt('RightHand')
+  const upper=shoulder.distanceTo(elbow)*MM, lower=elbow.distanceTo(hand)*MM
+  console.log(side,'上腕・前腕 (mm)',upper.toFixed(2),lower.toFixed(2))
+  ok(Math.abs(upper-300)<.01 && Math.abs(lower-255)<.01,side+' 上腕・前腕の基準長')
+  const id=A.skeleton.bones.indexOf(b.RightArm)
+  for (const mesh of A.meshes.filter(m=>/suit|Satin/.test(m.material.name))) {
+    const frame=A.skeleton.boneInverses[id].clone().multiply(mesh.bindMatrix)
+    const attr=mesh.geometry.attributes.position, half=attr.count/2
+    const first=side==='R'?0:half
+    for(let i=first;i<first+half;i++){
+      const y=new T.Vector3().fromBufferAttribute(attr,i).applyMatrix4(frame).y
+      ok(y*K*MM>=-50,side+' 肩より後ろの袖が長すぎる')
+    }
+  }
+}
 const peak = {L:0,R:0}
 let maxLengthError = 0
 function checkSleeve(side) {

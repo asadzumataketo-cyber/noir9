@@ -42,7 +42,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY
 cv.onpointermove=e=>{if(down){yaw=down[2]-(e.clientX-down[0])*.01;pitch=T.MathUtils.clamp(down[3]+(e.clientY-down[1])*.008,-.32,1.38);draw()}}
 cv.onlostpointercapture=()=>down=null
 for(let id of ['bones','full'])el(id).onchange=draw
-el('wear').onchange=()=>{rig.wear('jackal',el('wear').value);wear();draw()}
+el('wear').onchange=()=>{rig.wear('jackal',el('wear').value);pose.fitClothes();wear();pose();draw()}
 rig.mixer.update(.05)
 const hero=new HeroArms(data.arms.scene,K)
 const pose=seatMotion(rig,hero)
@@ -124,6 +124,15 @@ function sample(ms){
    hero.place()
  }
  pose()
+ rig.root.updateMatrixWorld(true)
+ const dims=[]
+ for(const side of ['Left','Right']){
+   const points=['Arm','ForeArm','Hand'].map(n=>rig.bones['mixamorig'+side+n].getWorldPosition(new T.Vector3()))
+   dims.push([points[0].distanceTo(points[1]),points[1].distanceTo(points[2])])
+ }
+ const [upper,lower]=dims[0].map(v=>(100*v).toFixed(1))
+ el('dimensions').textContent='肩〜肘 '+upper+' cm　肘〜手首 '+lower+' cm'
+ el('dimensions').dataset.lengths=JSON.stringify(dims)
 }
 function tick(t){
  if(!active)return

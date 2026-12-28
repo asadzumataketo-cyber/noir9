@@ -14,12 +14,37 @@ function aim(b,child,dir){
 }
 export function seatMotion(rig,hero){
   const flip=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI)
+  // Distinct skin joints lengthen the garment without scaling the hand
+  // or propagating a nonuniform scale into the elbow rotation.
+  const garmentBones=new Map()
+  function resize(parent,child,length){
+    const skin=new T.Bone()
+    skin.name=parent.name+'Sleeve'
+    skin.scale.y=length/child.position.length()
+    parent.add(skin)
+    garmentBones.set(parent,skin)
+    child.position.setLength(length)
+  }
+  function fitClothes(){
+    rig.root.traverse(obj=>{
+      if(!obj.isSkinnedMesh || obj.userData.part?.startsWith('mask_'))return
+      const sk=obj.skeleton
+      for(let i=0;i<sk.bones.length;i++){
+        const replacement=garmentBones.get(sk.bones[i])
+        if(replacement)sk.bones[i]=replacement
+      }
+    })
+  }
   const links=['Left','Right'].map(side=>{
     const get=n=>rig.bones['mixamorig'+side+n]
     const arm=get('Arm'),fore=get('ForeArm'),hand=get('Hand')
     const src=hero.arm[side[0]].b,driver=src.RightHand
     const shoulder=pos(arm),elbow=pos(fore),rest=pos(hand)
-    const a=shoulder.distanceTo(elbow),b=rest.distanceTo(elbow)
+    const a=hero.arm[side[0]].L1*hero.K/hero.unit
+    const b=hero.arm[side[0]].L2*hero.K/hero.unit
+    resize(arm,fore,a)
+    resize(fore,hand,b)
+    rest.z+=.05
     const base=pos(driver),origin=rot(driver).invert(),home=rot(hand)
     const pole=elbow.clone().sub(shoulder)
     const neutral=[arm,fore,hand].map(bone=>bone.quaternion.clone())
@@ -44,5 +69,6 @@ export function seatMotion(rig,hero){
       for(const f of fingers) f.target.quaternion.copy(f.rest).multiply(f.inv).multiply(f.bone.quaternion)
     }
   })
-  return ()=>links.forEach(apply=>apply())
+  fitClothes()
+  return Object.assign(()=>links.forEach(apply=>apply()),{fitClothes})
 }

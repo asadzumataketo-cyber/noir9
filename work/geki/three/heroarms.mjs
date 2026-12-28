@@ -11,6 +11,7 @@ import {letGo, PUSH_AT} from './hands.mjs'
 import {FINGERS, fingerTable, MY_GRIP} from './grips.mjs'
 import {overRail} from './rail.mjs'
 import {CheckMotionController} from '../knock.mjs'
+export const ARM_METRES = Object.freeze({upper:.30, forearm:.255})
 export const SIZE = 1.103 / 0.744 * 1.1, FLOOR = 1.103                        // 手の大きさ(Rig 1m → 会場の m)と、会場での卓の高さ
 export const MY = {reach: 0.25, close: 0.09, lift: 0.12, swing: 0.14, follow: 0.13, back: 0.48}
 export const GRIPPED = MY.reach + MY.close, MY_RELEASE = GRIPPED + MY.lift + MY.swing
@@ -132,27 +133,38 @@ export class HeroArms {
       for (const k of names) { const o = src[k], c = b[k] = new T.Bone(); c.name = 'My' + s + k; c.position.copy(o.position); c.quaternion.copy(o.quaternion); if (m < 0) { c.position.x *= -1; flip(c.quaternion) } bones.push(c); const up = names.find(p => src[p] === o.parent); (up ? b[up] : this.root).add(c) }
       this.arm[s] = {m, b, off: V()}
     }
-    // Fit the original seated sleeve to a longer forearm once in bind space.
-    // Keep the hand (and therefore all fingertip targets) in its old frame.
+    // Fit both sleeve segments to the same dimensions as the pose viewer.
+    // The baked arm contains a long camera skirt behind the shoulder.
     this.root.updateMatrixWorld(true)
-    const delta = .048 * SIZE
-    const right = this.arm.R.b
-    const wrist = V().setFromMatrixPosition(right.RightHand.matrixWorld).sub(this.root.position).divideScalar(K)
-    const dir = FWD.clone().applyQuaternion(right.RightForeArm.getWorldQuaternion(Q()))
-    const length = right.RightHand.position.length()
-    for (const {b,m} of Object.values(this.arm)) {
-      const shift = dir.clone().multiplyScalar(-delta)
-      shift.x *= m
+    const right=this.arm.R.b
+    const wrist=V().setFromMatrixPosition(right.RightHand.matrixWorld).sub(this.root.position).divideScalar(K)
+    const fore=FWD.clone().applyQuaternion(right.RightForeArm.getWorldQuaternion(Q()))
+    const upper=FWD.clone().applyQuaternion(right.RightArm.getWorldQuaternion(Q()))
+    const f0=right.RightHand.position.length(), u0=right.RightForeArm.position.length()
+    const elbow=wrist.clone().addScaledVector(fore,-f0)
+    const df=ARM_METRES.forearm*SIZE-f0, du=ARM_METRES.upper*SIZE-u0
+    for(const {b,m} of Object.values(this.arm)){
+      const shift=fore.clone().multiplyScalar(-df).addScaledVector(upper,-du)
+      shift.x*=m
       b.RightArm.position.add(shift)
-      b.RightHand.position.setLength(length+delta)
+      b.RightForeArm.position.setLength(u0+du)
+      b.RightHand.position.setLength(f0+df)
     }
-    const fit = (out,c)=>{
-      const pos=out.attributes.position,p=V()
+    const fit=(out,c)=>{
+      const pos=out.attributes.position,p=V(),axis=V()
       for(let i=0;i<c;i++){
         p.fromBufferAttribute(pos,i)
-        const distance = v0.subVectors(wrist,p).dot(dir)
-        const weight = smooth((distance-.065)/(length-.065))
-        p.addScaledVector(dir,-delta*weight)
+        const back=axis.subVectors(elbow,p).dot(upper)
+        const cuff=axis.subVectors(wrist,p).dot(fore)
+        p.addScaledVector(fore,-df*smooth((cuff-.065)/(f0-.065)))
+        p.addScaledVector(upper,-du*clamp(back/u0))
+        if(back>u0){
+          const shoulder=elbow.clone().addScaledVector(fore,-df).addScaledVector(upper,-u0-du)
+          const excess=back-u0
+          p.addScaledVector(upper,excess).sub(shoulder)
+          p.multiplyScalar(1-smooth(excess/(SIZE*.20)))
+          p.add(shoulder).addScaledVector(upper,-SIZE*.047*Math.tanh(excess/(SIZE*.10)))
+        }
         pos.setXYZ(i,p.x,p.y,p.z)
         pos.setXYZ(i+c,-p.x,p.y,p.z)
       }
