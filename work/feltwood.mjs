@@ -43,9 +43,9 @@ function felt(base,deep){
  return inject(m,{
   head:`uniform vec3 fwA;uniform vec3 fwB;`,
   // 大きな擦れムラ(資料の Scale 4 に当たる大きさ)。色を2色の間で動かす
-  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);${LOOK?'{float e=length(vec2(fwP.x/'+A.toFixed(2)+',(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.5,.52,smoothstep(.0,1.02,e))*(.81+.38*fwN(fwP*29.));'+(own?.[3]?'float w=max(fwidth(e),.0012);float g=max(1.-smoothstep(.0045,.0045+w,abs(e-.795)),1.-smoothstep(.0016,.0016+w,abs(e-.82)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.50,.20),g);':'')+'}':''}`,
+  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);${LOOK?'{float e=length(vec2(fwP.x/'+A.toFixed(2)+',(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.5,.52,smoothstep(.0,1.02,e))*(1.+.30*(fwN(fwP*29.)-.5)*(1.-smoothstep(.012,.04,length(fwidth(fwP)))));'+(own?.[3]?'float w=max(fwidth(e),.0012);float g=max(1.-smoothstep(.0045,.0045+w,abs(e-.795)),1.-smoothstep(.0016,.0016+w,abs(e-.82)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.50,.20),g);':'')+'}':''}`,
   // つやのムラ: 0.82〜0.95
-  rough:`roughnessFactor=mix(.82,.95,fwF(fwP*.55+vec3(5.),4));`,
+  rough:`roughnessFactor=mix(.82,.95,fwF(fwP*.55+vec3(5.),4))-.025*(1.-smoothstep(0.,3.,length(fwP.xz)));`,
   // 細かい繊維: 近くだけ(遠いと細かすぎてちらつくので消す)
   normal:`{vec3 q=fwP*vec3(140.,140.,140.);float h=fwN(q)*.6+fwN(q*2.3)*.4;float fade=1.-smoothstep(.002,.012,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0045);}`,
  })}
