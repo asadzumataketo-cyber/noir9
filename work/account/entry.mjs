@@ -1,10 +1,10 @@
 // 登録の画面の部品。最初の画面・アカウント画面・切り替え・メールの番号(ラウンジの窓の中に出す)
 import { changeSession, LABEL } from './session.mjs'
 import { ways, signIn, mailCode, mailEnter } from './methods.mjs'
+import { page, wayButtons, wayRows } from './gate.mjs'
 
 export const DONE = '登録が完了しました'
 const OTHER = way => 'この' + LABEL[way] + 'は、前に作った別のデータとつながっています。そちらを使うときは「前のデータに切り替える」を押してください。'
-export const wayButtons = (list, tail) => list.map(w => '<button type="button" class="way ' + w + '" data-way="' + w + '">' + LABEL[w] + tail + '</button>').join('')
 
 // 押している間は、二重に押せないようにして、窓も閉じない
 function locker(d, notice) {
@@ -37,16 +37,16 @@ export function bindWays(d, box, ui, { mode, picks = () => ({}), done, back }) {
 // メール: 住所 → 6桁の番号
 const VERB = { enter: '続ける', link: '登録する', login: '切り替える' }
 export function mailDialog(ui, o) {
-  const d = ui.dialog('<h2>メールで' + VERB[o.mode] + '</h2><p>メールに6桁の番号を送ります。パスワードはいりません。</p><form class="row"><input id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="254" placeholder="メールアドレス" aria-label="メールアドレス" required><button class="gold">番号を送る</button></form><button id="back">戻る</button>')
+  const d = ui.dialog(page(ui.left(), '<h2>メールで' + VERB[o.mode] + '</h2><p>6桁の番号を送ります。パスワードはいりません。</p><form><input id="mail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" maxlength="254" placeholder="メールアドレス" aria-label="メールアドレス" required><button class="cta">番号を送る</button></form><div class="links"><button id="back"><span>‹　戻る</span></button></div>'), 'mail')
   const lock = locker(d, ui.notice)
   d.querySelector('#back').onclick = o.back
   d.querySelector('form').onsubmit = e => { e.preventDefault(); const email = d.querySelector('#mail').value.trim(); lock(async () => { const r = await mailCode(email, o.mode); r.flow ? codeDialog(ui, o, email, r) : ui.notice(r.error) }) }
   d.querySelector('#mail').focus()
 }
 function codeDialog(ui, o, email, sent) {
-  const d = ui.dialog('<h2>届いた番号を入れる</h2><p id="to"></p><form class="row"><input id="num" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6桁の番号" aria-label="6桁の番号" required><button class="gold">' + VERB[o.mode] + '</button></form><div class="row"><button id="more">もう一度送る</button><button id="back">メールを直す</button></div>')
+  const d = ui.dialog(page(ui.left(), '<h2>番号を入れる</h2><p id="to"></p><form><input id="num" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-label="6桁の番号" required><button class="cta">' + VERB[o.mode] + '</button></form><div class="links"><button id="back"><span>‹　メールを直す</span></button><button id="more"><span>もう一度送る</span></button></div>'), 'code')
   const lock = locker(d, ui.notice), num = d.querySelector('#num')
-  d.querySelector('#to').textContent = email + ' に送りました。' + sent.minutes + '分以内に入れてください。届かないときは、迷惑メールも見てください。'
+  d.querySelector('#to').textContent = email + ' に送りました。' + sent.minutes + '分以内に入れてください。'
   num.oninput = () => { num.value = num.value.normalize('NFKC').replace(/\D/g, '') }   // 全角で打っても通る
   d.querySelector('#back').onclick = () => mailDialog(ui, o)
   d.querySelector('#more').onclick = () => lock(async () => { const r = await mailCode(email, o.mode); if (r.flow) { sent = r; num.value = '' } ui.notice(r.flow ? '新しい番号を送りました。前の番号ではなく、新しい方を入れてください。' : r.error) })
@@ -64,14 +64,14 @@ export async function bindAccount(d, api, ui, { reopen, arrive }) {
   if (!state.isConnected || original !== localStorage.noirToken) return
   if (!r) return void (state.textContent = '登録の状態を確認できません。もう一度開いてください。')
   mine = r.methods || (r.linked ? ['apple'] : [])
-  state.textContent = mine.length ? mine.map(w => LABEL[w]).join('・') + 'で登録済みです。機種を変えても、同じ方法で続きから遊べます。' :
+  state.textContent = mine.length ? '機種を変えても、同じ方法で続きから遊べます。' :
     list.length ? 'まだゲストです。登録すると、機種を変えても続きから遊べます。今のチップと持ち物はそのまま残ります。' : 'ゲストで遊んでいます。'
-  box.innerHTML = wayButtons(list.filter(w => !mine.includes(w)), 'で登録する')
+  box.innerHTML = wayRows(list, mine)
   box.hidden = !box.innerHTML
   swap.hidden = !list.length; out.hidden = !mine.length
   bindWays(d, box, ui, { mode: 'link', back: reopen, done: async () => { await reopen(); ui.notice(DONE + '。') } })
   swap.onclick = () => {
-    const x = ui.dialog('<h2>前のデータに切り替える</h2><p>前に登録した方法を選んでください。今のデータと合わさることはありません。' + (mine.length ? '' : '<b>今のデータはまだ登録していないので、切り替えると戻れなくなります。</b>') + '</p><div class="ways">' + wayButtons(list, 'で切り替える') + '</div><button id="back">やめる</button>')
+    const x = ui.dialog(page(ui.left(), '<h2>前のデータに切り替える</h2><p>前に登録した方法を選んでください。今のデータと合わさることはありません。' + (mine.length ? '' : '<b>今のデータはまだ登録していないので、切り替えると戻れなくなります。</b>') + '</p><div class="ways">' + wayButtons(list, 'で切り替える') + '</div><div class="links"><button id="back"><span>‹　やめる</span></button></div>'), 'mail')
     x.querySelector('#back').onclick = reopen
     bindWays(x, x.querySelector('.ways'), ui, { mode: 'login', back: reopen, done: arrive })
   }
