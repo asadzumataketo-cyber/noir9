@@ -175,6 +175,8 @@ export class HeroArms {
     // 指の形。右手で作り、左手は鏡に映す
     const bind = k => { const f = FINGERS.find(f => k.includes(f)), i = +k.slice(-1); return src[k].quaternion.clone().multiply(q0.setFromAxisAngle(v0.set(1, 0, 0), -CURL[f][i - 1] * DEG)) }, both = five => { const R1 = fingerTable(bind, five); return {R: R1, L: Object.fromEntries(Object.entries(R1).map(([k, q]) => [k, flip(q.clone())]))} }
     // 待機中は親指を開き、小指側ほど深く曲げる。
+    // 右手だけを手札寄り、隣席のチップより手前で休ませる。配札直後と動作後で共通の基準位置。
+    this.offset("R",0,0,0)
     this.rest = both([[10,14,12,2,6],[9,21,12],[11,24,14],[15,28,16],[19,32,20]])
     // 束に触れない小指だけ付け根から10度起こし、隣の山を避ける。
     const liftPinky = pose => pose.map((v,i) => FINGERS[i] === "Pinky" ? [v[0]-10,...v.slice(1)] : v)
@@ -208,7 +210,7 @@ export class HeroArms {
   wearWatch(geometry, material, fit) { const m = new T.Mesh(geometry, material); fit.decompose(m.position, m.quaternion, m.scale); m.frustumCulled = false; m.name = 'MyWatch'; this.arm.L.b.RightHand.add(m); this.watch = m }
   // 前の動きの途中から次を始める時は、今の手の形から
   begin(a) { if (this.act) { const b = this.arm.L.b; a.h0 = {W: this.cur.W.clone(), q: this.cur.q.clone(), f: Object.fromEntries(Object.keys(this.rest.L).map(k => [k, b[k].quaternion.clone()]))} } return this.act = a }
-  offset(s, x, y, z) { this.arm[s].off.set(x, y, z) }
+  offset(s, x, y, z) { this.arm[s].off.set(x, y, z); if(s==="R"){this.arm.R.off.x-=.20; this.arm.R.off.z+=.035} }
   // 指先から手首までのおおよその範囲(重なり調べ用)
   points(s) { this.root.updateMatrixWorld(true); return ['RightForeArm', 'RightHand', 'RightHandMiddle3', 'RightHandPinky3', 'RightHandThumb3'].map(k => V().setFromMatrixPosition(this.arm[s].b[k].matrixWorld)) }
 

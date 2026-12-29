@@ -228,7 +228,7 @@ export function setup(el){
  window.__noirLook=()=>({yaw:look.yaw,goal:look.gy,drag:!!look.drag})   // 試験用
  window.__noirRigs=rigsT;window.__noirScene=scene;window.__noirChips=()=>[...chips.values()].map(c=>c.d+','+(c.cur||c.to).toArray().map(v=>v.toFixed(2)).join());window.__noirBet=()=>{let b=seatSpots(0).bet;return screen(new T.Vector3(b.x,.1,b.z))};window.__noirRects=()=>{aim(true);let r=rr=>{let b=[1e9,1e9,-1e9,-1e9];for(let v of rr){let [x,y]=screen(v);b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}return b.map(Math.round)},o=piles.filter(c=>!c.at.gone).map(c=>({k:c.k,b:r([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[0,c.h].map(y=>new T.Vector3(c.at.x+sx*R,y,c.at.z+sz*R)))))}));if(arms&&heroRoot?.visible)for(let k of ['L','R']){let h=new T.Box3().setFromObject(arms[k][0]);o.push({k:'腕'+k,b:r([h.min.x,h.max.x].flatMap(x=>[h.min.y,h.max.y].flatMap(y=>[h.min.z,h.max.z].map(z=>new T.Vector3(x,y,z)))))})}return o};window.__noirMine=()=>myCols().map(c=>{let p=c.list[c.list.length-1],[x,y]=screen(new T.Vector3(p.x,p.y+H,p.z));return {k:c.k,d:p.d,n:c.list.length,x:Math.round(x),y:Math.round(y)}});window.__noirHeads=()=>headSpots().map(h=>h&&{k:h.k,x:Math.round(h.x),y:Math.round(h.y),top:Math.round(h.top),chin:Math.round(h.chin)});window.__noirOverlap=()=>{   // 試験用: 画面の上で、チップの山・ボタンが自分の手札(#hand)と場の札に重なっていないか
  let rb=r=>({l:Math.min(...r.map(p=>p[0])),r:Math.max(...r.map(p=>p[0])),t:Math.min(...r.map(p=>p[1])),b:Math.max(...r.map(p=>p[1]))}),P=(x,y,z)=>screen(new T.Vector3(x,y,z))
- let hb=document.getElementById('hand').getBoundingClientRect(),hand={l:hb.left,r:hb.right,t:hb.top,b:hb.bottom},th=+(localStorage.noirBoardTilt??.34),out=[]
+ let hb=document.getElementById('hand').getBoundingClientRect(),hand={l:hb.left,r:hb.right,t:hb.top,b:hb.bottom},th=deckHooks.tilt,out=[]
  let boards=[...document.querySelectorAll('#board .card')].map((c,i)=>{let b=BOARD_AT[i],h=b.d/2,w=b.w/2;return rb([[-w,0],[w,0]].flatMap(([dx])=>[P(b.x+dx,.012,b.z+h),P(b.x+dx,2*h*Math.sin(th),b.z+h-2*h*Math.cos(th))]))})
  let things=piles.map(c=>rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(c.at.x+sx*R,0,c.at.z+sz*R),P(c.at.x+sx*R,c.h,c.at.z+sz*R)]))))
  if(puck.visible)things.push(rb([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[P(puck.position.x+sx*.4,0,puck.position.z+sz*.4),P(puck.position.x+sx*.4,.13,puck.position.z+sz*.4)]))))
@@ -622,7 +622,7 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye
    const b=BOARD_AT[2], [u,v]=screen(new T.Vector3(b.x,.8,b.z))
    x+=u-pb.left-pb.width/2
    y=Math.max(pb.height*.22,v-pb.top-pot.offsetHeight-10)
-   if(view.corner||!view.index){
+   if(pb.width>pb.height||view.corner||!view.index){
      const bottom=Math.max(...[BOARD_AT[0],BOARD_AT[4]].map(q=>screen(new T.Vector3(q.x,0,q.z+q.d/2))[1]))
      y=bottom-pb.top+9
    }
