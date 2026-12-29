@@ -6,7 +6,7 @@
 // 本人の会場(noir-club.glb)の材質名で探す: Baize = 卓の布、Walnut = 木の部分
 import * as T from 'three'
 import {LOOK} from './look.mjs'
-import {A} from './spots.mjs'
+import {A,TABLE_W} from './spots.mjs'
 import {cloth} from './season/gear.mjs'
 
 const NOISE=`
@@ -23,7 +23,7 @@ vec3 fwBump(vec3 N,vec3 pos,float h,float k){vec3 dx=dFdx(pos),dy=dFdy(pos);vec3
 `
 function inject(m,{vert=true,head='',color='',rough='',normal='',coat='',metal=''}){
  m.onBeforeCompile=s=>{
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 fwP;').replace('#include <project_vertex>','#include <project_vertex>\nfwP=(modelMatrix*vec4(transformed,1.)).xyz;')
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform mat4 fwLocal; varying vec3 fwP;').replace('#include <project_vertex>','#include <project_vertex>\nfwP=(fwLocal*vec4(transformed,1.)).xyz;')
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 fwP;'+NOISE+head)
    .replace('#include <color_fragment>','#include <color_fragment>\n'+color)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+rough)
@@ -43,9 +43,11 @@ function felt(base,deep){
  return inject(m,{
   head:`uniform vec3 fwA;uniform vec3 fwB;`,
   // 大きな擦れムラ(資料の Scale 4 に当たる大きさ)。色を2色の間で動かす
-  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);${LOOK?'{float e=length(vec2(fwP.x/'+A.toFixed(2)+',(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.5,.52,smoothstep(.0,1.02,e))*(.81+.38*fwN(fwP*29.));'+(own?.[3]?'float w=max(fwidth(e),.0012);float g=max(1.-smoothstep(.0045,.0045+w,abs(e-.795)),1.-smoothstep(.0016,.0016+w,abs(e-.82)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.50,.20),g);':'')+'}':''}`,
+  color:`float fwM=fwF(fwP*.55,5);float fwS=smoothstep(.2,.8,fwM);diffuseColor.rgb=mix(fwB,fwA,fwS);
+   float lint=fwN(fwP*vec3(110.,1.,42.))+.65*fwN(fwP*vec3(47.,1.,146.))-.825;
+   diffuseColor.rgb*=1.+.52*lint*(1.-smoothstep(.004,.018,length(fwidth(fwP))));${LOOK?'{float e=length(vec2(fwP.x/'+A.toFixed(2)+',(fwP.z+.4)/5.25));diffuseColor.rgb*=mix(1.5,.52,smoothstep(.0,1.02,e))*(1.+.30*(fwN(fwP*29.)-.5)*(1.-smoothstep(.012,.04,length(fwidth(fwP)))));'+(own?.[3]?'float w=max(fwidth(e),.0012);float g=max(1.-smoothstep(.0045,.0045+w,abs(e-.795)),1.-smoothstep(.0016,.0016+w,abs(e-.82)));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.50,.20),g);':'')+'}':''}`,
   // つやのムラ: 0.82〜0.95
-  rough:`roughnessFactor=mix(.82,.95,fwF(fwP*.55+vec3(5.),4));`,
+  rough:`roughnessFactor=mix(.82,.95,fwF(fwP*.55+vec3(5.),4))-.025*(1.-smoothstep(0.,3.,length(fwP.xz)));`,
   // 細かい繊維: 近くだけ(遠いと細かすぎてちらつくので消す)
   normal:`{vec3 q=fwP*vec3(140.,140.,140.);float h=fwN(q)*.6+fwN(q*2.3)*.4;float fade=1.-smoothstep(.002,.012,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0045);}`,
  })}
@@ -71,12 +73,26 @@ function rail(orig){
  m.userData.fw={oc,or,om}
  return inject(m,{
   head:`uniform vec3 fwW0;uniform vec3 fwW1;uniform vec3 fwW2;uniform vec3 fwOC;uniform vec3 fwOR;uniform vec4 fwRing;
-   float fwGrain(vec3 p){float r=length(p.xz),u=atan(p.z,p.x)*max(r,1.);vec3 q=vec3(u*.35,r*5.,p.y*5.);return fwF(q,5);}
-   float fwMask(vec3 p){float e=length(vec2(p.x/fwRing.x,p.z/fwRing.y));return step(fwRing.z,e)*step(e,fwRing.w)*step(p.y,`+RING.top.toFixed(2)+`);}`,
-  color:`float fwK=fwMask(fwP);float fwG=fwGrain(fwP);float fwL=fwW(fwG*4.+fwN(fwP*2.)*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=mix(fwOC,fwC,fwK);`,
-  rough:`roughnessFactor=mix(fwOR.x,.42,fwK);`,
-  normal:`if(fwK>.5){float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
-  coat:`material.clearcoat=fwK;material.clearcoatRoughness=mix(.04,.14,fwF(fwP*2.2,4));`,
+   float fwGrain(vec3 p){
+    vec3 q=vec3(p.x*.86,p.y*3.,p.z*4.);
+    return fwF(q,4)*3.+fwN(p*1.8)*.65+fwN(q*5.)*.15;
+   }`,
+  color:`vec2 rp=fwP.xz/vec2(${(9.235+A*(1-1/TABLE_W)).toFixed(4)},6.08);
+   float dist=(length(rp)-1.)*6.08;
+   float fwK=step(-.53,dist)*step(dist,.52)*step(-.65,fwP.y)*step(fwP.y,.55);
+   float leather=1.-smoothstep(.162,.171,dist);
+   float grain=fwGrain(fwP);
+   vec3 timber=mix(fwW1,fwW0,.26+.74*fwW(grain));
+   timber*=.81+.36*fwW(grain*6.);
+   float pebble=fwN(fwP*42.)+.42*fwN(fwP*97.);
+   float thread=atan(rp.y,rp.x)*112.;
+   float stitch=(1.-smoothstep(.005,.011,abs(dist+.18)))*smoothstep(-.65,-.15,cos(thread*6.))*step(.22,fwP.y);
+   vec3 hide=mix(vec3(.009,.0078,.0072)*(.62+.55*pebble),vec3(.25,.157,.072),stitch);
+   diffuseColor.rgb=mix(fwOC,mix(timber,hide,leather),fwK);`,
+  rough:`roughnessFactor=mix(fwOR.x,mix(.32,.47+.09*pebble,leather),fwK);`,
+  normal:`float relief=mix(fwW(grain*3.)*.24,pebble+stitch,leather);
+   normal=fwBump(normal,-vViewPosition,relief,.0022*fwK*(1.-smoothstep(.007,.04,length(fwidth(fwP)))));`,
+  coat:`material.clearcoat=fwK*mix(.85,.11,leather);material.clearcoatRoughness=mix(.11,.42,leather);`,
   metal:`metalnessFactor=mix(fwOR.y,0.,fwK);`,
  })}
 
@@ -88,10 +104,14 @@ export const lowTint=()=>cloth()?((n,d)=>new T.Color(1.17*n.r/d.r,.52*n.g/d.g,.4
 export function dressClub(root){
  let look=feltLook();if(look==='off')return 0
  let n=0,deep=look==='deep',dbg=localStorage.noirMatDebug
+ // Store club-space coordinates once so changing the seat cannot slide the grain.
+ root.updateMatrixWorld(true)
+ const k=6.1/1.92
+ const local=new T.Matrix4().makeScale(k,k,k).setPosition(0,-1.103*k,0).multiply(root.matrixWorld.clone().invert())
  root.traverse(o=>{if(!o.isMesh)return;let name=o.userData.fwFrom||o.material.name
   if(dbg&&name===dbg){o.material=new T.MeshBasicMaterial({color:0xff00ff});return}
-  if(name==='Baize'){let base=o.material.color.clone().multiplyScalar(1.6),m=felt(base,deep);setU(m,{fwA:m.userData.fw.a,fwB:m.userData.fw.b});o.userData.fwFrom=name;o.material=m;o.receiveShadow=true;n++}
-  else if(name==='Onyx'){o.userData.fwOld=o.material;let m=rail(o.material),u=m.userData.fw;setU(m,{fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05'),fwOC:u.oc,fwOR:new T.Vector3(u.or,u.om,0),fwRing:new T.Vector4(RING.a,RING.b,RING.in,RING.out)});o.userData.fwFrom=name;o.material=m;n++}
-  else if(name==='Walnut'&&localStorage.noirFeltWalls==='1'){let m=wood();setU(m,{fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05')});o.userData.fwFrom=name;o.material=m;n++}})
+  if(name==='Baize'){let base=o.material.color.clone().multiplyScalar(1.6),m=felt(base,deep);setU(m,{fwLocal:local.clone().multiply(o.matrixWorld),fwA:m.userData.fw.a,fwB:m.userData.fw.b});o.userData.fwFrom=name;o.material=m;o.receiveShadow=true;n++}
+  else if(name==='Onyx'){o.userData.fwOld=o.material;let m=rail(o.material),u=m.userData.fw;setU(m,{fwLocal:local.clone().multiply(o.matrixWorld),fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05'),fwOC:u.oc,fwOR:new T.Vector3(u.or,u.om,0),fwRing:new T.Vector4(RING.a,RING.b,RING.in,RING.out)});o.userData.fwFrom=name;o.material=m;n++}
+  else if(name==='Walnut'&&localStorage.noirFeltWalls==='1'){let m=wood();setU(m,{fwLocal:local.clone().multiply(o.matrixWorld),fwW0:new T.Color('#4A2511'),fwW1:new T.Color('#241108'),fwW2:new T.Color('#1A0B05')});o.userData.fwFrom=name;o.material=m;n++}})
  return n}
 function setU(m,u){let old=m.onBeforeCompile;m.onBeforeCompile=s=>{for(let k in u)s.uniforms[k]={value:u[k]};old(s)}}

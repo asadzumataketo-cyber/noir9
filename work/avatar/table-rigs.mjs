@@ -36,6 +36,12 @@ function mergeRig(root) {
     const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4)
     for (let v = 0; v < n; v++) for (let c = 0; c < 4; c++) { idx[v * 4 + c] = Math.max(0, map[si.getComponent(v, c)]); w[v * 4 + c] = sw.getComponent(v, c) }
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(w, 4))
+    // Preserve the face mask boundary in the combined atlas draw.
+    if(m.material.name==='NOIR_Atlas'){
+      const tag=new Uint8Array(g.attributes.position.count)
+      if(m.userData.part?.startsWith('mask_'))tag.fill(1)
+      g.setAttribute('noirMask',new T.BufferAttribute(tag,1))
+    }
     g.applyMatrix4(m.bindMatrix)
     const key = m.material.uuid; if (!groups.has(key)) groups.set(key, { mat: m.material, list: [], geos: [] })
     const G = groups.get(key); G.list.push(m); G.geos.push(g)
@@ -87,8 +93,10 @@ function dress(root) {
   lift(root); if (!LOOK) return
   root.traverse(o => {
     if (!o.isMesh || !o.material) return
-    const m0 = o.material, dye = m0.name.startsWith('Dye'); let m = dye ? null : lookOf.get(m0.uuid)
-    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: 1, gain: .58 } : { gain: .82 }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(m0.uuid, m) }
+    const m0 = o.material, dye = m0.name.startsWith('Dye'); const maskMode=o.geometry.hasAttribute('noirMask') ? 1 : o.userData.part?.startsWith('mask_') ? 2 : 0
+    const cacheKey=m0.uuid+':'+maskMode
+    let m = dye ? null : lookOf.get(cacheKey)
+    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: 1, gain: .58 } : { gain: .82, maskMode }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(cacheKey, m) }
     o.userData.lk = { hi: m, mid: m0, base: dye ? m0.color.clone() : null }; if (level() === 'high') o.material = m
   })
 }
@@ -142,6 +150,13 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       p.root.position.copy(tmpP); p.root.quaternion.copy(tmpQ); p.root.scale.setScalar(CLUB_SCALE * K)
       p.root.translateZ(FWD * K)   // Guest より腕が短いので、手が卓のふちに届くよう少し前へ
       scene.add(p.root); r = rigs[k] = { p, key: null, dye: undefined }
+    }
+    if(r.pov!==guest.userData.pov){
+      guest.updateWorldMatrix(true,false)
+      guest.matrixWorld.decompose(tmpP,tmpQ,new T.Vector3())
+      r.p.root.position.copy(tmpP);r.p.root.quaternion.copy(tmpQ)
+      r.p.root.translateZ(FWD*K)
+      r.pov=guest.userData.pov;r.walls=null;r.act=null;r.sit=null
     }
     if (look && r.key !== key) {
       if (r.key) { const old = r.p, p = createRig(src, look.mask, look.cloth); p.root.position.copy(old.root.position); p.root.quaternion.copy(old.root.quaternion); p.root.scale.copy(old.root.scale); p.root.visible = old.root.visible; old.root.removeFromParent(); old.dispose?.(); scene.add(p.root); r.p = p; r.dye = undefined }
@@ -276,7 +291,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
         const old = prev.labels[p.seat]; prev.labels[p.seat] = p.label
         if (fresh) { if (prev.no != null && !p.fold) cue(k, 'Peek', 1200 + k * 90); continue }
         if (old === p.label || !p.label) continue
-        if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && Math.atan2(h.x, h.z); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
+        if (p.label === 'FOLD') { const h = spotOf?.(k), yaw = h && (h.yaw ?? Math.atan2(h.x, h.z)); if (!h || !hand(k, { kind: 'card', from: [{ x: h.x, z: h.z, yaw }], to: muck })) cue(k, 'Fold') }
         else if (/^(CALL|BET|RAISE|ALL IN)/.test(p.label)) wait.set(k, 'Bet')
       }
       if (s.phase === 'end' && prev.phase !== 'end' && !fresh) {

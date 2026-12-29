@@ -112,11 +112,23 @@ export function lampGlow(scene) {
 // ---- 人 ----
 // 光の計算は世界の向きで行う。b は「着席の元の形」での位置(m、卓面 0.744)で、動いても影の場所がずれない
 // cloth: 布の強さ(0 で布の質感なし)。fold: しわの凹凸(もとの形にしわが無いディーラー用)
-export function person(m, {cloth = 0, fold = 0, at = null, gain = 1, rough = null} = {}) {
-  const key = 'lkman' + [cloth, fold, at ? at.join('_') : '', gain, rough].join('|')
+export function person(m, {maskMode=0, cloth = 0, fold = 0, at = null, gain = 1, rough = null} = {}) {
+  // Sample the rest mesh so grain follows finger and elbow motion.
+  const hide = m.name === 'Kidskin'
+  const wool = cloth && /^Dye_(suit|jacket)/.test(m.name)
+  const key = 'lkman' + [maskMode,hide,wool,cloth, fold, at ? at.join('_') : '', gain, rough].join('|')
   if (m.emissiveMap) { m.emissiveMap = null; m.emissive.setScalar(0) }
   return hook(m, key, s => {
     s.uniforms.lkLit = lit; vert(s)
+    if(maskMode){
+      if(maskMode===1)s.vertexShader='attribute float noirMask; varying float maskArea;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmaskArea=noirMask;')
+      s.fragmentShader=(maskMode===1?'varying float maskArea;':'const float maskArea=1.;')+'\n'+s.fragmentShader
+      frag(s,'#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+      float polished=maskArea*smoothstep(.16,.74,metalnessFactor);
+      float grain=lkNo(lkB*165.);
+      roughnessFactor=mix(roughnessFactor,.24+.09*grain,polished);
+      diffuseColor.rgb*=1.+maskArea*.055*(grain-.5);`)
+    }
     frag(s, '#include <common>', '#include <common>\n' + VARY + 'uniform float lkLit;' + NOISE)
     const B = at ? `(lkP-vec3(0.,0.,${at[0].toFixed(2)}))/${at[1].toFixed(3)}+vec3(0.,.744,0.)` : 'lkB'
     frag(s, '#include <color_fragment>', `#include <color_fragment>
@@ -126,7 +138,32 @@ vec3 lkb=${B};float lkSh=1.,lkAO=1.;
  lkAO*=1.-.42*smoothstep(.05,.0,abs(abs(lkb.x)-.195))*smoothstep(1.06,.94,lkb.y)*smoothstep(.29,.2,lkb.z);}
 ${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix(.5,lkNo(lkb*420.),weave)*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*${(cloth * .82).toFixed(3)};}` : ''}`)
     if (cloth || rough != null) frag(s, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=${rough != null ? rough.toFixed(2) : `mix(roughnessFactor,.88,${cloth.toFixed(2)})`};`)
-    if (fold) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    if (hide || wool) {
+      frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+ vec3 p=lkB;
+ float fade=1.-smoothstep(.00055,.0035,length(fwidth(p)));
+ ${hide ? `
+ float n=lkNo(p*310.);
+ float pores=1.-abs(2.*n-1.);
+ float leather=lkNo(p*vec3(53.,75.,45.));
+ float ridge=lkNo(p*vec3(19.,45.,18.)+leather*.45);
+ float height=(pores*.6+lkNo(p*660.)*.4)*fade;
+ normal=lkBump(normal,-vViewPosition,height*.00019+leather*.00030+ridge*.00085,1.);
+ roughnessFactor=clamp(.32+.13*(leather-.5)+.09*(pores-.5)*fade,.24,.44);
+ diffuseColor.rgb*=vec3(.62,.59,.56)*(.92+.16*leather);
+ ` : `
+ float yarn=lkNo(p*vec3(260.,410.,260.));
+ float twill=sin(dot(p,vec3(2240.,-1970.,1480.)))*.5+.5;
+ float weave=(yarn*.74+twill*.26)*fade;
+ float nap=lkNo(p*vec3(23.,38.,23.));
+ diffuseColor.rgb*=.95+.11*nap;
+ normal=lkBump(normal,-vViewPosition,weave,.00012);
+ diffuseColor.rgb*=.74+.17*(weave-.5*fade);
+ roughnessFactor=.73+.08*yarn+.06*nap;
+ `}
+}`)
+    } else if (fold) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {vec3 q=lkb*vec3(9.,17.,9.)+vec3(lkNo(lkb*7.)*1.6);float h=lkNo(q)*.65+lkNo(q*2.1)*.35;float el=smoothstep(.13,.3,abs(lkb.x))*.8+.35;normal=lkBump(normal,-vViewPosition,h*el,${fold.toFixed(3)});}`)
     frag(s, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {vec3 N=inverseTransformDirection(normal,viewMatrix),V=normalize(cameraPosition-lkP),L=vec3(0.,8.5,1.2)-lkP;L=normalize(L);
@@ -137,9 +174,15 @@ ${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix
  // 左上のソフトボックスを金属に映し、衣装は縁だけに柔らかな光を残す。
  vec3 refl=reflect(-V,N);
  float band=max(0.,1.-abs(refl.x+.42)*3.4)*smoothstep(-.1,.55,refl.y);
+ ${maskMode ? `
+ float strip=pow(max(0.,1.-abs(refl.x-.56)*6.),3.)*smoothstep(-.3,.35,refl.y);
+ float edge=pow(f,3.)*smoothstep(-.5,.4,N.y);
+ totalEmissiveRadiance+=lkLit*(vec3(.84,.62,.32)*polished*strip*.65+vec3(.14,.11,.085)*edge*maskArea);
+ ` : ''}
  float satin=f*f*(.35+.65*max(N.y,0.))*lkAO;
+ ${hide ? 'totalEmissiveRadiance+=lkLit*vec3(.10,.086,.07)*pow(max(dot(refl,normalize(vec3(-.38,.8,-.43))),0.),15.)*(.4+f);' : ''}
  totalEmissiveRadiance+=lkLit*(diffuseColor.rgb*metalnessFactor*band*band*1.05
-    +vec3(.078,.061,.046)*satin*(1.-metalnessFactor)*${cloth.toFixed(2)});
+    +vec3(.046,.039,.032)*satin*(1.-metalnessFactor)*${cloth.toFixed(2)});
  totalEmissiveRadiance+=lkLit*${gain.toFixed(2)}*(D*(vec3(1.,.83,.62)*a*1.12+vec3(.32,.62,.42)*g*.42+vec3(.10,.09,.12))
   +(D*1.6+.045)*vec3(1.,.6,.3)*r*1.5${cloth ? `+(D*1.1+.004)*vec3(1.,.9,.78)*f*f*.22*${cloth.toFixed(2)}` : ''});}`)
     frag(s, '#include <opaque_fragment>', 'outgoingLight*=lkAO;\n#include <opaque_fragment>')

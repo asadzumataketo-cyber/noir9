@@ -1,5 +1,5 @@
 // ホームに置く自分の姿を1枚撮る。画面と同じ描く道具を、1コマの中だけ借りて元に戻す(画面には映らない)
-export const SHOT = { size: 900, yaw: -.16, cam: [1.06 + 1.21 * .365, 1.06 - 1.21 * .365] }
+export const SHOT = { size: 1200, yaw: -.16, cam: [1.06 + 1.21 * .365, 1.06 - 1.21 * .365] }
 export function takePortrait(scene, size = SHOT.size) {
   const r = scene.renderer, keep = {}, pr = r.getPixelRatio()
   for (const k of ['w', 'h', 'free', 'station', 'cam', 'yaw', 'spin', 'zoomBy', 'move', 'onView', 'stale', 'lit']) keep[k] = scene[k]

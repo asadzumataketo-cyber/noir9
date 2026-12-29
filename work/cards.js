@@ -1,3 +1,4 @@
+import {paperFinish} from './surface.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
@@ -13,7 +14,7 @@ import {handPeek} from './geki/peekhand.mjs'
 export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 実物のカード(63×88mm、角の丸み3mm)の比: 幅1に対して高さ1.397、角の丸み0.048。表・裏・側面を別のマテリアルにする
  const ASP=88/63
- let geo=(()=>{let w=.5,h=ASP/2,r=3/63,d=.028,sh=new T.Shape();sh.moveTo(-w+r,-h);sh.lineTo(w-r,-h);sh.quadraticCurveTo(w,-h,w,-h+r);sh.lineTo(w,h-r);sh.quadraticCurveTo(w,h,w-r,h);sh.lineTo(-w+r,h);sh.quadraticCurveTo(-w,h,-w,h-r);sh.lineTo(-w,-h+r);sh.quadraticCurveTo(-w,-h,-w+r,-h)
+ let geo=(()=>{let w=.5,h=ASP/2,r=3/63,d=.32/63,sh=new T.Shape();sh.moveTo(-w+r,-h);sh.lineTo(w-r,-h);sh.quadraticCurveTo(w,-h,w,-h+r);sh.lineTo(w,h-r);sh.quadraticCurveTo(w,h,w-r,h);sh.lineTo(-w+r,h);sh.quadraticCurveTo(-w,h,-w,h-r);sh.lineTo(-w,-h+r);sh.quadraticCurveTo(-w,-h,-w+r,-h)
  let front=new T.ShapeGeometry(sh,5),back=new T.ShapeGeometry(sh,5)
  for(let g of [front,back]){let uv=g.attributes.uv,p=g.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)+w)/(2*w),(p.getY(i)+h)/(2*h))}
  front.translate(0,0,d/2);back.rotateY(Math.PI);back.translate(0,0,-d/2)
@@ -30,6 +31,23 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  const fresh=[]   // 読み込めた札の絵。1コマに1枚ずつ差し替える(ショーダウンで何枚も一度に届いても、動きが止まらないように)
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
  const edge=new T.MeshStandardMaterial({color:0xf3e6cc,roughness:.6})
+ // Large corner indices for public cards. Keep the original back and
+ // player cards untouched, including every face-down and peek state.
+ const publicFaces=new Map()
+ function boardFace(c){
+   if(c==='?'||!/^([2-9TJQKA])[♠♥♦♣]$/.test(c))return face(c)
+   if(publicFaces.has(c))return publicFaces.get(c)
+   const map=tex(192,g=>{
+     g.fillStyle='#fff9ee';g.fillRect(0,0,192,268)
+     g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
+     g.textAlign='center';g.font='bold 152px Arial,sans-serif'
+     g.fillText(c[0]==='T'?'10':c[0],96,123,164)
+     g.font='bold 139px Georgia,serif';g.fillText(c[1],96,242,135)
+   },268)
+   const m=new T.MeshBasicMaterial({map,toneMapped:false})
+   publicFaces.set(c,m)
+   return m
+ }
  function face(c){
  if(mats.has(c))return mats.get(c)
  let map=tex(256,g=>{
@@ -55,11 +73,18 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
  // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
  if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(c==='?'&&backArt()||asset('art/cards/'+f+'.webp'),t=>{let put=()=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;};(t.image.decode?.()??Promise.resolve()).catch(()=>{}).then(()=>{fresh.push(put);draw()})},undefined,()=>{})}
- let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
+ let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});if(level()==='high')paperFinish(m,c==='?');m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
- const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(0,0,0,.06)';let m=4+i*2.6,r=18-i*.9;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
- const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.2,1.2*ASP+.06)
+ const soft=tex(256,g=>{
+   // Match a 1 x ASP card to its padded shadow plane.
+   for(let j=0;j<18;j++){
+     const m=7+15*Math.sqrt(j/17)
+     g.fillStyle='rgba(0,0,0,.067)'
+     g.beginPath();g.roundRect(m,m,256-2*m,256-2*m,12);g.fill()
+   }
+ })
+ const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.2,1.2*ASP)
  let raf,until=0
  function sync(){
  let live=new Set(),now=performance.now(),count=0,dealt=[]
@@ -71,7 +96,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,id==='board'&&hooks.board?boardFace(c):face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
@@ -99,7 +124,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
      g.forEach((p,i)=>{
        const start=p.o.position.clone(),q=p.o.quaternion.clone(),flat=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,i?.10:-.07))
        const hold={yaw:.15,at(_,t,pos,rot){
-         const u=Math.min(1,Math.max(0,t/.22)),w=u*u*(3-2*u)
+         // 指先が手札に届くまで札を動かさない
+         const u=Math.min(1,Math.max(0,(t-.15)/.07)),w=u*u*(3-2*u)
          a.point(t,pos);pos.x+=(i?1:-1)*.085;pos.y+=i*.009;pos.lerp(start,1-w);rot.copy(q).slerp(flat,w)
        }}
        gone.push({p,i,mv,hold,act:a,t:now+a.release*1000,from:start.clone(),q0:q.clone(),sx:p.o.scale.x,hero:true})
@@ -158,7 +184,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
  hand.addEventListener('pointerup',up);hand.addEventListener('pointercancel',up)}}
  const GAP=150,FLY=430,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
- function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return {x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
+ function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return hooks.board?.(p.i)??{x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
  function schedule(list,now){
  let items=list.map(p=>({p,t:aimOf(p)})).filter(q=>q.t)
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
@@ -183,6 +209,8 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(!rect.width)return
  let cam=hooks.cam||cam0;cam.updateMatrixWorld()
  let now=performance.now()
+ if(hooks.muck)MUCK.set(hooks.muck.x,.012,hooks.muck.z)
+ const deck=hooks.deck?.()
  if(peekStep())request(120)
  if(gone.length&&muckStep(now))request(120)
  let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
@@ -200,7 +228,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(!b.width)continue
  let t0=p.start,F=null
  // 配る元: NOIR-Club ではディーラーの右手(NOIR-Nine の DealArm の指先)、それ以外は従来どおり右奥
- let ox=p.o0?p.o0.x:spot?.67:.9,oy=spot?.59:0,oz=p.o0?p.o0.z:spot?-4.42:-4.1
+ let ox=p.o0?p.o0.x:deck?.x??(spot?.67:.9),oy=spot?.59:0,oz=p.o0?p.o0.z:deck?.z??(spot?-4.42:-4.1)
  if(p.deal&&!p.flip){
  // 1枚目の動き: 手元を離れたカードが回りながら低く卓の上を滑り、速さを落として止まる
  let u1=(now-p.start)/FLY
@@ -208,7 +236,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(p.o0&&hooks.palm?.(p.at,now,cv)){o.visible=true;o.position.set(cv.x,cv.y+.012,cv.z);o.rotation.set(Math.PI/2,0,0);o.scale.set(.78,.78,.78)}   // 離すまでは、伏せたまま手の下にある
  continue}
  let tx,tz,ty,yaw,sz
- if(on){yaw=Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
+ if(on){yaw=on.yaw??Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
  else if(hand){let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2;tx=x*1.1;tz=EDGE_Z-.35*i;ty=.01+.004*i;yaw=0;sz=.8}
  if(on||hand){
  if(u1<1||on){
@@ -223,7 +251,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let u=Math.max(0,Math.min(1,(now-t0)/(p.peel?1500:F?620:450))),a=1-(1-u)**3
  if(on){
  // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
- let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
+ let yaw=on.yaw??Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
  target.set(on.x+tx*(i?.25:-.25),on.y,on.z+tz*(i?.25:-.25))
  o.position.copy(target)
  if(p.flip){
@@ -234,7 +262,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);o.position.y+=Math.sin(u*Math.PI)*.9+.01*i
  o.rotation.set(c==='?'?Math.PI/2:-Math.PI/2,0,yaw+(i?-.08:.08)-(1-a)*1.2,'XYZ')}
  o.scale.set(sz,sz,sz)
- shadow.visible=true;shadow.position.set(target.x+.03,.015,target.z+.05);shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(sz,sz,1)
+ shadow.visible=true;shadow.position.set(target.x+.009,.003,target.z+.016);shadow.rotation.set(-Math.PI/2,0,yaw);shadow.scale.set(sz,sz,1)
  continue}
  let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2,y=1-(b.top+b.height/2-rect.top)/rect.height*2
  v.set(x,y);ray.setFromCamera(v,cam)
@@ -268,7 +296,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  o.position.copy(target)
  if(F){o.position.x+=(F.x-target.x)*(1-a);o.position.z+=(F.z-target.z)*(1-a);o.position.y+=(.01-target.y)*(1-a)}
  else if(!p.flip){o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);if(p.deal)o.position.y+=(oy-target.y)*(1-a)**2}
- o.position.y+=arc*.79+.018
+ o.position.y+=arc*.79+.005
  let fl=p.peel?ease:p.deal&&!F?turn*turn*(3-2*turn):u
  let pk=0
  if(hand&&club&&!simple){let q=peek.amt;fl=q<.5?q*.6:.3+(q-.5)*1.4;pk=Math.sin(Math.min(1,q)*Math.PI)}   // めくっている途中は手前を少し持ち上げる
@@ -284,7 +312,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  o.rotation.set((F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25)-pk*.35,c==='?'?Math.PI:(1-fl)*Math.PI,spin+arc*.15+pk*.06*(i?-1:1),'XYZ')
  if(pk)o.position.y+=pk*.05}
  o.scale.set(size,size*(hand||mini?1:1.03),size)
- shadow.position.set(o.position.x+.026,.02,o.position.z+.07);shadow.rotation.set(-Math.PI/2,0,spin);shadow.scale.set(size,size,1)
+ shadow.position.set(o.position.x+.009,.003,o.position.z+.016);shadow.rotation.set(-Math.PI/2,0,spin);shadow.scale.set(size,size,1)
  if(mini)shadow.visible=false
  }
  if(club&&!simple&&peek.key===main.dataset.hand)hand3.update(hp,peek.amt,peek.bias);else hand3.hide()

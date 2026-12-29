@@ -23,11 +23,11 @@ export const CURLS = CURL
 //   slide 腰を後ろへ、lean 前へ倒す(度)、turn 体の向き、roll 体の横の傾き、head [うつむき, 向き, かしげ]、look 目線の動きをどれだけ通すか
 //   腕: e ひじを木枠につく所 [x, z の始め]、d ひじから手首への向き / w 手首の場所、pole ひじの向き。 f 指の向き、b 手の甲の向き、c 指の曲げ
 export const POSES = {
-  back: {slide: 0.12, lean: -20, head: [4, 0, 0], look: 1, R: {w: [-0.1, 0.725, 0.015], pole: [-0.8, -0.3, -0.5], f: [1, -0.15, 0.12], b: [0.1, 0.8, 0.6], c: 'soft'}, L: {w: [0.1, 0.70, 0.005], pole: [0.8, -0.3, -0.5], f: [-1, -0.15, 0.12], b: [-0.1, 0.8, 0.6], c: 'soft'}},
+  back: {slide: .085, lean: -14, turn: 4, roll: -2, head: [4, 0, 0], look: 1, R: {w: [-0.1, 0.725, 0.015], pole: [-0.8, -0.3, -0.5], f: [1, -0.15, 0.12], b: [0.1, 0.8, 0.6], c: 'soft'}, L: {w: [0.1, 0.70, 0.005], pole: [0.8, -0.3, -0.5], f: [-1, -0.15, 0.12], b: [-0.1, 0.8, 0.6], c: 'soft'}},
   one: {slide: 0.10, lean: -13, turn: -8, head: [4, 6, 2], look: 1, R: {w: [-0.2, 'rail', 0.125], pole: [-0.6, -0.8, 0], f: [0.3, -0.02, 1], b: [0, 1, 0.05], c: 'flat'}, L: {w: [0.11, 0.71, 0.005], pole: [0.8, -0.3, -0.5], f: [-1, -0.15, 0.12], b: [-0.1, 0.8, 0.6], c: 'soft'}},
-  fold: {slide: 0.12, lean: -17, head: [5, 0, 0], look: 1, R: {w: [0.075, 0.90, 0.03], pole: [-0.7, -0.7, 0.1], f: [1, 0.12, -0.12], b: [0, 0.35, 1], c: 'flat'}, L: {w: [-0.06, 0.865, 0.05], pole: [0.7, -0.7, 0.1], f: [-1, 0.1, -0.35], b: [0, 0.3, 1], c: 'soft'}},
+  fold: {slide: .076, lean: -9, turn: -7, roll: 2, head: [4, 5, -2], look: 1, R: {w: [.098,.934,.086], pole: [-0.7, -0.7, 0.1], f: [1, 0.12, -0.12], b: [0, 0.35, 1], c: 'flat'}, L: {w: [-.074,.852,.092], pole: [0.7, -0.7, 0.1], f: [-1,.15,-.16], b: [0, 0.3, 1], c: 'soft'}},
   cheek: {slide: 0, lean: 9, turn: 4, roll: 6, head: [3, 3, 11], look: 0.25, R: {e: [-0.2, 0.13], d: [0.02, 1, -0.3], f: [0.45, 1, 0.1], b: [-0.8, 0.3, 0.5], c: 'fist'}, L: {e: [0.24, 0.13], d: [-1, 0.02, 0.2], f: [-1, -0.05, 0.15], b: [0, 1, 0.1], c: 'soft'}},
-  clasp: {slide: 0, lean: 9, head: [2, 0, 0], look: 0.75, R: {e: [-0.2, 0.13], d: [0.68, 0.72, 0.22], f: [0.8, 0.5, 0.25], b: [-0.4, -0.1, 0.9], c: 'hook'}, L: {e: [0.2, 0.13], d: [-0.68, 0.72, 0.22], f: [-0.8, 0.5, 0.25], b: [0.4, -0.1, 0.9], c: 'fist'}},
+  clasp: {slide: 0, lean: 7, turn: 3, roll: -1, head: [5,-2,1], look: 0.75, R: {e: [-0.2, 0.13], d: [.56,.63,.46], f: [0.8, 0.5, 0.25], b: [-0.4, -0.1, 0.9], c: 'hook'}, L: {e: [0.2, 0.13], d: [-.54,.57,.51], f: [-0.8, 0.5, 0.25], b: [0.4, -0.1, 0.9], c: 'fist'}},
   lift: {slide: 0.05, lean: -4, head: [0, 0, 0], look: 1, R: {w: [-0.17, 0.985, 0.08], pole: [-0.9, -0.08, -0.18], f: [0.3, -0.1, 1], b: [0, 1, 0.1], c: 'soft'}, L: {w: [0.17, 0.985, 0.08], pole: [0.9, -0.08, -0.18], f: [-0.3, -0.1, 1], b: [0, 1, 0.1], c: 'soft'}},   // 途中の形(手をひざとふちの間で動かす時、ふちの上を通すため)
   tuck: {slide: 0.08, lean: -10, head: [0, 0, 0], look: 1, R: {w: [-0.13, 0.94, 0.03], pole: [-0.7, -0.4, -0.3], f: [1, 0, 0.25], b: [0, 0.8, 0.6], c: 'soft'}, L: {w: [0.13, 0.94, 0.03], pole: [0.7, -0.4, -0.3], f: [-1, 0, 0.25], b: [0, 0.8, 0.6], c: 'soft'}},   // もたれる時の途中の形
   knock: {slide: 0, lean: 0, head: [0, 0, 0], look: 1, R: {w: [-0.165, 'felt', 0.29], pole: [-0.7, -0.5, -0.2], f: [0.15, -0.5, 1], b: [0, 1, 0.5], c: 'knuckle'}, L: {w: [0.165, 'rail', 0.2], pole: [0.7, -0.6, 0], f: [-0.2, -0.4, 1], b: [0, 1, 0.4], c: 'soft'}},   // チェックで卓を叩く形(geki/knock.mjs)
@@ -35,7 +35,7 @@ export const POSES = {
 }
 const BODY = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'], TIPS = ['Right', 'Left'].flatMap(s => FINGERS.flatMap(f => [1, 2, 3].map(i => s + 'Hand' + f + i)))
 export const LEAN = new Set(['back', 'one', 'fold'])                       // もたれる形
-export const BONES = [...BODY, ...RIGHT, ...LEFT, ...TIPS]
+export const BONES = [...BODY, ...RIGHT, ...LEFT, ...TIPS, 'RightShoulder','LeftShoulder']
 const mirror = d => { const v = a => a && [-a[0], ...a.slice(1)], arm = a => ({...a, w: v(a.w), e: v(a.e), d: v(a.d), pole: v(a.pole), f: v(a.f), b: v(a.b)}); return {...d, turn: -(d.turn || 0), roll: -(d.roll || 0), head: [d.head[0], -d.head[1], -d.head[2]], R: arm(d.L), L: arm(d.R)} }
 
 const p0 = V(), finger = (th, c) => { for (const [i, n] of NAMES.entries()) for (const [b, q] of th.finger('Right', n, CURL[c][i], [3, 0, -3, -6, 0][i], n === 'Thumb' ? -30 : 0)) th.b[b].quaternion.copy(q); th.b.RightHand.updateMatrixWorld(true) }
@@ -54,6 +54,13 @@ function half(hands, root, name, m, way) {
     for (const [n, w] of [['Spine', 0.5], ['Spine1', 0.25], ['Spine2', 0.25]]) th.b[n].quaternion.multiply(rot((d.lean || 0) * w, (d.turn || 0) * w, (d.roll || 0) * w))
     th.root.updateMatrixWorld(true); const H = rot(...d.head)
     th.setWorld('Neck', th.wq('Neck').slerp(H.clone().multiply(up.Neck), 0.55)); th.setWorld('Head', H.multiply(up.Head))
+    // Advance the clavicle before solving the arm. Mirror the whole chain for the other side.
+    const reach = {fold:[.032,-.008],clasp:[.021,-.005],cheek:[.014,m>0?.011:-.007],side:[.018,-.004],one:[.009,-.006],back:[0,-.008]}[name]
+    if(reach){
+      const axis=th.wp('RightArm').sub(th.wp('RightShoulder')).normalize()
+      const goal=th.wp('RightArm').sub(th.wp('RightShoulder')).add(V(0,reach[1],reach[0])).normalize()
+      th.setWorld('RightShoulder',Q().setFromUnitVectors(axis,goal).multiply(th.wq('RightShoulder')))
+    }
     const high = (x, z, r) => { const p = hands.world(fr, V(x, TABLE, z)), h = sit(p.x, p.z, r * hands.unit); return TABLE + Math.max(h, 0) / hands.unit }
     let miss = 0; {
       const a = d.R, S = th.wp('RightArm'), {L1, L2} = th.arm.R, W = V(), pole = V()
@@ -71,6 +78,16 @@ function half(hands, root, name, m, way) {
         if (!tip && !arm) break; if (tip) W.z += 0.008; if (arm) { pole.y += 0.1; f.y -= 0.05; W.z += 0.002 } bend(f)
       }
       if (a.e || a.w[1] === 'rail') for (let i = 0; i < 14 && FINGERS.some(n => [2, 3, 4].some(j => { const o = th.b['RightHand' + n + j]; if (!o) return false; o.getWorldPosition(p0); return high(p0.x, p0.z, 0.014) > p0.y })); i++) { f.y += 0.09; W.y += 0.003; bend(f) }       // 指先が木枠に入らない所まで、手を起こす
+    }
+    // Limit wrist deviation in resting poses without touching deal or pickup actions.
+    if(reach){
+      const fore=th.wp('RightHand').sub(th.wp('RightForeArm')).normalize()
+      const hand=th.wp('RightHandMiddle1').sub(th.wp('RightHand')).normalize()
+      const angle=hand.angleTo(fore), limit=(name==='cheek'?54:34)*DEG
+      if(angle>limit){
+        const delta=Q().setFromUnitVectors(hand,fore)
+        th.setWorld('RightHand',Q().slerp(delta,1-limit/angle).multiply(th.wq('RightHand')))
+      }
     }
     const out = {q: BONES.map(n => th.b[n].quaternion.clone()), slide: d.slide || 0, look: d.look, miss}; hip.position.copy(hz); return out
   } finally { th.pin = pin; th.load(keep) }
