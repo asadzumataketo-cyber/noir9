@@ -30,6 +30,9 @@ export function equity(hands,board,trials=3000){
 }
 // 決着の表示用に、ポットごとの勝者をまとめる(返却分は除き、同じ勝者が続くポットは1つにする)。配分の計算には使わない。
 // 先頭がメインポット。seats は届いた席の情報、names は席を立った人も含む名前
+// 卓の描画に渡る同じ席配列から、返却を除いた決着を参照する。
+const settled=new WeakMap()
+export const settledPots=seats=>settled.get(seats)||[]
 export function potResults(v){
  let out=[]
  for(let p of v.pots){
@@ -39,6 +42,7 @@ export function potResults(v){
   let seats=(p.seats?p.seats.map(n=>v.seats.find(s=>s.seat===n)):p.winners.map(n=>v.seats.find(s=>s.name===n))).filter(Boolean)
   out.push({key,size:p.size,names:p.winners,seats,rank:seats.find(s=>s.rank)?.rank||null,tie:p.winners.length>1})
  }
+ if(v.phase==="end"&&v.seats)settled.set(v.seats,out)
  return out
 }
 const potName=(i,n)=>i?'サイド'+(n>2?i:''):'メイン'

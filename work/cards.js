@@ -1,3 +1,5 @@
+import {made,results} from './hand-mark.mjs'
+import {settledPots} from './runout.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
@@ -29,6 +31,43 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  t.repeat.set(1/13,1/5);t.offset.set(col/13,1-(row+1)/5);return true}
  const fresh=[]   // 読み込めた札の絵。1コマに1枚ずつ差し替える(ショーダウンで何枚も一度に届いても、動きが止まらないように)
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
+ const result=document.createElement('div')
+ result.setAttribute('role','status')
+ result.style.cssText='position:absolute;z-index:30;left:50%;transform:translateX(-50%);top:2%;max-width:66%;max-height:17%;overflow:auto;background:#100f0aed;color:#fff7df;border-block:1px solid #ceae69;padding:1cqh 2cqw;text-align:center;font:500 clamp(12px,3.6cqh,23px)/1.35 var(--n-ja,sans-serif)'
+ result.hidden=true
+ document.getElementById('game').append(result)
+ let previous,signature,mark
+ function markCards(state,board,hand,club){
+  const me=state?.seats?.find(p=>p.seat===state.me)
+  const end=state?.phase==='end',live=me?.active&&!me.fold&&state.phase==='play'
+  const key=board.join('')+'/'+hand.join('')
+  if(previous!==state||signature!==key){
+   previous=state;signature=key
+   const groups=end?settledPots(state.seats):[]
+   const won=board.length===5&&groups.some(g=>g.rank&&g.seats.includes(me))
+   mark=(live||won)&&board.length>=3&&hand.length===2?made([...board,...hand]):null
+   const rows=end&&(board.length===5||groups.every(g=>!g.rank))?results(groups,board,state.me):[]
+   result.hidden=!rows.length
+   result.replaceChildren()
+   result.scrollTop=0
+   for(const row of rows){
+    const line=document.createElement('div'),role=document.createElement('strong')
+    role.style.cssText='color:#ffdc85;font-size:1.32em;margin:0 1em;white-space:nowrap'
+    role.textContent=row.role
+    line.append(row.who,role,row.cards)
+    result.append(line)
+   }
+  }
+  if(!mark?.marked.size)return
+  for(const p of pieces.values()){
+   if(p.id!=='board'&&(p.id!=='hand'||club&&!simple&&peek.amt<.999))continue
+   if(p.ready&&mark.marked.has(p.c)){
+    p.halo.visible=true
+    p.halo.material.opacity=.98
+   }
+  }
+ }
+
  const edge=new T.MeshStandardMaterial({color:0xc5bca7,roughness:.8})
  // Large corner indices for public cards. Keep the original back and
  // player cards untouched, including every face-down and peek state.
@@ -94,7 +133,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
- let halo=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffdc7e,transparent:true,opacity:0,depthWrite:false}));halo.scale.set(1.095,1.065,.9);halo.position.z=-.018;o.add(halo);p.halo=halo;pieces.set(k,p)
+ let halo=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffbf38,toneMapped:false,transparent:true,opacity:0,depthWrite:false}));halo.scale.set(1.11,1.08,.9);halo.position.z=-.018;o.add(halo);p.halo=halo;pieces.set(k,p)
  if(!flip&&!simple&&spot&&(id==='hand'||id.startsWith('seat')||id==='board'))dealt.push(p)
  }
  club=!!spot&&(hooks.canPeek?.()||[...main.querySelectorAll('#seats .seat')].some((s,n)=>spot(n+1)))
@@ -209,6 +248,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(gone.length&&muckStep(now))request(120)
  let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
  // 札の枠の場所と、光っている札を、先にまとめて読む
+ const revealed=[]
  let rects=new Map(),els=new Set(),lit=new Set();for(let p of pieces.values()){rects.set(p,p.el.getBoundingClientRect());els.add(p.el)}
  for(let a of main.getAnimations({subtree:true})){let f=a.effect;if(f?.target&&!f.pseudoElement&&a.playState==='running'&&els.has(f.target)&&f.getComputedTiming().progress!=null)lit.add(f.target)}
  for(let p of pieces.values()){
@@ -217,7 +257,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let on=mini&&spot?spot(+id.slice(4)+1):null
  o.visible=shadow.visible=!!b.width
  if(id==='board'&&hooks.hide?.has(c)){o.visible=shadow.visible=false;continue}   // 演出が自分で描いている札
- let glow=lit.has(e)
+ let glow=lit.has(e)&&id!=='board'&&!hand
  p.halo.material.opacity=glow?.88:0;p.halo.visible=glow
  if(!b.width)continue
  let t0=p.start,F=null
@@ -292,6 +332,8 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  else if(!p.flip){o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);if(p.deal)o.position.y+=(oy-target.y)*(1-a)**2}
  o.position.y+=arc*.79+.018
  let fl=p.peel?ease:p.deal&&!F?turn*turn*(3-2*turn):u
+ p.ready=u>=1
+ if(id==="board"&&p.ready&&c!=="?")revealed[i]=c
  let pk=0
  if(hand&&club&&!simple){let q=peek.amt;fl=q<.5?q*.6:.3+(q-.5)*1.4;pk=Math.sin(Math.min(1,q)*Math.PI)}   // めくっている途中は手前を少し持ち上げる
  if(hand&&club&&!simple&&c!=='?'){
@@ -310,6 +352,8 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(mini)shadow.visible=false
  }
  if(club&&!simple&&peek.key===main.dataset.hand)hand3.update(hp,peek.amt,peek.bias);else hand3.hide()
+ const gap=revealed.findIndex(c=>!c)
+ markCards(hooks.state?.(),gap<0?revealed:revealed.slice(0,gap),hp.map(p=>p.c),club)
  hooks.after?.([...pieces.values()])   // 演出(work/geki)が札を動かす口
  }
  // 試験用: 札(自分の手札・場の札)が画面のどこに見えているか。peek は、のぞいている量(0=伏せたまま 1=開いた)
