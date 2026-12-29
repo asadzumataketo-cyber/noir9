@@ -531,6 +531,8 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye
  for(let k=1;k<9;k++){let e=kids[k-1];if(e&&hp[k]){if(e.classList.contains('beside'))e.classList.remove('beside');if(!e.classList.contains('compact'))e.classList.add('compact')}}
  let sizes=[];for(let k=1;k<9;k++){let e=kids[k-1];sizes[k]=e&&hp[k]?[e.offsetWidth,e.offsetHeight]:null}
  const near=screenBox(),used=[],heads=[]
+ const resting=Math.abs(look.yaw)+Math.abs(look.pitch)<=.05
+ const labelBottom=box.height*(view.corner&&resting ? .23 : .43)
  // Project the mask separately from the bounding box of the entire rig.
  // A raised arm must not move the nameplate across somebody else's eyes.
  for(let k=1;k<9;k++){
@@ -547,14 +549,26 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye
  for(let k=1;k<9;k++){
    const e=kids[k-1],head=heads[k]
    if(!e)continue
+   // Neighbours outside the resting camera still need a readable label.
+   // During a drag only follow heads actually visible in the new direction.
+   if(!head&&sizes[k]&&resting){
+     const [w,h]=sizes[k],side=Math.min(k,9-k)
+     const x=k<=4?w/2+6:box.width-w/2-6
+     const y=box.height*(.57-(side-1)*.11)
+     used.push({x,y,w,h})
+     e.style.opacity=1
+     e.style.setProperty('--x',x/box.width*100+'%')
+     e.style.setProperty('--y',y/box.height*100+'%')
+     continue
+   }
    if(!head){e.style.opacity=0;continue}
    const [w,h]=sizes[k],lo=top+h/2,left=w/2+5,right=box.width-left
    const x=Math.max(left,Math.min(right,head.x)),up=Math.max(lo,head.y-(head.h+h)*.5-4)
    let best=null,cost=Infinity
-   for(const y of [up,lo,lo+h+5,lo+2*(h+5),head.y+(head.h+h)*.5+5]){
-     if(y<lo||y>box.height*.43)continue
+   for(const y of [up,lo,lo+h+14,lo+2*(h+14),head.y+(head.h+h)*.5+5]){
+     if(y<lo||y>labelBottom)continue
      for(const dx of [0,1,-1,1.7,-1.7]){
-       const p={x:Math.max(left,Math.min(right,x+dx*((head.w+w)*.5+7))),y,w,h}
+       const p={x:Math.max(left,Math.min(right,x+dx*((head.w+w)*.5+7))),y,w,h:h+10}
        if(used.some(b=>overlaps(p,b)))continue
        const score=Math.abs(p.x-head.x)+1.4*Math.abs(y-up)+(heads.some(b=>overlaps(p,b))?box.width:0)
        if(score<cost){cost=score;best=p}
@@ -595,7 +609,7 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye
  dealerTag(box,barTop)
  for(let k=1;k<9;k++){let e=kids[k-1],h=hs[k];if(!e)continue
  if(!h||h.x<0||h.x>box.width+box.left){e.style.removeProperty('--x');e.style.removeProperty('--y');e.classList.remove('compact')
- if(!h&&SEAT_GAP&&k>=3&&k<=6){let g=GUEST_AT[9-k],[x]=screen(new T.Vector3(g[0]*K_CLUB,1.9,g[1]*K_CLUB)),w=e.offsetWidth;e.style.setProperty('--x',(Math.max(w/2+6,Math.min(box.width-w/2-6,x-box.left))/box.width*100).toFixed(2)+'%')}   // 空いている席の枠も、椅子の場所に合わせる
+ if(!h&&SEAT_GAP&&k>=3&&k<=6){let g=view.pose(k),[x]=screen(new T.Vector3(g.x,1.9,g.z)),w=e.offsetWidth;e.style.setProperty('--x',(Math.max(w/2+6,Math.min(box.width-w/2-6,x-box.left))/box.width*100).toFixed(2)+'%')}   // 空いている席の枠も、椅子の場所に合わせる
  // 横の席(1・2と7・8)の人は画面の外にいて、枠だけが端に出る。もっと離した並びでは、奥の人の服にかからないよう、その席の札のすぐ上(2・7)と横(1・8)へ下げる
  if(SEAT_GAP>=3&&(k<3||k>6)&&box.width>box.height){let q=seatSpots(k).hand,f=at=>screen(new T.Vector3(q.x*at,0,q.z*at))[1]-box.top,w=e.offsetWidth,ht=e.offsetHeight,near=k===1||k===8,side=notch(),x=near?w/2+3:w/2+(side?50:16)
  // 手前の席(1・8)は札の下、奥の席(2・7)は札の上。「CALL」などの小さい札は、下でなく横に出す(札とチップにかけない)
