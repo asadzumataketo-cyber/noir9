@@ -97,7 +97,7 @@ export function setup(el){
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
  const PITCHES=[.31,.391,.35],EYE={d:11.25,z:-1.51,w:12.35}
  // 画角の広さ(1 が前の画角。目線の高さは変えない)
- const WIDE=Math.min(1.4,Math.max(.8,+localStorage.noirWide||1.22))   // 本人の選択(Dec 25):「3 もっと広い」
+ const customWidth=+localStorage.noirWide, WIDE=Math.min(1.4,Math.max(.8,customWidth||1.22))
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
  let dealArm=null,flicks=[],dealHand=null
  const qa=new T.Quaternion(),ea=new T.Euler()
@@ -115,20 +115,25 @@ export function setup(el){
  let pitch=PITCHES[0],goal=pitch,frame,tickAt=0,inTick=false,last=null,foc=new T.Vector3(),focGoal=new T.Vector3(),focusSeat=null
  function aim(neutral){
  const seated=clubOn&&level()!=='low'
+ const focusTable=seated&&!customWidth&&cam.aspect>1
  const side=seated&&view.corner
  const lean=seated?view.lean:0
  const f=neutral||reducedCamera()||localStorage.noirMotion==="off"?0:1,tx=foc.x*f,tz=EYE.z+foc.z*f,d=EYE.d*(1-.05*f*Math.min(1,foc.length()/.6))
  if(side){
    // Move the eye in front of the near shoulder. Keep all three height
    // settings relative to the same resting pitch and retain the zoom cue.
-   const delta=pitch-PITCHES[0],z=7.8+(d-EYE.d)+foc.z*f
-   const y=2.75+7*Math.sin(delta)
+   const delta=pitch-PITCHES[0],z=(focusTable?9.15:7.8)+(d-EYE.d)+foc.z*f
+   const y=(focusTable?3.62:2.75)+7*Math.sin(delta)
    cam.position.set(tx+lean,y,z)
    cam.lookAt(tx+lean*.5,y-5*Math.tan(.407+delta),z-5)
  }else{
    cam.position.set(tx+lean,d*Math.sin(pitch),tz+d*Math.cos(pitch)-(lean ? .55 : 0))
    const reach=cam.position.z-4.35
    cam.lookAt(tx+lean*(1-(cam.position.z-tz)/reach),0,tz)
+ }
+ if(focusTable){
+   cam.rotateX(side?-.048:-.082)
+   cam.rotateOnWorldAxis(UP,-BOARD_AT[2].x*.021)
  }
  let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?-.01:.09),w,h);cam.updateMatrixWorld()
  // 見回し: 配置やカードの位置合わせは正面の向き(camL)で行い、描く時だけ首を回した向きにする
@@ -137,7 +142,7 @@ export function setup(el){
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){if(localStorage.noirShake==="half")k*=.5;cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
- function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*WIDE/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
+ function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*(clubOn&&level()!=="low"&&!customWidth ? .94 : WIDE)/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
  let fxl=null;const deckHooks={canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
    if(!dealHand?.palm(at,now,out))return null
@@ -533,6 +538,22 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye
  const near=screenBox(),used=[],heads=[]
  const resting=Math.abs(look.yaw)+Math.abs(look.pitch)<=.05
  const labelBottom=box.height*(view.corner&&resting ? .23 : .43)
+ // From the short ends the river sits high. Keep the six distant labels
+ // in one row and leave the two closest players at their respective edges.
+ if(resting&&!customWidth&&(view.index===3||view.index===6)&&box.width>box.height){
+   const step=(box.width-12)/6
+   if(sizes.every((s,k)=>!s||k===1||k===8||s[0]+3<=step)){
+     for(let k=1;k<9;k++){
+       if(!sizes[k])continue
+       const [w,h]=sizes[k],e=kids[k-1],side=k===1||k===8
+       const x=side?(k===1?w/2+6:box.width-w/2-6):6+step*(k-1.5)
+       e.style.opacity=1
+       e.style.setProperty('--x',x/box.width*100+'%')
+       e.style.setProperty('--y',side?'49%':(top+h/2)/box.height*100+'%')
+     }
+     return
+   }
+ }
  // Project the mask separately from the bounding box of the entire rig.
  // A raised arm must not move the nameplate across somebody else's eyes.
  for(let k=1;k<9;k++){
@@ -590,11 +611,11 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n;person(m,n==='Dye
  let pot=document.getElementById('pot'),st=document.getElementById('street');if(pot){if(on&&last?.seats){let pb=(pot.offsetParent||el).getBoundingClientRect()
  // ポットとストリートを場札の奥、中央にまとめる
  let x=(pb.width-pot.offsetWidth-(st?.offsetWidth||0)-pb.width*.01)/2,y=pb.height*.399
- if(view.index){
+ if(view.index||(!customWidth&&pb.width>pb.height)){
    const b=BOARD_AT[2], [u,v]=screen(new T.Vector3(b.x,.8,b.z))
    x+=u-pb.left-pb.width/2
    y=Math.max(pb.height*.22,v-pb.top-pot.offsetHeight-10)
-   if(view.corner){
+   if(view.corner||!view.index){
      const bottom=Math.max(...[BOARD_AT[0],BOARD_AT[4]].map(q=>screen(new T.Vector3(q.x,0,q.z+q.d/2))[1]))
      y=bottom-pb.top+9
    }
