@@ -97,6 +97,7 @@ export function setup(el){
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
  const PITCHES=[.31,.391,.35],EYE={d:11.25,z:-1.51,w:12.35}
  // 画角の広さ(1 が前の画角。目線の高さは変えない)
+ const tableHalfWidth=Math.tan(75*Math.PI/360)
  const customWidth=+localStorage.noirWide, WIDE=Math.min(1.4,Math.max(.8,customWidth||1.22))
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
  let dealArm=null,flicks=[],dealHand=null
@@ -132,7 +133,9 @@ export function setup(el){
    cam.lookAt(tx+lean*(1-(cam.position.z-tz)/reach),0,tz)
  }
  if(focusTable){
-   cam.rotateX(side?-.048:-.082)
+   cam.position.z+=side?1.35:lean?1.48:.97
+   cam.position.y+=.12
+   cam.rotateX(side?-.011:-.084)
    cam.rotateOnWorldAxis(UP,-BOARD_AT[2].x*.021)
  }
  let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?-.01:.09),w,h);cam.updateMatrixWorld()
@@ -142,7 +145,7 @@ export function setup(el){
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){if(localStorage.noirShake==="half")k*=.5;cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
- function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*(clubOn&&level()!=="low"&&!customWidth ? .94 : WIDE)/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
+ function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan((clubOn&&level()!=="low"&&!customWidth ? tableHalfWidth : EYE.w*WIDE/EYE.d)/cam.aspect)*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
  let fxl=null;const deckHooks={canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
    if(!dealHand?.palm(at,now,out))return null
