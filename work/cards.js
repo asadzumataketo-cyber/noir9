@@ -29,7 +29,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  t.repeat.set(1/13,1/5);t.offset.set(col/13,1-(row+1)/5);return true}
  const fresh=[]   // 読み込めた札の絵。1コマに1枚ずつ差し替える(ショーダウンで何枚も一度に届いても、動きが止まらないように)
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
- const edge=new T.MeshStandardMaterial({color:0xf3e6cc,roughness:.6})
+ const edge=new T.MeshStandardMaterial({color:0xc5bca7,roughness:.8})
  // Large corner indices for public cards. Keep the original back and
  // player cards untouched, including every face-down and peek state.
  const publicFaces=new Map()
@@ -37,7 +37,9 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
    if(c==='?'||!/^([2-9TJQKA])[♠♥♦♣]$/.test(c))return face(c)
    if(publicFaces.has(c))return publicFaces.get(c)
    const map=tex(192,g=>{
-     g.fillStyle='#fff9ee';g.fillRect(0,0,192,268)
+     const paper=g.createLinearGradient(0,0,120,268)
+     paper.addColorStop(0,'#fffdf6');paper.addColorStop(1,'#e6dfce')
+     g.fillStyle=paper;g.fillRect(0,0,192,268)
      g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
      g.textAlign='center';g.font='bold 152px Arial,sans-serif'
      g.fillText(c[0]==='T'?'10':c[0],96,123,164)
@@ -75,8 +77,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
- const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(0,0,0,.06)';let m=4+i*2.6,r=18-i*.9;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
- const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.2,1.2*ASP+.06)
+ const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(18,11,5,.085)';let m=3+i*.82,r=10-i*.34;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
+ const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.16,1.16*ASP)
  let raf,until=0
  function sync(){
  let live=new Set(),now=performance.now(),count=0,dealt=[]
