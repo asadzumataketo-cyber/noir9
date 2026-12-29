@@ -140,3 +140,18 @@ dialog .day button{margin:0!important;min-height:44px;height:44px;padding:0 6px;
 .dtask .pips{display:flex;gap:3px;margin-top:5px}.pips u{width:12px;height:5px;border-radius:3px;background:#ffffff26}.pips u.on{background:#ecca82}.dtask strong{color:#ffe3a6;font-size:max(11.5px,calc(3.05*var(--bv)));text-align:right;white-space:nowrap}.dtask em{font:500 max(10px,calc(2.6*var(--bv))) var(--n-ja);color:#d9caa8;text-align:right;white-space:nowrap}.dtask.ok{border-color:#ecca8280}.dtask.ok em{color:#8fe0b4}
 .dnote{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px!important;margin-bottom:0!important}.dnote button{width:auto!important;margin:0!important;flex:none;padding:0 16px}.days:not(:has(.today)) .day>i{height:14px}
 @media (orientation:landscape){dialog.bonus{width:min(94vw,900px)}}@media(max-height:340px){.dp{height:11dvh}.dt{height:9dvh}}@media(max-width:760px){.dtask img{display:none}.dtask{padding:5px 7px;column-gap:5px}.dtasks{gap:5px}}
+
+/* Match the phone composition on high-resolution landscape screens. */
+@media (orientation:landscape) and (min-height:650px){
+ main #home.studio{--dock:17.5cqh;--floor:max(4cqh,env(safe-area-inset-bottom))}
+ #home.studio .h-dock button{font-size:3cqh}
+ #home.studio .h-sub button,#home.studio #quick small{font-size:2.55cqh}
+ #home.studio #settings{width:6cqh;height:6cqh}
+ #home.studio #settings svg{width:3.7cqh}
+ #home.studio .dot{font-size:2.4cqh;min-width:4cqh;height:4cqh;border-radius:2cqh;line-height:calc(4cqh - 3px);top:-1.4cqh;right:-1.4cqh}
+ dialog.bonus{width:min(94vw,204dvh);max-width:96vw}
+ dialog.bonus .days{gap:1.5dvh}
+ dialog.bonus .day em{padding:1.4dvh 0}
+ dialog.bonus #dget,dialog.bonus .day>i{font-size:3dvh;height:10dvh}
+ dialog.bonus .dnote small{font-size:2.4dvh}
+}

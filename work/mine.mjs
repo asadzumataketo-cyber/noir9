@@ -6,7 +6,7 @@ export const SUITS = ['charcoal-suit', 'black-suit', 'brown-tweed', 'emerald-vel
 export const stock = (mask, outfit) => { const s = String(outfit || '').split('.')[1]; return 'art/home/me/' + (MASK.includes(mask) ? mask : 'jackal') + '-' + (SUITS.includes(s) ? s : SUITS[0]) + '.webp' }
 // 姿が変わる部位だけの合言葉。カードやチップを替えても撮り直さない
 const BODY = ['avatar', 'outfit', 'hat', 'eyewear', 'watch', 'ring', 'pin', 'gloves', 'cuffs']
-export const lookKey = (eq = {}, av = {}) => 'v1' + JSON.stringify([BODY.map(k => eq?.[k] || null), av?.dye || 0])
+export const lookKey = (eq = {}, av = {}) => 'v2' + JSON.stringify([BODY.map(k => eq?.[k] || null), av?.dye || 0])
 const open = () => new Promise((ok, no) => { const r = indexedDB.open('noir-me', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || Error('indexedDB')) })
 const run = async (mode, f) => { const db = await open(); try { return await new Promise((ok, no) => { const t = db.transaction('p', mode), r = f(t.objectStore('p')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error) }) } finally { db.close() } }
 // 端末に残せない設定でも、ホームは用意した絵で動く

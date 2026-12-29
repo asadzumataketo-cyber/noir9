@@ -132,8 +132,21 @@ export function go(p) {
 // 3Dの会場データの置き場所(アプリ版は同梱)
 export const asset = name => (typeof window !== 'undefined' && window.NOIR_SERVER ? '' : '/') + name
 // 設定画面に足す画質のボタン(HTML文字列)と、押したときの処理
-export const qualityRow = () => '<div class="row" id="quality">' + Object.entries(QUALITIES).map(([k, n]) => '<button data-q="' + k + '"' + (k === quality ? ' class="gold"' : '') + '>画質 ' + n + '</button>').join('') + '</div><p><small>今の画質: ' + QUALITIES[level()] + (fps ? '　・　描画 約' + fps + ' fps' : '') + (quality === 'auto' ? '(30fpsを下回ると自動で下げます)' : '') + '</small></p>'
+export const reducedCamera=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+const cameraOptions=()=>[
+ ['noirMotion','自動カメラ'],['noirDof','背景ぼかし'],['noirShake','画面揺れ']
+].map(([key,title])=>{
+ const value=reducedCamera()?'オフ':LS[key]==='off'?'オフ':key==='noirShake'&&LS[key]==='half'?'弱':'オン'
+ return '<button data-camera="'+key+'" '+(reducedCamera()?'disabled':'')+'>'+title+'　'+value+'</button>'
+}).join('')
+export const qualityRow = () => '<div class="row" id="quality">' + Object.entries(QUALITIES).map(([k, n]) => '<button data-q="' + k + '"' + (k === quality ? ' class="gold"' : '') + '>画質 ' + n + '</button>').join('') + '</div><p><small>今の画質: ' + QUALITIES[level()] + (fps ? '　・　描画 約' + fps + ' fps' : '') + (quality === 'auto' ? '(30fpsを下回ると自動で下げます)' : '') + '</small></p><div class="row">'+cameraOptions()+'</div>'
 export function bindQuality(after) {
+  document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{
+    const key=b.dataset.camera
+    LS[key]=LS[key]==='off'?'on':key==='noirShake'&&LS[key]!=='half'?'half':'off'
+    listeners.forEach(f=>f())
+    after?.()
+  })
   document.querySelectorAll('#quality [data-q]').forEach(b => b.onclick = () => { setQuality(b.dataset.q); after?.() })
 }
 
@@ -162,4 +175,11 @@ if (typeof window !== 'undefined' && window.Capacitor) {
   try { plug('StatusBar')?.hide() } catch {}
   addEventListener('load', () => { try { plug('SplashScreen')?.hide() } catch {} })
   try { plug('App')?.addListener('appStateChange', st => { if (st.isActive) resumers.forEach(f => f()) }) } catch {}
+}
+
+// Keep HUD text in the DOM. Limit only the 3D buffer, with one uniform scale.
+export function scenePixels(w,h,simple=false,tier=level()){
+  const limit=simple||tier==='low'?1280:tier==='mid'?1920:2560
+  const ratio=Math.min(renderScale(simple),limit/Math.max(w,h),Math.sqrt(limit*limit*9/16/(w*h)))
+  return [Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio))]
 }

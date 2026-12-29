@@ -30,6 +30,23 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  const fresh=[]   // 読み込めた札の絵。1コマに1枚ずつ差し替える(ショーダウンで何枚も一度に届いても、動きが止まらないように)
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
  const edge=new T.MeshStandardMaterial({color:0xf3e6cc,roughness:.6})
+ // Large corner indices for public cards. Keep the original back and
+ // player cards untouched, including every face-down and peek state.
+ const publicFaces=new Map()
+ function boardFace(c){
+   if(c==='?'||!/^([2-9TJQKA])[♠♥♦♣]$/.test(c))return face(c)
+   if(publicFaces.has(c))return publicFaces.get(c)
+   const map=tex(192,g=>{
+     g.fillStyle='#fff9ee';g.fillRect(0,0,192,268)
+     g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
+     g.textAlign='center';g.font='bold 152px Arial,sans-serif'
+     g.fillText(c[0]==='T'?'10':c[0],96,123,164)
+     g.font='bold 139px Georgia,serif';g.fillText(c[1],96,242,135)
+   },268)
+   const m=new T.MeshBasicMaterial({map,toneMapped:false})
+   publicFaces.set(c,m)
+   return m
+ }
  function face(c){
  if(mats.has(c))return mats.get(c)
  let map=tex(256,g=>{
@@ -71,7 +88,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,id==='board'&&hooks.board?boardFace(c):face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
@@ -99,7 +116,8 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
      g.forEach((p,i)=>{
        const start=p.o.position.clone(),q=p.o.quaternion.clone(),flat=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,i?.10:-.07))
        const hold={yaw:.15,at(_,t,pos,rot){
-         const u=Math.min(1,Math.max(0,t/.22)),w=u*u*(3-2*u)
+         // 指先が手札に届くまで札を動かさない
+         const u=Math.min(1,Math.max(0,(t-.15)/.07)),w=u*u*(3-2*u)
          a.point(t,pos);pos.x+=(i?1:-1)*.085;pos.y+=i*.009;pos.lerp(start,1-w);rot.copy(q).slerp(flat,w)
        }}
        gone.push({p,i,mv,hold,act:a,t:now+a.release*1000,from:start.clone(),q0:q.clone(),sx:p.o.scale.x,hero:true})
@@ -158,7 +176,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
  hand.addEventListener('pointerup',up);hand.addEventListener('pointercancel',up)}}
  const GAP=150,FLY=430,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
- function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return {x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
+ function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return hooks.board?.(p.i)??{x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
  function schedule(list,now){
  let items=list.map(p=>({p,t:aimOf(p)})).filter(q=>q.t)
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
@@ -183,6 +201,8 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(!rect.width)return
  let cam=hooks.cam||cam0;cam.updateMatrixWorld()
  let now=performance.now()
+ if(hooks.muck)MUCK.set(hooks.muck.x,.012,hooks.muck.z)
+ const deck=hooks.deck?.()
  if(peekStep())request(120)
  if(gone.length&&muckStep(now))request(120)
  let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
@@ -200,7 +220,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(!b.width)continue
  let t0=p.start,F=null
  // 配る元: NOIR-Club ではディーラーの右手(NOIR-Nine の DealArm の指先)、それ以外は従来どおり右奥
- let ox=p.o0?p.o0.x:spot?.67:.9,oy=spot?.59:0,oz=p.o0?p.o0.z:spot?-4.42:-4.1
+ let ox=p.o0?p.o0.x:deck?.x??(spot?.67:.9),oy=spot?.59:0,oz=p.o0?p.o0.z:deck?.z??(spot?-4.42:-4.1)
  if(p.deal&&!p.flip){
  // 1枚目の動き: 手元を離れたカードが回りながら低く卓の上を滑り、速さを落として止まる
  let u1=(now-p.start)/FLY
@@ -208,7 +228,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(p.o0&&hooks.palm?.(p.at,now,cv)){o.visible=true;o.position.set(cv.x,cv.y+.012,cv.z);o.rotation.set(Math.PI/2,0,0);o.scale.set(.78,.78,.78)}   // 離すまでは、伏せたまま手の下にある
  continue}
  let tx,tz,ty,yaw,sz
- if(on){yaw=Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
+ if(on){yaw=on.yaw??Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
  else if(hand){let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2;tx=x*1.1;tz=EDGE_Z-.35*i;ty=.01+.004*i;yaw=0;sz=.8}
  if(on||hand){
  if(u1<1||on){
@@ -223,7 +243,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let u=Math.max(0,Math.min(1,(now-t0)/(p.peel?1500:F?620:450))),a=1-(1-u)**3
  if(on){
  // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
- let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
+ let yaw=on.yaw??Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
  target.set(on.x+tx*(i?.25:-.25),on.y,on.z+tz*(i?.25:-.25))
  o.position.copy(target)
  if(p.flip){

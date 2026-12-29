@@ -130,7 +130,7 @@ $('emote').onclick=()=>{if($('stkbar'))return closeStk();if(!s?.emotes?.length)r
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 // シーズンの入口。開催中だけ出す。届いた報酬があれば赤い点だけで知らせ、画面は勝手に開かない
 $('season').onclick=()=>{location.href=window.NOIR_SERVER?'season.html':'/season'}
-async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;entry('season',v.me?'Lv.'+v.me.level:'見てみる',v.me?.fresh.length||0)}catch{}}
+async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;entry('season',v.me?'Lv.'+v.me.level:'見てみる',v.me?.fresh?.length||0)}catch{}}
 // ホームの入口に添える一言と、赤い丸。丸は、今すぐ受け取れる物・返事を待っている物がある時だけ(n=その数)
 function entry(id,sub,n=0){let b=$(id);b.hidden=false;b.querySelector('small').textContent=sub;dot(b.querySelector('.dot'),n)}
 function dot(el,n){el.hidden=!n;el.textContent=n>9?'9+':n||''}
