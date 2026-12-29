@@ -173,7 +173,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
- const BOARD_TILT=+(localStorage.noirBoardTilt??.78),size0=b=>b.w
+ const BOARD_TILT=+(localStorage.noirBoardTilt??1.16),size0=b=>b.w
  const MUCK=hooks.muck?new T.Vector3(hooks.muck.x,.012,hooks.muck.z):new T.Vector3(-.5,.012,-3.3)   // 捨て札置き場(spots.mjs と同じ)
  // 札を捨てる(本人が選んだ Claude 版): はじいて低く飛び、フェルトをすべって止まる。フォールドした札は次のハンドまで置いておく
  const mk={},qf=new T.Quaternion(0,1,0,0),qm=new T.Quaternion(),vm=new T.Vector3()
@@ -339,7 +339,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(hand&&club&&!simple&&c!=='?'){
  // ピーク: 奥の辺を支点に、手前の辺を持ち上げるようにめくる(途中は少し浮かせて光を受ける)
  let th=(1-fl)*Math.PI
- o.rotation.set(F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25,0,spin+arc*.15,'XYZ');o.scale.set(size,size*(hand||mini?1:1.03),size)
+ o.rotation.set(F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25,0,spin+arc*.15,'XYZ');o.scale.setScalar(size)
  if(u>=1&&hand)(p.base||(p.base={p:new T.Vector3(),q:new T.Quaternion()})),p.base.p.copy(o.position),p.base.q.copy(o.quaternion),p.base.s=size;else p.base=null
  qb.copy(o.quaternion);qh.setFromAxisAngle(AX,th);o.quaternion.multiply(qh)
  hinge.set(0,ASP*.15*size,0);let h1=hinge.clone().applyQuaternion(qb),h2=hinge.applyQuaternion(o.quaternion);o.position.add(h1.sub(h2));   // 伏せている時は半枚ぶん奥、開くと元の位置
@@ -347,7 +347,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  }else{
  o.rotation.set((F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25)-pk*.35,c==='?'?Math.PI:(1-fl)*Math.PI,spin+arc*.15+pk*.06*(i?-1:1),'XYZ')
  if(pk)o.position.y+=pk*.05}
- o.scale.set(size,size*(hand||mini?1:1.03),size)
+ o.scale.setScalar(size)
  shadow.position.set(o.position.x+.026,.02,o.position.z+.07);shadow.rotation.set(-Math.PI/2,0,spin);shadow.scale.set(size,size,1)
  if(mini)shadow.visible=false
  }
