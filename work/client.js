@@ -139,7 +139,7 @@ let today=null,dayGot=[]
 // 運営が止めたアカウント: 理由と問い合わせ先を見せる。退会はラウンジの画面でできる
 let halt=null
 function haltView(){dialog(stopHTML(halt)+'<button id="hbye">退会の手続きへ</button>');$('hbye').onclick=()=>$('lounge').onclick()}
-const homeDaily=(count=false)=>{let on=!!today?.on,wait=!!(on&&today.me&&today.bonus?.n&&!today.bonus.opened);$('daily').hidden=!on;if(on)entry('daily',!today.me?'アカウントで受け取れます':wait?'今日の分があります':'今日のチップ '+dayDone().length+'/'+today.tasks.length,wait?1:0);myChips(count);dayTimer()}
+const homeDaily=(count=false)=>{let on=!!today?.on,wait=!!(on&&today.me&&today.bonus?.n&&!today.bonus.opened);$('daily').hidden=!on;if(on)entry('daily',!today.me?'登録で受け取れます':wait?'今日の分があります':'今日のチップ '+dayDone().length+'/'+today.tasks.length,wait?1:0);myChips(count);dayTimer()}
 async function loadDaily(){try{let t=seasonToken(),r=await fetch(server().http+'/api/daily',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});today=r.ok?await r.json():null;halt=r.status===403?(await r.json()).stopped||null:null;if(halt&&!s)haltView()}catch{today=null}
  let on=!!today?.on;homeDaily();if($('tdaily')){$('tdaily').hidden=!on;if(on)txt('tdaily',dailyTxt())}return today}
 const dayDone=()=>today.tasks.filter(t=>t.have>=t.need),dailyTxt=()=>'今日のチップ'+(today.me?'　'+dayDone().length+'/'+today.tasks.length:'')
