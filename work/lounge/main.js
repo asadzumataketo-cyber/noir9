@@ -1,11 +1,11 @@
 // ラウンジの画面: アカウント(ゲスト登録・引き継ぎ)、アイテム一覧、試着・装備・取り消し・初期装備、展示エリアの切り替え。
 // 所有と装備の確定はサーバー(/api)が決める。ここでの試着は画面の中だけで、保存されない。
 import * as T from 'three'
-import { LoungeScene, STATIONS, WIDE } from './scene.js'
+import { LoungeScene, STATIONS } from './scene.js'
 import { Extras } from './avatar.js'
 import { RigAvatar } from './rig-avatar.js'
-import { lookKey, plain, savePortrait, readPortrait } from '../mine.mjs'
-import { takePortrait } from './portrait.js'
+import { lookKey, plain, stock, savePortrait, readPortrait } from '../mine.mjs'
+import { takePortrait, SHOT } from './portrait.js'
 import { loadRig, maskOf, MASKS, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { StillLife, FxPreview } from './props.js'
@@ -62,26 +62,29 @@ let saved = {}, trial = {}, tab = null, avatarSettings = null
 const q = level()
 const scene = new LoungeScene($('view'), { quality: q, scale: Math.max(1.5, renderScale(false)) })
 let avatar = new Extras()   // 人物が届くまでは誰も座らせない
+// 人物の代わりの絵: 仮面と衣装ごとに用意した、ホームと同じ絵。3Dの人物が届くまでの間と、3Dを描けない機械で使う
+const flat = $('flat'), stand = eq => { const it = STATIONS[scene.station].item, on = scene.flat || !avatar.rig; flat.hidden = !on || !!it && !scene.flat; flat.className = it ? 'item' : ''; if (on) { const u = it ? pic((eq.cards || '').split('.')[1] || 'noir-club') : base + stock(maskOf(L(eq.avatar)), eq.outfit); if (flat.getAttribute('src') !== u) flat.src = u } }
 // 人物はどの画質でも、本人の NOIR9-Rig の細かい形(1人だけなので軽い)。部屋は絵なので、読み込むのは人物と椅子だけ。
 // 読めないときは「もう一度読み込む」を出す。代わりの人形は出さない
 const load = url => new Promise((ok, ng) => new GLTFLoader().load(url, g => ok(g.scene), undefined, ng))
 const glbCache = new Map(), loadGlb = url => { if (!glbCache.has(url)) { const p = load(url); glbCache.set(url, p); p.catch(() => glbCache.delete(url)) } return glbCache.get(url) }
 const again = (f, n) => f().catch(e => { if (!n) throw e; return new Promise(r => setTimeout(r, 1500)).then(() => again(f, n - 1)) })
 async function seat() {
+  if (scene.flat) return
   const w = $('wait'); w.hidden = false; w.disabled = true; w.textContent = '席を用意しています'
   try {
-    const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + (q === 'high' ? '' : '_lite') + '.glb'), 2))])
+    const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + (q === 'high' || n === 'armchair' ? '' : '_lite') + '.glb'), 2))])
     chairStyle(chair)
     const ga = new RigAvatar(rig, { pos: [0, 0, 0], rotY: 0, scale: 1 }, loadGlb, { suit, jacket })
-    scene.turn.add(chair, ga.root); avatar = ga; ga.onReady = () => kick()   // 時計とピンが届いたら描き直す
-    if (me) wear(current()); else if (catalog) wear(saved)
+    scene.turn.add(chair, ga.root); avatar = ga; stand({}); scene.gleam(); ga.onReady = () => kick()   // 時計とピンが届いたら描き直す
+    wear(me ? current() : saved)
     w.hidden = true
-    if (scene.turn.visible) { scene.cam = [...WIDE]; scene.yaw = -.5; scene.go(scene.station) }; kick()   // 部屋の全景から、ゆっくり寄る
+    if (scene.turn.visible) scene.yaw = SHOT.yaw; kick(1500)   // 代わりの絵と同じ向きから始めるので、絵が立体に入れ替わって動き出したように見える
   } catch (e) { console.warn('人物を読めませんでした', e); w.disabled = false; w.textContent = 'もう一度読み込む' }
 }
 $('wait').onclick = seat; seat()
 { const r = $('room'), bl = $('blur'); scene.onView = (c, k, b) => { r.style.transform = 'translate3d(' + (-c.x * k).toFixed(1) + 'px,' + (-c.y * k).toFixed(1) + 'px,0) scale(' + k.toFixed(4) + ')'; bl.style.opacity = b.toFixed(3) } }   // 部屋の絵を、人物と同じ寄り方で動かす。寄るほど奥をぼかす
-const still = new StillLife(scene.items, base)
+const still = scene.flat ? { show() {} } : new StillLife(scene.items, base)
 if (new URLSearchParams(location.search).has('shoot')) window.__shoot = { T, STATIONS, scene, still, loadGlb, takePortrait, get avatar() { return avatar }, get byId() { return byId } }   // 一覧の小さな画像を撮るとき用
 const fx = new FxPreview(scene.scene, new T.Vector3(0, 1.25, .1))
 scene.anims.add(dt => { avatar.update(dt); fx.update(dt) })
@@ -155,6 +158,8 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 // --- 装備を3Dに反映する ---
 const L = id => byId.get(id)?.look || {}
 function wear(eq) {
+  stand(eq); if (scene.flat) return showcase(eq), kick()
+  if (avatar.root) avatar.root.visible = !!eq.outfit   // 装備が届くまでは、いすだけを見せる
   const av = L(eq.avatar)
   avatar.setBody(avatarSettings || {}, av)
   avatar.setOutfit(L(eq.outfit), eq.outfit)
@@ -163,7 +168,7 @@ function wear(eq) {
   showcase(eq); kick()
 }
 // カードとチップと卓の布(開いたときに作る)
-function showcase(eq) { if (STATIONS[scene.station].item) still.show(eq); ringShow(eq) }
+function showcase(eq) { stand(eq); if (STATIONS[scene.station].item) still.show(eq); ringShow(eq) }
 // 枠の試着: 卓の名札に出るのと同じ、丸い絵と枠を大きく見せる
 function ringShow(eq) {
   const on = tab === 'frames', r = L(eq.frame).ring; $('ring').hidden = !on; scene.items.visible = !!STATIONS[scene.station].item && !on; if (!on) return
@@ -172,9 +177,10 @@ function ringShow(eq) {
 
 // --- 一覧 ---
 function openStation(key) {
+  if (!catalog) return
   scene.go(key); kick()
   for (const b of $('stations').children) b.classList.toggle('on', b.dataset.k === key)
-  tab = null; list(); showcase(current())
+  tab = null; picked.id = null; list(); showcase(current())
 }
 // 欄: 並べられる物がある欄だけ
 function tabBar() {
@@ -199,17 +205,24 @@ function list() {
     const own = owned.has(it.id), t = thumb(it)
     return (items[n - 1]?.slot === it.slot ? '' : none(it.slot)) + tile((isOn(it) ? ' on' : '') + (own ? '' : ' locked'), 'data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '"', t, tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, it.slot === 'title' ? '<i class="ttl">' + esc(it.name) + '</i>' : '<i class="sw" style="background:' + swatch(it) + '"></i>').replace('</span><b>', (own ? '' : LOCK) + '</span><b>')
   }).join('')
-  updateBar(); ringShow(eq)
+  updateBar(); ringShow(eq); title(items.filter(i => i.slot !== 'emote' && isOn(i)))
+}
+// 左上に、いま着けている物の名前を大きく出す
+function title(on) {
+  const it = on.length > 1 ? on.find(i => i.id === picked.id) : on[0], n = tab === '_custom' ? DYE_NAMES[avatarSettings?.dye || 0] : !it ? '' : tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, b = $('now')
+  if (b.textContent === n) return; b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''
 }
 function swatch(it) { const l = it.look || {}, c = l.base || l.color || l.metal || l.body || l.back || l.felt || l.a || l.lens || l.case || l.tint; return c && c !== 'current' ? 'linear-gradient(135deg,' + c + ',' + (l.accent || l.edge || l.rim || l.b || l.text || c) + ')' : 'linear-gradient(135deg,#1f5a45,#d8c08a)' }
 $('items').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return
-  if (b.dataset.none) { const s = b.dataset.none; trial[s] = s === 'frame' ? catalog.starters.frame[0] : null; wear(current()); return list() }   // 枠は外す代わりに、最初の物へ戻す
+  if (b.dataset.none) { const s = b.dataset.none; trial[s] = s === 'frame' ? catalog.starters.frame[0] : null; wear(current()); return picked() }   // 枠は外す代わりに、最初の物へ戻す
   const it = byId.get(b.dataset.id); if (!it) return
   if (it.slot === 'emote') { avatar.play(it.look.anim); stickerPop(it); return toggleEmote(it) }
   if ((it.slot === 'winfx' || it.slot === 'allinfx') && !it.look.pic) fx.play(it.look, RAR[it.rarity])
-  trial[it.slot] = it.id; wear(current()); list()
+  trial[it.slot] = picked.id = it.id; wear(current()); picked()
 })
+// 選んだ時: 一覧の位置はそのままで、選んだ物に光を走らせ、人物の映り込みもひと回りさせる
+function picked() { const y = $('items').scrollTop; list(); $('items').scrollTop = y; $('items').querySelector('.on')?.classList.add('hit'); scene.gleam(); kick(1200) }
 function toggleEmote(it) {
   const owned = new Set(me?.inventory || []); if (!owned.has(it.id)) return
   const cur = [...(current().emotes || [])], i = cur.indexOf(it.id)
@@ -218,15 +231,22 @@ function toggleEmote(it) {
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const near = NEAR[tab]; tab = b.dataset.c; list(); if (near || NEAR[tab]) { scene.focus(NEAR[tab]); kick() } })
 const NEAR = { watches: { top: .93, bot: .66, yaw: -.95 }, pins: { top: 1.19, bot: .87, yaw: -.3 } }   // 手首と胸へ寄る
-$('stations').innerHTML = Object.entries(STATIONS).map(([k, s]) => '<button data-k="' + k + '"' + (k === 'avatar' ? ' class="on"' : '') + '>' + s.label + '</button>').join('')
+const ICON = {
+  avatar: '<path d="M2.5 8.2c3-1.6 6.2-1.7 9.5.2 3.3-1.9 6.5-1.8 9.5-.2.2 5-2 8.500-5.400 8.500-2 0-3-1.700-4.100-1.700s-2.100 1.700-4.100 1.700C4.500 16.700 2.300 13.200 2.500 8.200z"/><path d="M6 11.200c1.300-.9 2.700-.8 3.800.4-1.300.8-2.700.7-3.800-.4zM18 11.200c-1.300-.9-2.700-.8-3.800.4 1.300.8 2.700.7 3.800-.4z"/>',
+  closet: '<path d="M8.300 3.500 4 6v14.500h16V6l-4.300-2.500L12 13z"/><path d="M8.300 3.500 7 8.200l2.200.9M15.700 3.500 17 8.200l-2.200.9M12 13v7.500M10.200 5l1.8 1.300L13.800 5"/>',
+  crown: '<path d="M4 18 2.800 7.500l5 4L12 5l4.200 6.5 5-4L20 18zM4.500 21h15"/>',
+  table: '<path d="m3 6.800 5.800-1.700 3.700 12.700-5.800 1.700zM11 4.500h8.500v14h-5.800"/><path d="m15.700 8.500 1.9 2.900-1.9 2.900-1.9-2.900z"/>',
+  stage: '<path d="M4 4.500h16v12h-8.500L7 20.500v-4H4z"/><path d="M9 9.200v.9M15 9.200v.9M8.800 12.300c1.9 1.9 4.500 1.9 6.400 0"/>',
+}
+$('stations').innerHTML = Object.entries(STATIONS).map(([k, s]) => '<button data-k="' + k + '"' + (k === 'avatar' ? ' class="on"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg><span>' + s.label + '</span></button>').join('')
 $('stations').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openStation(b.dataset.k) })
 
 // 衣装の色(サーバーに範囲の確認あり)
 function custom(box) {
   const s = avatarSettings, d = s.dye || 0
   box.className = ''; box.innerHTML = DYES.map((c, i) => tile(i === d ? ' on' : '', 'data-dye="' + i + '"', pic('dye-' + i), DYE_NAMES[i])).join('')
-  box.onclick = e => { const b = e.target.closest('button[data-dye]'); if (!b) return; s.dye = Number(b.dataset.dye); trial._avatar = true; wear(current()); custom(box); updateBar() }
-  updateBar()
+  box.onclick = e => { const b = e.target.closest('button[data-dye]'); if (!b) return; s.dye = Number(b.dataset.dye); trial._avatar = true; wear(current()); custom(box); box.querySelector('.on')?.classList.add('hit'); scene.gleam(); updateBar() }
+  updateBar(); title([])
 }
 
 // 装備の確定・取り消し・初期装備
@@ -237,7 +257,7 @@ function updateBar() {
   $('save').textContent = '装備する'
   $('cancel').disabled = !changes.length && !trial._avatar
   const pick = byId.get(notOwned.at(-1)?.[1])
-  $('status').innerHTML = pick ? '<b>' + esc(pick.name) + '</b><i style="color:' + RAR[pick.rarity] + '">' + RAR_JA[pick.rarity] + '</i><span>まだ手に入りません</span>' : changes.length || trial._avatar ? '<span>試着中です</span>' : ''
+  $('status').innerHTML = pick ? '<i style="color:' + RAR[pick.rarity] + '">' + RAR_JA[pick.rarity] + '</i><span>まだ手に入りません</span>' : changes.length || trial._avatar ? '<span class="try">試着中</span>' : ''
 }
 $('cancel').onclick = () => { trial = {}; avatarSettings = { ...me.avatar }; wear(saved); list() }
 $('save').onclick = async () => {
@@ -392,7 +412,11 @@ function start(m) {
 
 // 起動
 ;(async () => {
-  try { catalog = await api('catalog') } catch { $('who').textContent = 'サーバーにつながりません'; return }
+  for (let n = 0; !catalog; n++) try { catalog = await api('catalog') } catch {   // 電波の弱い所でも、空の欄のままにしない
+    if (n < 2) { await new Promise(r => setTimeout(r, 1200)); continue }
+    $('who').textContent = 'サーバーにつながりません'; $('items').className = 'lost'; $('items').innerHTML = '<p>つながりませんでした。<br>電波のよい所で、もう一度試してください。</p><button class="gold">もう一度読み込む</button>'; $('items').onclick = () => location.reload(); return
+  }
+  document.body.classList.remove('load')
   byId = new Map(catalog.items.map(i => [i.id, i]))
   const back = await googleReturn()   // Google の画面から戻ってきた所なら、続きをする
   token = LS.noirToken || null

@@ -2,7 +2,7 @@
 
 | ファイル | 出典 | 作者 | ライセンス | 確認日 |
 | --- | --- | --- | --- | --- |
-| art/home/lounge.webp、lounge-b.webp(ラウンジの部屋の絵) | 画像生成 GPT Image 2.6(vidIQ 経由)。元の絵の貼り込みなし | Claude が作成 | 生成した画像 | 2026-12-26 |
+| art/home/lounge.webp、lounge-b.webp(ラウンジの部屋の絵) | コードで3Dを組んで描いた物(noir9/home/tools/room.py、room2web.py) | Claude が作成 | 自作 | 2026-12-30 |
 | avatars/armchair.glb(椅子) | コードで作成(noir9/home/tools/armchair.py) | Claude が作成 | 自作 | 2026-12-26 |
 | avatars/lounge_suit.glb、lounge_jacket.glb と _lite(ラウンジの座り姿の服) | 本人の NOIR9-Rig の服から仕立て直し(noir9/home/tools/tailor.py) | Claude が作成 | 本人の素材の加工 | 2026-12-26 |
 | art/home/lg-*.webp(一覧の小さな画像) | ゲームの3Dを撮ったもの(noir9/home/tools/thumbs.cjs) | Claude が作成 | 自作 | 2026-12-26 |
