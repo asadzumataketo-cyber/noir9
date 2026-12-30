@@ -16,10 +16,10 @@ vec3 fBump(vec3 N,vec3 pos,float h,float k){vec3 dx=dFdx(pos),dy=dFdy(pos);vec3 
 // 1画素より細かい模様は、ちらつかないように薄める
 float fFade(float freq){return 1.-smoothstep(.35,.9,length(fwidth(vB))*freq);}
 `
-function shade(m, key, { color = '', rough = '', normal = '' }) {
+function shade(m, key, { color = '', rough = '', normal = '', seam = false }) {
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;' + (seam ? 'attribute vec4 color;varying float vS;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;' + (seam ? 'vS=color.r;' : ''))
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (seam ? 'varying float vS;' : '') + NOISE)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal)
@@ -28,20 +28,32 @@ function shade(m, key, { color = '', rough = '', normal = '' }) {
   return m
 }
 const P = (color, o = {}) => new T.MeshPhysicalMaterial({ color, metalness: 0, specularIntensity: o.clearcoat ? 1 : .55, envMapIntensity: o.clearcoat ? 1.25 : .7, ...o })
-// 布は、磨いた絹のように光がすべる面にする(本人 2026-12-30「もっとツルツルに」)。しわは形(tailor.py)の浅い折り目だけで、質感では荒らさない
-const SILK = { roughness: .44, envMapIntensity: .62, specularIntensity: .5 }
+// 服の布(本人 2026-12-30「服だけ布っぽくして」): 光を映さず、織り目と毛足で見せる。光るのは、えり(拝絹)と革の衣装だけ。
+// 織り目は、画面の1画素より細かくなる所では自然に消え、毛の混ざりのむらだけが残る。cU / cV: 体に沿った横と縦(m)
+const WEAVE = `float cU=abs(vB.x)-vB.z,cV=vB.y+vB.z*.6;`
+const WOOL = { roughness: .80, envMapIntensity: .62, specularIntensity: .42, sheen: .75, sheenRoughness: .48 }
+const TWILL = `{${WEAVE}float tw=sin((cU+cV)*1150.)*.5+.5,mx=fN(vB*vec3(900.,360.,900.))-.5,sl=fN(vB*vec3(120.,30.,120.))-.5;diffuseColor.rgb*=1.+(tw-.5)*.28*fFade(330.)+mx*.42*fFade(520.)+sl*.09;}`
+const TWILL_N = `{${WEAVE}normal=fBump(normal,-vViewPosition,(sin((cU+cV)*1150.)*.5+fN(vB*vec3(900.,360.,900.)))*.00026*fFade(330.),1.);}`
+// 杉綾(ヘリンボーン): 15mm ごとに向きが変わる太い綾目に、明るい糸と暗い糸の節を少しだけ散らす
+const HERR = `float hb=(abs(fract(cU/.030)-.5)*2.)*.015,hr=sin((cV+hb)*960.)*.5+.5;`
+// 縫い目: 袖つけ(形の側に印がある)と、胸の縦のダーツ、前の合わせ。細い影の線と、その横のわずかな盛り上がり
+const SEAM = (front) => `{float e=max(fwidth(vS),.004),q=(vS-.5)/max(e*1.1,.035);float l=exp(-q*q);
+ ${front ? `if(vB.z>0.){float x=abs(vB.x)-(.090+.10*(vB.y-.72)),w=max(fwidth(vB.x),.0007);l=max(l,exp(-x*x/(w*w))*smoothstep(.705,.72,vB.y)*(1.-smoothstep(.90,.93,vB.y))*.8);x=vB.x-.002;l=max(l,exp(-x*x/(w*w))*step(.742,vB.y)*step(vB.y,.80));}` : ''}
+ diffuseColor.rgb*=1.-.72*l;}`
 
 const CLOTH = {
-  // 絹をまぜた細い綾織り。斜めの筋は、寄った時だけ見える
-  wool: c => shade(P(deep(c), { ...SILK, sheen: .4, sheenRoughness: .35, sheenColor: tint(c, .7, .004) }), 'wool', {
-    color: `{float s=abs(fract((vB.x+vB.y*.9+vB.z*.5)*620.)-.5)*2.;diffuseColor.rgb*=1.+(s-.5)*.30*fFade(620.);}` }),
-  velvet: c => shade(P(new T.Color(c).multiplyScalar(.30), { roughness: .46, specularIntensity: .7, envMapIntensity: .75, sheen: .7, sheenRoughness: .22, sheenColor: tint(c, .8, .004) }), 'velvet', {}),
-  tweed: c => shade(P(deep(c), { roughness: .5, envMapIntensity: .55, sheen: .3, sheenRoughness: .4, sheenColor: tint(c, .5, 0) }), 'tweed', {
-    color: `{float z=abs(fract(vB.x*70.)-.5)*2.;float s=step(.5,fract((vB.y+vB.z*.6)*190.+z*1.6));diffuseColor.rgb*=mix(1.,.74+.52*s,fFade(150.));}` }),
-  stripe: c => shade(P(deep(c), { ...SILK, sheen: .4, sheenRoughness: .4, sheenColor: tint(c, .5, .015) }), 'stripe', {
-    color: `{float s=abs(fract(vB.x*46.+.5)-.5)/46.;float w=max(fwidth(vB.x),.0004);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.52,.46),(1.-smoothstep(.0003,.0003+w,s))*.62);}` }),
+  wool: c => shade(P(deep(c), { ...WOOL, sheenColor: tint(c, .55, .006) }), 'wool', { color: TWILL + SEAM(1), normal: TWILL_N, seam: true }),
+  // ベルベット: 正面は沈み、まわりこむ所だけ毛足が光る
+  velvet: c => shade(P(new T.Color(c).multiplyScalar(.26), { roughness: .92, specularIntensity: .2, envMapIntensity: .4, sheen: 1, sheenRoughness: .34, sheenColor: tint(c, .85, .035) }), 'velvet', {
+    color: `{float mx=fN(vB*900.)-.5,sl=fN(vB*vec3(70.,26.,70.))-.5;diffuseColor.rgb*=1.+mx*.30*fFade(600.)+sl*.34;}` + SEAM(1), seam: true }),
+  tweed: c => shade(P(deep(c).multiplyScalar(1.12), { roughness: .96, envMapIntensity: .4, specularIntensity: .2, sheen: .35, sheenRoughness: .7, sheenColor: tint(c, .4, .01) }), 'tweed', {
+    color: `{${WEAVE}${HERR}float mx=fN(vB*vec3(820.,820.,820.)),nb=fN(vB*vec3(430.,430.,430.)+9.);diffuseColor.rgb*=mix(1.,.52+.86*hr,fFade(160.))*(.80+.42*mx);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.33,.21),smoothstep(.86,.95,nb)*.42);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.020,.016,.013),smoothstep(.22,.12,nb)*.55);}` + SEAM(0), seam: true,
+    normal: `{${WEAVE}${HERR}normal=fBump(normal,-vViewPosition,(hr*.9+fN(vB*820.)*.8)*.00060*fFade(160.),1.);}` }),
+  stripe: c => shade(P(deep(c), { ...WOOL, sheenColor: tint(c, .5, .01) }), 'stripe', {
+    color: TWILL + `{float s=abs(fract(vB.x*46.+.5)-.5)/46.;float w=max(fwidth(vB.x),.0004);float br=.72+.5*(fN(vB*vec3(60.,520.,60.))-.3);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.40,.35),(1.-smoothstep(.0003,.0003+w,s))*.62*br);}` + SEAM(1), normal: TWILL_N, seam: true }),
   leather: c => LEATHER(c, 1),
-  cotton: c => shade(P(c, { roughness: .6, clearcoat: .2, clearcoatRoughness: .4, sheen: .3, sheenRoughness: .6, sheenColor: tint(c, .4, .02) }), 'cotton', {}),
+  cotton: c => shade(P(c, { roughness: .85, sheen: .3, sheenRoughness: .6, sheenColor: tint(c, .4, .02) }), 'cotton', { color: TWILL, normal: TWILL_N }),
 }
 function tint(c, k, add) { const x = new T.Color(c); return new T.Color(x.r * k + add, x.g * k + add, x.b * k + add) }
 // エナメル革: しぼを消し、映り込みがそのまま見えるまで磨く
@@ -54,12 +66,11 @@ const LACQUER = (c, o = {}) => P(c, { roughness: .26, clearcoat: 1, clearcoatRou
 const PART = {
   Champagne: () => METAL('#e0a550', .17), 'Pale gold': () => METAL('#f3d08a', .14), 'Antique bronze': () => METAL('#c98a4a', .2),
   'Black enamel': () => LACQUER('#07080b'),
-  Satin: () => P('#0b0b0f', { roughness: .30, clearcoat: .8, clearcoatRoughness: .16, envMapIntensity: 1.2 }),
-  Cotton: () => shade(P('#ece7dc', { roughness: .55, clearcoat: .25, clearcoatRoughness: .35 }), 'shirt', { color: `{float pl=abs(fract(vB.x*70.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.80+.24*smoothstep(.0,.35,pl),(1.-smoothstep(.040,.046,abs(vB.x)))*fFade(70.));}` }),
+  Satin: () => P('#0b0b0f', { roughness: .42, clearcoat: .35, clearcoatRoughness: .32, envMapIntensity: 1 }),
+  Cotton: () => shade(P('#e6e1d6', { roughness: .82, specularIntensity: .3, envMapIntensity: .6 }), 'shirt', { color: `{float pl=abs(fract(vB.x*70.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.80+.24*smoothstep(.0,.35,pl),(1.-smoothstep(.040,.046,abs(vB.x)))*fFade(70.));diffuseColor.rgb*=1.+(fN(vB*vec3(1300.,1300.,1300.))-.5)*.12*fFade(800.);}` }),
   Cuff: () => LEATHER('#0c0d10', 0, { roughness: .3 }), Kidskin: () => LEATHER('#0b0c0f', 0, { roughness: .32, clearcoatRoughness: .1 }),
-  // ズボン: 上着の黒になじむ炭色。中央の折り目(tailor.py)に光の筋が通る
-  Graphite: () => shade(P('#0f1013', { ...SILK, roughness: .62, sheen: .25, sheenRoughness: .5, sheenColor: new T.Color(.02, .02, .023) }), 'trouser', {
-    color: `{float s=abs(fract((vB.x+vB.z*.6+vB.y)*520.)-.5)*2.;diffuseColor.rgb*=1.+(s-.5)*.26*fFade(520.);}` }),
+  // ズボン: 上着と同じ布の、炭色。中央の折り目(tailor.py)で面が変わって見える
+  Graphite: () => shade(P('#101114', { ...WOOL, sheenColor: new T.Color(.02, .02, .023) }), 'trouser', { color: TWILL, normal: TWILL_N }),
   Umber: () => P('#8a5a40', { roughness: .42, clearcoat: .5, clearcoatRoughness: .25 }),
   Espresso: () => LACQUER('#4a2110', { roughness: .3 }), Jet: () => LACQUER('#08090d', { metalness: .3, roughness: .2 }),
   Oxblood: () => LACQUER('#7d0c16', { metalness: .25, roughness: .22 }), Garnet: () => P('#8f0c1a', { roughness: .06, clearcoat: 1, emissive: '#3a0006' }),
