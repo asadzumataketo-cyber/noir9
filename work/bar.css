@@ -136,7 +136,7 @@ main.club .seat:nth-child(1){--x:7%;--y:46%}main.club .seat:nth-child(2){--x:7%;
 /* 卓の右上は ☰ と ☺ だけ(本人 Dec 26)。卓情報・履歴・視点は ☰ の中へ。元のボタンは動きを残すために隠すだけ */
 #game #top #invite,#game #top #history,#game #top #cam{display:none!important}
 /* ☰ から開く窓は、卓の右側の板にする。下の操作バーの上で止めるので、自分の番・残り時間・操作ボタンは見えたまま押せる */
-dialog.side{position:fixed;inset:auto;margin:0;top:calc(max(1.6dvh,env(safe-area-inset-top)) + 11.5dvh);bottom:calc(clamp(54px,18dvh,92px) + max(0px,env(safe-area-inset-bottom)) + 6px);right:max(2vw,env(safe-area-inset-right));width:min(48vw,460px);height:fit-content;max-height:calc(100dvh - max(1.6dvh,env(safe-area-inset-top)) - 11.5dvh - clamp(54px,18dvh,92px) - max(0px,env(safe-area-inset-bottom)) - 6px);padding:0 0 10px;font-size:max(13px,3.4dvh);overflow:auto;overscroll-behavior:contain;z-index:30;box-shadow:inset 0 0 0 3px #050c09,inset 0 0 0 4px #d9ab5a40,0 12px 34px #000c}
+dialog.side{position:fixed;inset:auto;margin:0;top:calc(max(1.6dvh,env(safe-area-inset-top)) + 11.5dvh);bottom:calc(clamp(54px,18dvh,92px) + max(0px,env(safe-area-inset-bottom)) + 6px);right:max(2vw,env(safe-area-inset-right));width:min(48vw,460px);height:fit-content;max-height:calc(100dvh - max(1.6dvh,env(safe-area-inset-top)) - 11.5dvh - clamp(54px,18dvh,92px) - max(0px,env(safe-area-inset-bottom)) - 6px);padding:0 0 10px;font-size:max(13px,3.4dvh);overflow:auto;overscroll-behavior:contain;z-index:30;box-shadow:inset 0 1px 0 #fff3,0 12px 34px #000c}
 dialog.side>*{margin-left:12px!important;margin-right:12px!important}
 dialog.side h2{height:44px;padding:0 150px 0 12px;white-space:nowrap;font-size:15px;margin-bottom:4px!important}
 dialog.side h2[data-en]:before{display:none}

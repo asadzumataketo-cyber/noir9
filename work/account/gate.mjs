@@ -1,7 +1,8 @@
 // 登録にかかわる画面の見た目「会員証」(本人の選択 2026-12-28)。中身の動きは entry.mjs と lounge/main.js。
 // 画面いっぱいの1枚にし、左は自分の会員証、右は押す所だけにする。絵は今あるもの(noir-salon・lg-*)だけを使う
 import { LABEL } from './session.mjs'
-const esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+import { cardCss } from './card.mjs'
+export { card } from './card.mjs'
 
 const css = `
 @font-face{font-family:Cinzel;src:url(art/font-cinzel.woff2) format('woff2');font-weight:400 900;font-display:swap}
@@ -39,17 +40,9 @@ dialog.gate::backdrop{background:none}
 .gate .rows .r em{font-style:normal;font-size:13px;color:#a9d3b6;padding-right:8px}.gate .rows .r button{min-height:44px;border:0;background:none;color:#f3d795;font-size:14px;padding:0 10px}
 .gate .move{display:grid;grid-template-columns:auto 1fr auto;gap:8px}.gate .move button{border:1px solid #d9ab5a66;background:#0d1512;font-size:13px;padding:0 12px;min-height:44px}.gate .move input{height:44px;font-size:16px;padding:0 12px;min-width:0}
 .gate #code:empty{display:none}.gate #code b{font:600 22px/1.4 Cinzel,Georgia,serif;letter-spacing:.2em;color:#f3d795}
-/* 会員証。文字はカードの幅に合わせる(cqw)。効かない古い端末では、前に書いた px のまま */
+${cardCss('.gate ')}
 .gate .g-bg{background-image:radial-gradient(ellipse 70% 90% at 27% 46%,#05040300,#050403d1 78%),linear-gradient(90deg,#05040326 40%,#050403e6 60%),url(art/noir-salon.webp);background-size:auto,auto,auto 128%;background-position:0 0,0 0,27% 40%}
 .gate .g-l{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;pointer-events:auto}
-.gate .card{position:relative;flex:none;width:min(100%,86vh,460px);aspect-ratio:1.62;border-radius:14px;overflow:hidden;container-type:inline-size;background:radial-gradient(ellipse at 28% 38%,#1b4a38,#0a1c16 62%,#050d0a);box-shadow:0 0 0 1px #f0cf88,0 18px 44px #000d,0 2px 0 #fff3 inset;rotate:-2.4deg}
-.gate .card:before{content:"";position:absolute;inset:7px;border-radius:9px;border:1px solid #e2b565b0;box-shadow:inset 0 0 0 3px #0000,inset 0 0 0 4px #e2b56540}
-.gate .card:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,#fff0 34%,#fff2cf26 46%,#fff0 56%)}
-.gate .card .ray{position:absolute;right:-24%;bottom:-62%;width:92%;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(from -90deg,#e2b5654d 0 .5deg,#0000 .5deg 9deg);-webkit-mask:radial-gradient(#0000 24%,#000 25% 66%,#0000 70%);mask:radial-gradient(#0000 24%,#000 25% 66%,#0000 70%)}
-.gate .card .face{position:absolute;left:7.5%;top:13%;height:74%;aspect-ratio:.86;object-fit:cover;border-radius:7px;box-shadow:0 0 0 1px #f0cf88,0 6px 16px #0009}
-.gate .card .suit{position:absolute;left:34%;bottom:7.5%;width:15%;aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 1.5px #f0cf88,0 4px 10px #000a}
-.gate .card .t{position:absolute;left:52%;right:6%;top:15%}.gate .card .t b{display:block;font:500 22px/1 Cinzel,Georgia,serif;font-size:7.2cqw;letter-spacing:.1em;color:#f6dfa6;white-space:nowrap}.gate .card .t i{display:block;margin-top:2.2cqw;font:500 8.5px/1 Cinzel,Georgia,serif;font-size:2.6cqw;letter-spacing:.36em;color:#d8c08a}
-.gate .card .n{position:absolute;left:52%;right:5%;bottom:14%;text-shadow:0 0 6px #0a1c16,0 0 10px #0a1c16}.gate .card .n span{display:block;font:600 10.5px/1.4 var(--n-ja);font-size:3.2cqw;color:#cdbb94;white-space:nowrap}.gate .card .n b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:600 13px/1.4 var(--n-ja);font-size:calc(4.5cqw*var(--k,1));color:#fff3d6}
 .gate #facts{display:grid;grid-auto-flow:column;justify-content:space-between;margin:4px 0 0;width:min(100%,86vh,460px)}.gate #facts:empty{display:none}.gate #facts div+div{border-left:1px solid #d9ab5a40;padding-left:10px}.gate #facts dt{font-size:11px;color:#cdbb94;white-space:nowrap}.gate #facts dd{margin:2px 0 0;font:600 14px/1.2 Inter,var(--n-ja);font-variant-numeric:tabular-nums;color:#fff0cf;white-space:nowrap}
 /* タブレット: 間が空きすぎないよう真ん中に寄せ、字と押す所を大きくする */
 @media(min-height:600px){dialog.gate{--col:min(44vw,500px);--in-x:max(var(--sl),calc(50vw - 610px))}.gate .g-l{left:var(--in-x);right:calc(var(--col) + var(--in-x) + 4vw)}.gate .g-r{right:var(--in-x);gap:14px}.gate .card,.gate #facts{width:min(100%,560px)}.gate h2{font-size:32px}.gate p{font-size:16px}.gate .way{min-height:58px;font-size:19px}.gate .ways{gap:12px}.gate .way .lg img{width:22px;height:22px}.gate .cta{min-height:56px;font-size:17px}.gate .links button{font-size:16px}.gate .rows .r{min-height:58px;font-size:18px}.gate .rows .r em,.gate .rows .r button,.gate .move button{font-size:16px}.gate #facts dt{font-size:13px}.gate #facts dd{font-size:18px}.gate .faces{width:min(100%,500px)}}
@@ -73,8 +66,5 @@ const ICON = { apple: '\uf8ff', google: '<img src="art/home/google-g.png" alt=""
 export const wayButtons = (list, tail) => list.map(w => '<button type="button" class="way ' + w + '" data-way="' + w + '"><span class="lg" aria-hidden="true">' + ICON[w] + '</span><span>' + LABEL[w] + tail + '</span></button>').join('')
 export const wayRows = (list, mine) => ['apple', 'google', 'email'].filter(w => list.includes(w) || mine.includes(w)).map(w => '<div class="r ' + w + '"><span class="lg" aria-hidden="true">' + ICON[w] + '</span><span>' + LABEL[w] + '</span>' + (mine.includes(w) ? '<em>登録済み</em>' : '<button type="button" data-way="' + w + '">登録する　›</button>') + '</div>').join('')
 
-// 長い名前は字を小さくし、それでも余れば2行にする(全角を1、半角を0.6と数える)
-const fit = name => Math.max(.72, Math.min(1, 9.4 / [...String(name)].reduce((n, c) => n + (c > '\u00ff' ? 1 : .6), 0)))
-export const card = ({ face, suit, label, name }) => '<div class="card"><span class="ray"></span><img class="face" src="' + esc(face) + '" alt="">' + (suit ? '<img class="suit" src="' + esc(suit) + '" alt="">' : '') + '<div class="t"><b>NOIR 9</b><i>MEMBER</i></div><div class="n"><span>' + esc(label) + '</span><b style="--k:' + fit(name).toFixed(2) + '">' + esc(name) + '</b></div></div>'
 export const page = (left, right) => '<div class="g-bg"></div><section class="g-l">' + left + '</section><section class="g-r">' + right + '</section>'
 export const link = (id, text, attr = '') => '<button id="' + id + '"' + attr + '><span>' + text + '</span></button>'

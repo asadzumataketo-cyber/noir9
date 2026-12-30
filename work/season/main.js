@@ -7,7 +7,7 @@ initMobile()
 const $ = id => document.getElementById(id), LS = localStorage, srv = server(), base = srv.app ? '' : '/'
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 const svg = (d, w = 2.4) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
-const OK = svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 3), LOCK = svg('<rect x="5.5" y="11" width="13" height="8.5" rx="1.5"/><path d="M8.5 11V8a3.5 3.5 0 017 0v3"/>'), BACK = svg('<path d="M14.5 5l-7 7 7 7"/>')
+const BACK = svg('<path d="M14.5 5l-7 7 7 7"/>')
 const CH = ['はじめの一卓', '卓の読み方', '基本操作', '役の基礎', '数字と並び', '場札の理解', '引き分け', '精算の読み方', 'サイドポット', 'クラブの作法'], NUM = '一二三四五六七八九十'
 let S = null, me = null
 async function api(path, body) {
@@ -37,10 +37,10 @@ function draw() {
   $('tob').textContent = me.premium ? 'パスを使用中' : S.sale.on ? 'パス ' + S.sale.price + '円' : 'パスを見る'
   $('founder').hidden = !S.founder?.items.length
   const coinCell = c => { const own = has(c), far = c.level > L && c !== coin
-    return `<button class="it c${far ? ' far' : ''}${c === coin && c.level < (nextLv ?? 99) ? ' near' : ''}" data-k="${c.key}" aria-label="レベル${c.level} 保有チップ${man(c.chips)}${own ? ' 受け取り済み' : ''}"><img src="${base}art/season/chips-${c.chips / 1e4}.webp" alt="" loading="lazy">${own ? `<i class="mk ok">${OK}</i>` : ''}<span class="pl"><small>チップ</small><b>${man(c.chips)}</b></span></button>` }
+    return `<button class="it c${far ? ' far' : ''}${c === coin && c.level < (nextLv ?? 99) ? ' near' : ''}" data-k="${c.key}" aria-label="レベル${c.level} 保有チップ${man(c.chips)}${own ? ' 受け取り済み' : ''}"><img src="${base}art/season/chips-${c.chips / 1e4}.webp" alt="" loading="lazy">${own ? `<img class="mk" src="${base}art/home/seal.webp" alt="">` : ''}<span class="pl"><small>チップ</small><b>${man(c.chips)}</b></span></button>` }
   const cell = r => { const own = has(r), far = r.level > L && r.level !== nextLv, near = r.level === nextLv
     const plus = r.track === 'free' && S.chips.find(c => c.level === r.level)   // 20と40は、見た目の報酬とチップの両方
-    const mk = own ? `<i class="mk ok">${OK}</i>` : !open(r) ? `<i class="mk">${LOCK}</i>` : ''
+    const mk = own ? `<img class="mk" src="${base}art/home/seal.webp" alt="">` : !open(r) ? `<img class="mk" src="${base}art/home/lock.webp" alt="">` : ''
     return `<button class="it${far && !own ? ' far' : ''}${near ? ' near' : ''}${r.ready ? '' : ' wait'}" data-k="${r.key}" aria-label="レベル${r.level} ${esc(r.name)}${own ? ' 受け取り済み' : r.ready ? '' : ' 準備中'}"><img src="${img(r)}" alt="" loading="lazy">${mk}${plus ? `<i class="add">＋${man(plus.chips)}</i>` : ''}<span class="pl"><small>${esc(kind(r))}</small><b>${esc(short(r))}</b></span></button>` }
   $('free').innerHTML = '<span class="tag f">無料</span>' + S.rewards.filter(r => r.track === 'free').map(r => coinCell(S.chips.filter(c => c.level < r.level).pop()) + cell(r)).join('')
   $('plus').innerHTML = '<span class="tag p">パス</span>' + S.rewards.filter(r => r.track === 'plus').map(cell).join('')
