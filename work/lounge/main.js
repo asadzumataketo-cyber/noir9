@@ -4,7 +4,7 @@ import * as T from 'three'
 import { LoungeScene, STATIONS, WIDE } from './scene.js'
 import { Extras } from './avatar.js'
 import { RigAvatar } from './rig-avatar.js'
-import { lookKey, savePortrait, readPortrait } from '../mine.mjs'
+import { lookKey, plain, savePortrait, readPortrait } from '../mine.mjs'
 import { takePortrait } from './portrait.js'
 import { loadRig, maskOf, MASKS, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -117,7 +117,7 @@ kick()
 // ホームに出す自分の姿: 装備が決まって人物が落ち着いたら、1枚だけ撮って端末に残す。試着中の姿は撮らない
 let shotFor = '', shotTimer = 0
 async function portrait(wait = 1200) {
-  clearTimeout(shotTimer); if (offline || !me || !LS.noirToken) return
+  clearTimeout(shotTimer); if (offline || !me || !LS.noirToken || plain(saved, me.avatar)) return
   const key = lookKey(saved, me.avatar); if (shotFor === key) return
   if ((await readPortrait())?.key === key) return void (shotFor = key)
   shotTimer = setTimeout(async () => {

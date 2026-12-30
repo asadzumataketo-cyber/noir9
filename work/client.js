@@ -6,7 +6,7 @@ import {stopAdmin} from './stopadmin.mjs'
 import {seasonView,seasonToken} from './season/link.mjs'
 import {winLight} from './season/gear.mjs'
 import {OPEN as TICKET} from './ticket/table.mjs'
-import {stock,lookKey,readPortrait} from './mine.mjs'
+import {stock,lookKey,plain,readPortrait} from './mine.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {bench,fakeSocket,startBench} from './bench.mjs'
@@ -182,7 +182,7 @@ async function loadTicket(){try{let t=seasonToken(),r=await fetch(server().http+
 let mine=null,meURL=''
 try{mine=JSON.parse(localStorage.noirMine||'null')}catch{}
 async function showMe(){
- let m=localStorage.noirToken&&mine||{name:'ゲスト',mask:'jackal'},src=stock(m.mask,m.outfit),shot=m.key?await readPortrait():null
+ let m=localStorage.noirToken&&mine||{name:'ゲスト',mask:'jackal'},src=stock(m.mask,m.outfit),shot=m.key&&!m.plain?await readPortrait():null
  txt('mename',m.name);$('meface').style.backgroundImage='url(art/home/lg-mask-'+m.mask+'.webp)'
  if(shot?.blob&&shot.key===m.key){let u=URL.createObjectURL(shot.blob);src=u;if(meURL)URL.revokeObjectURL(meURL);meURL=u}
  let f=$('mefig');f.onerror=()=>{f.onerror=()=>{f.hidden=true};f.src=stock('jackal')};if(f.getAttribute('src')!==src)f.src=src;f.hidden=false;myChips()
@@ -196,7 +196,7 @@ function myChips(count=false){
  p.hidden=!held;p.textContent='+'+chips(held);if(!count||simple){e.textContent=chips(all-held);return}
  let from=Math.max(0,all-today.bonus.chips),t0=performance.now(),step=t=>{let k=Math.min(1,(t-t0)/700);e.textContent=chips(Math.round(from+(all-from)*(1-(1-k)**3)));if(k<1)chipsT=requestAnimationFrame(step)};step(t0)
 }
-async function loadMe(){let t=localStorage.noirToken;if(t)try{let r=await fetch(server().http+'/api/me',{cache:'no-store',headers:{Authorization:'Bearer '+t}});if(r.ok&&t===localStorage.noirToken){let m=await r.json();mine={name:m.name,mask:m.mask,outfit:m.equipment.outfit,key:lookKey(m.equipment,m.avatar),chips:m.wallet.chips};localStorage.noirMine=JSON.stringify(mine)}else if(r.status===401)mine=null}catch{}return showMe()}
+async function loadMe(){let t=localStorage.noirToken;if(t)try{let r=await fetch(server().http+'/api/me',{cache:'no-store',headers:{Authorization:'Bearer '+t}});if(r.ok&&t===localStorage.noirToken){let m=await r.json();mine={name:m.name,mask:m.mask,outfit:m.equipment.outfit,key:lookKey(m.equipment,m.avatar),plain:plain(m.equipment,m.avatar),chips:m.wallet.chips};localStorage.noirMine=JSON.stringify(mine)}else if(r.status===401)mine=null}catch{}return showMe()}
 // 届いた申請と招待の数。交流の画面を閉じたら数え直す
 async function loadSocial(){let n=0,t=localStorage.noirToken;if(t)try{let r=await fetch(server().http+'/api/profile/me',{cache:'no-store',headers:{Authorization:'Bearer '+t}});if(r.ok){let v=await r.json();n=v.friends.filter(x=>x.kind==='received').length+v.invites.length}}catch{}dot($('socdot'),n)}
 $('mecard').onclick=()=>$('lounge').onclick()

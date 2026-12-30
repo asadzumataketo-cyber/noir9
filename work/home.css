@@ -47,8 +47,8 @@ main #home.studio{display:block;padding:0;text-align:left;font-family:var(--n-ja
 #home.studio #quick small{display:block;color:#47331d;font-size:clamp(10px,2.65cqh,14px);margin-top:.6cqh}
 #home.studio #msg{left:calc(var(--n-safe-l) + 23cqw);z-index:4;bottom:calc(var(--floor) + var(--dock) + 2.2cqh);font-size:clamp(11px,3cqh,14px);padding:4px 10px;background:#050806ac;border-radius:6px;max-width:90%;white-space:normal}
 /* 自分が主役(本人 2026-12-28「ホームはA」): 会場の壁の前に、着けている仮面と衣装の自分が座る。人物は1枚の絵(mine.mjs)で、3Dは動かさない */
-main #home.studio{background:#0a0605 url(art/noir-salon.webp) 50% 14%/auto 118% no-repeat}
-#home.studio .h-art{background:radial-gradient(ellipse 60cqw 90cqh at 50% 34%,#ffc37a30,#0000),linear-gradient(90deg,#04030399,#04030300 30% 70%,#04030366),linear-gradient(#04030399,#04030300 26% 55%,#040303f2 92%)}
+main #home.studio{background:#0a0605 url(art/home/wall.webp) 50% 14%/auto 118% no-repeat}
+#home.studio .h-art{background:radial-gradient(ellipse 60cqw 90cqh at 50% 34%,#ffc37a1a,#0000),linear-gradient(90deg,#04030399,#04030300 30% 70%,#04030366),linear-gradient(#04030399,#04030300 26% 55%,#040303f2 92%)}
 #home.studio .h-top{z-index:3}#home.studio .logo b{font-size:5.4cqh}#home.studio .logo small{display:none}
 #home.studio .h-me{position:absolute;z-index:1;left:50%;translate:-50% 0;top:calc(15cqh - var(--floor) - var(--dock));height:100cqh;width:auto;-webkit-mask:linear-gradient(#000 84%,#0000 94%);mask:linear-gradient(#000 84%,#0000 94%)}#home.studio .h-me[hidden]{display:none}
 #home.studio .h-mine{max-height:35cqw;position:absolute;z-index:3;left:var(--n-safe-l);top:max(14.5cqh,calc(env(safe-area-inset-top) + 40px));bottom:calc(var(--floor) + var(--dock) + 2cqh);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;pointer-events:none}#home.studio .h-mine button{pointer-events:auto}
