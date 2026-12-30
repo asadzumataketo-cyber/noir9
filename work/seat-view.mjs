@@ -28,7 +28,8 @@ export function seatView(me){
  const spots=Array.from({length:9},(_,k)=>atSeat(k))
  // Screen-facing community cards and pot in each seat frame (x, z).
  const [bx,bz,px]=[[0,.6,0],[1.2,.7,1.6],[3.5,-.4,3.9],[-3.4,-3.4,-3.4],[-2,.6,-2.4],[2.1,.6,2.5],[3.5,-1.4,3.5],[-4.1,-.9,-4.1],[-.9,.5,-1.7]][index]
- const board=boardSpots().map(p=>({...p,x:bx+p.x,z:bz}))
+ const scale=.8
+ const board=boardSpots().map(p=>({...p,x:bx+p.x*scale,z:bz,w:p.w*scale,d:p.d*scale}))
  const pot={...POT,x:px,z:bz-1.9}
  function table(state){
    const seats={}
