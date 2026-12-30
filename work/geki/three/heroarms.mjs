@@ -46,7 +46,15 @@ function tailor(out, material, frame, count, K) {
     } else {
       // 袖口を残し、骨の中心軸に沿って肘まわりの厚みを戻す。
       const u = smooth((-p.y-.08)/.93)
-      const width = 1 + .085*u
+      // 肘寄りに斜めの折り目を作る。カフスを覆う分だけ袖口にゆとりを付ける。
+      const t = -p.y
+      const crease = (center, slope, span) => Math.exp(-(((t-center+slope*p.x)/span)**2))
+      const fold = material === 'Dye_suit' ? smooth((t-.18)/.18)*(
+        .032*crease(.39,.48,.064) - .024*crease(.48,.42,.046)
+        + .044*crease(.61,-.36,.085) - .031*crease(.72,-.27,.06)
+        + .036*crease(.86,.33,.09)) : 0
+      const cuff = material === "Dye_suit" ? .065*(1-smooth((t-.15)/.19)) : 0
+      const width = 1 + .085*u + fold + cuff
       p.x *= width; p.z *= width
     }
     p.divideScalar(K).applyMatrix4(frame)
