@@ -9,11 +9,11 @@
 button{font:600 14px var(--n-ja);color:#f7ecd8;min-height:44px;padding:0 14px;border:0;background:none;cursor:pointer;white-space:nowrap;transition:scale .15s,filter .15s}button:active{scale:.98;filter:brightness(1.2)}button:disabled{opacity:.45}button:focus-visible{outline:2px solid #f3d795;outline-offset:2px}
 .en{font-family:'Noir A','Bodoni Moda',Georgia,serif;font-weight:600;font-synthesis:none;color:transparent;background:var(--h-gold);-webkit-background-clip:text;background-clip:text;padding:0 .1em;white-space:nowrap}
 .num{font-family:'Noir A2','Bodoni Moda',Georgia,serif;font-weight:600;font-synthesis:none}
-.red{border-radius:6px;background:repeating-linear-gradient(118deg,#ff785000 0 40px,#ff785014 40px 62px,#ff785000 62px 110px),linear-gradient(#7d1523,#5a0c18 55%,#3d060e);color:#fff0cf;border:1px solid #d9ab5a;box-shadow:inset 0 1px 0 #ffffff24,0 2px 10px #0009}
-.line{border-radius:6px;border:1px solid #d9ab5a80;background:#0c0705d9;color:#ecdcbc}
+.red{border-radius:10px;background:linear-gradient(115deg,#f6dfaa,#d1a35c);color:#22170b;font-weight:800;letter-spacing:.06em;border:1px solid #ffe7b1;box-shadow:inset 0 0 0 2px #deba7a,inset 0 0 0 3px #7c4b2455,0 3px 12px #0007}
+.line{border-radius:10px;border:1px solid #ddbd7980;background:#0c0705d9;color:#ecdcbc}
 #bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
 #bg+i{position:fixed;inset:0;background:linear-gradient(#0000 58%,#030a06d9 80%,#030805f2),radial-gradient(ellipse 62% 70% at 50% 44%,#0000,#0205039e 100%)}
-header{position:fixed;z-index:3;left:0;right:0;top:0;height:calc(var(--st) + var(--top));padding:var(--st) var(--sr) 0 var(--sl);display:flex;align-items:center;background:linear-gradient(#050302f2,#050302a8);border-bottom:1px solid #d9ab5a59}
+header{position:fixed;z-index:3;left:0;right:0;top:0;height:calc(var(--st) + var(--top));padding:var(--st) var(--sr) 0 var(--sl);display:flex;align-items:center;background:linear-gradient(#15241ff2,#070d0bd9);border-bottom:1px solid #ddbd7966}
 header .en{font-size:27px;margin-left:-.1em}header .own{margin-left:auto;font-size:12px;color:#cdb98f;white-space:nowrap}header .own b{font-size:17px;color:#f6dfa6;margin-left:7px}header button{font-size:12.5px;padding:0 0 0 18px;display:flex;align-items:center;gap:5px;color:#ecdcbc}header svg{width:15px;height:15px}
 /* 選ぶ: 卓の上のチケット */
 #fan{position:fixed;left:0;right:0;top:calc(var(--st) + var(--top));bottom:calc(var(--sb) + 104px);touch-action:pan-y}
@@ -42,7 +42,7 @@ header .en{font-size:27px;margin-left:-.1em}header .own{margin-left:auto;font-si
 #got.s .pic{left:0;object-position:50% 50%;width:58%;-webkit-mask:linear-gradient(90deg,#000 66%,#0000);mask:linear-gradient(90deg,#000 66%,#0000)}#got.s .gr{font-size:64px}#got.s .am{font-size:40px}#got.s .tx{width:clamp(250px,38vw,350px)}#got.s .sh{background:none}
 /* 確率 */
 .dlg{position:fixed;inset:0;z-index:30;background:#020604d4;display:grid;place-items:center}
-.bx{width:min(calc(100vw - var(--sl) - var(--sr)),780px);height:min(calc(100dvh - 18px),372px);border-radius:10px;border:1px solid #d9ab5a99;overflow:hidden;background:linear-gradient(#140c09,#080504);box-shadow:0 20px 60px #000}
+.bx{width:min(calc(100vw - var(--sl) - var(--sr)),780px);height:min(calc(100dvh - 18px),372px);border-radius:14px;border:1px solid #ddbd7980;overflow:hidden;background:linear-gradient(118deg,#ffffff12,#fff0 36%),linear-gradient(#14221f,#060d0c);box-shadow:0 20px 60px #000}
 #odds{z-index:31}#odds .bx{display:flex;flex-direction:column}#odds .hd{display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;height:42px;border-bottom:1px solid #d9ab5a59}#odds .hd h2{margin:0;font:600 16px var(--n-ja);color:#fff8ea;white-space:nowrap}#odds .hd span{font-size:12px;color:#cdb98f}#odds .hd button{margin-left:auto;font-size:13px}
 #odds table{border-collapse:collapse;width:100%;flex:1;font-size:12.5px;table-layout:fixed}#odds th,#odds td{padding:0 9px;border-bottom:1px solid #d9ab5a21;white-space:nowrap}#odds th:first-child{width:62px;text-align:left;padding-left:16px}#odds thead th{font-size:11px;font-weight:600;color:#cdb98f;height:46px}#odds thead img{display:block;height:26px;margin:0 auto 1px}#odds tbody th{font:900 16px var(--n-mi);color:#f3d795}
 #odds td b{float:left;font-size:16px;line-height:20px;color:#fff0cf}#odds td span{float:right;line-height:20px;color:#e3d3ae}#odds .on{background:#d9ab5a1f}#odds td.on span{color:#fff8ea}#odds thead .on{color:#fff0cf}#odds tfoot td,#odds tfoot th{height:27px;color:#cdb98f;border:0;font-weight:600;text-align:left}

@@ -8,10 +8,10 @@
 [hidden]{display:none!important}img{-webkit-user-drag:none}
 button{font:600 13px var(--n-ja);color:#f7ecd8;min-height:44px;padding:0 12px;border:0;background:none;cursor:pointer;transition:scale .15s,filter .15s}button:active{scale:.98;filter:brightness(1.2);transition-duration:.09s}button:disabled{opacity:.45}button:focus-visible{outline:2px solid #f3d795;outline-offset:-2px}
 .en{font-family:'Noir A','Bodoni Moda',Georgia,serif;font-weight:600;font-synthesis:none;color:transparent;background:var(--h-gold);-webkit-background-clip:text;background-clip:text;padding:0 .1em;white-space:nowrap}
-.red{border-radius:6px;background:repeating-linear-gradient(118deg,#ff785000 0 40px,#ff785014 40px 62px,#ff785000 62px 110px),linear-gradient(#7d1523,#5a0c18 55%,#3d060e);color:#fff0cf;border:1px solid #d9ab5a;box-shadow:inset 0 1px 0 #ffffff24,0 2px 10px #0009}
-.line{border-radius:6px;border:1px solid #d9ab5a66;background:#0c0705b8;color:#ecdcbc}
+.red{border-radius:10px;background:linear-gradient(115deg,#f6dfaa,#d1a35c);color:#22170b;font-weight:800;letter-spacing:.06em;border:1px solid #ffe7b1;box-shadow:inset 0 0 0 2px #deba7a,inset 0 0 0 3px #7c4b2455,0 3px 12px #0007}
+.line{border-radius:10px;border:1px solid #ddbd7966;background:#0c0705b8;color:#ecdcbc}
 /* 上の見出し */
-header{position:fixed;z-index:5;top:var(--st);left:var(--L);right:0;height:var(--top);padding:0 var(--sr) 0 6px;display:flex;align-items:center;justify-content:flex-end;gap:2px;background:linear-gradient(#050302,#0a0504);border-bottom:1px solid #d9ab5a40}
+header{position:fixed;z-index:5;top:var(--st);left:var(--L);right:0;height:var(--top);padding:0 var(--sr) 0 6px;display:flex;align-items:center;justify-content:flex-end;gap:2px;background:linear-gradient(#15241f,#070d0b);border-bottom:1px solid #ddbd7966}
 header button{font-size:12.5px;color:#ecdcbc;white-space:nowrap;display:flex;align-items:center;gap:6px}header .sp{margin-right:auto;font-size:12px;color:#cdb98f;padding-left:10px;white-space:nowrap}header svg{width:15px;height:15px}
 /* 左: 次の報酬と今の段階 */
 #side{position:fixed;z-index:4;left:0;top:0;bottom:0;width:var(--L);overflow:hidden;background:#0a0504;box-shadow:8px 0 26px #000c}
@@ -65,7 +65,7 @@ header button{font-size:12.5px;color:#ecdcbc;white-space:nowrap;display:flex;ali
 #got .tx{position:relative;padding:0 var(--sr) 0 34px}#got .en{font-size:clamp(38px,13vh,56px);line-height:1.1;margin-left:-.1em;filter:drop-shadow(0 2px 3px #000)}#got p{margin:2px 0 0;color:#d9caa8;font-size:13px}#got h2{margin:10px 0 2px;font:600 22px/1.35 var(--n-ja);color:#fff8ea}#got .bt{display:flex;gap:10px;margin-top:18px}#got .bt button{min-width:124px;font-size:14px;min-height:48px}
 /* 買う前の確認 */
 .dlg{position:fixed;inset:0;z-index:20;background:#040202d9;display:grid;place-items:center}
-#buy .bx,#info .bx{grid-template-rows:100%;width:min(calc(100vw - var(--sl) - var(--sr)),772px);height:min(calc(100dvh - 20px),366px);display:grid;grid-template-columns:43% 1fr;border-radius:10px;border:1px solid #d9ab5a99;overflow:hidden;background:linear-gradient(#140c09,#080504);box-shadow:0 20px 60px #000}
+#buy .bx,#info .bx{grid-template-rows:100%;width:min(calc(100vw - var(--sl) - var(--sr)),772px);height:min(calc(100dvh - 20px),366px);display:grid;grid-template-columns:43% 1fr;border-radius:14px;border:1px solid #ddbd7980;overflow:hidden;background:linear-gradient(118deg,#ffffff12,#fff0 36%),linear-gradient(#14221f,#060d0c);box-shadow:0 20px 60px #000}
 #buy .g{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:1px;background:#d9ab5a59;border-right:1px solid #d9ab5a80;min-height:0}#buy .g span{position:relative;overflow:hidden;background:#0c0503;min-height:0}#buy .g span:last-child{grid-column:span 3}#buy .g img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 78%}#buy .g b{position:absolute;left:0;right:0;bottom:0;padding:9px 3px 3px;font-size:10.5px;font-weight:600;text-align:center;color:#fff0cf;background:linear-gradient(#0000,#0a0403ee 55%);white-space:nowrap}
 #buy .g{grid-template-rows:repeat(3,1fr) 1.05fr}
 #buy .t{display:flex;flex-direction:column;padding:12px 20px 12px;min-width:0}#buy .hd{display:flex;align-items:baseline;gap:10px;white-space:nowrap}#buy .hd .en{font-size:27px;line-height:1.15;margin-left:-.1em}#buy .hd small{color:#cdb98f;font-size:12px}#buy .pr{margin:3px 0 7px;font:600 34px/1 'Noir A2',Georgia,serif;color:#f6dfa6;white-space:nowrap}#buy .pr small{font:600 12.5px var(--n-ja);color:#ecdcbc;margin-left:8px}

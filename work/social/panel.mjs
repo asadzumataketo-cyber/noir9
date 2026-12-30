@@ -1,21 +1,36 @@
 import { loungeLink } from '../account/return.mjs'
 import { server } from '../mobile.mjs'
-import { card, formats, shareLink } from './share.mjs'
+import { card as makeImage, formats, shareLink } from './share.mjs'
+import { card, cardCss, esc } from '../account/card.mjs'
 export { installInviteLinks } from './share.mjs'
 
 const css=`
-:host{all:initial}dialog{width:min(760px,92vw);height:min(450px,90dvh);margin:auto;padding:0;color:#f7efdd;background:radial-gradient(ellipse at top left,#183c31,#0d1916 64%);border:1px solid #897347;border-radius:18px;font:14px/1.45 -apple-system,BlinkMacSystemFont,sans-serif;overflow:hidden}
-dialog::backdrop{background:#010706d9}header,nav,.row,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;padding:6px 16px;border-bottom:1px solid #b69a5a40;color:#e4c58c;letter-spacing:.12em;font:18px Georgia,serif}
-button,a,input,select{box-sizing:border-box;min-height:42px;border-radius:9px;padding:9px 13px;font:inherit;color:inherit;background:#172722;border:1px solid #86744d;text-decoration:none;cursor:pointer}
-button:disabled{opacity:.5}input{width:min(220px,48vw);background:#071310;letter-spacing:.03em}input[type=checkbox]{min-height:0;width:auto;accent-color:#cfb67e}
-.active,.gold{background:#dfc28a;color:#16150f;font-weight:600}header button,.plain{background:none;border-color:transparent;color:#ddc99e}
-main{display:grid;grid-template-columns:136px 1fr;height:calc(100% - 94px)}nav{display:block;overflow:auto;padding:10px 6px;border-right:1px solid #b69a5a33}nav button{display:block;width:100%;margin:0 0 5px;text-align:left;border-color:transparent}
-section{overflow:auto;padding:14px 18px}footer{border-top:1px solid #b69a5a40;padding:5px 14px;font-size:12px;color:#eed298;min-height:22px}h2{font:22px Georgia,serif;margin:0 0 5px;overflow-wrap:anywhere}p,small{color:#c1cfbf}small{display:block;font-size:12px}.row{padding:8px 0;border-bottom:1px solid #b69a5a26}.grow{flex:1;min-width:108px;overflow-wrap:anywhere}.pic{max-height:37dvh;max-width:48%;object-fit:contain}.mask{width:74px;height:74px;object-fit:contain}label{display:block;margin:8px 0}
-@media(max-width:640px){main{grid-template-columns:110px 1fr}section{padding:10px}button,select{font-size:13px;padding:7px}header{padding:3px 12px}.mask{width:48px;height:48px}}
+:host{all:initial;--n-ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;--gold:linear-gradient(115deg,#f6dfaa,#d1a35c);--line:#ddbd7966}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+dialog{width:min(800px,94vw);height:min(560px,93dvh);max-height:none;margin:auto;padding:0;color:#f7f1e3;background:linear-gradient(100deg,#050b0880 40%,#050b08c4 66%,#050b0899),#050b08 url(art/home/lacquer.webp) 100% 100%/cover no-repeat;border:1px solid #ddbd7980;border-radius:14px;font:500 14px/1.5 var(--n-ja);overflow:hidden;box-shadow:0 20px 60px #000,inset 0 1px 0 #fff3}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}dialog::backdrop{background:#010403c7;backdrop-filter:blur(3px)}
+header,.row,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;height:max(12.5dvh,48px);padding:0 8px 0 20px;background:linear-gradient(#15241f,#070d0b);border-bottom:1px solid var(--line)}header b{font:600 max(26px,8dvh)/1 'Noir A','Bodoni Moda',Georgia,serif;font-synthesis:none;color:transparent;background:linear-gradient(180deg,#fffaf0,#f6dfa6 30%,#d9ab5a 50%,#a8742c 56%,#ecca82 74%,#c08c3e);-webkit-background-clip:text;background-clip:text;padding:0 .08em}header span{flex:1;font-size:15px;font-weight:600;letter-spacing:.06em;margin-left:6px}
+button,a,input,select{min-height:44px;border-radius:9px;padding:0 14px;font:600 14px var(--n-ja);color:inherit;background:linear-gradient(#182721f2,#0a1310f2);border:1px solid var(--line);text-decoration:none;cursor:pointer}a{display:inline-flex;align-items:center}
+button{transition:scale .15s,filter .15s}button:active{scale:.98;filter:brightness(1.2)}:is(button,a,input,select):focus-visible{outline:1.5px solid #f3d795;outline-offset:1.5px}
+button:disabled{opacity:.5}input,select{background:#040907d9;font-weight:500}input{width:min(240px,48vw);font-size:16px;letter-spacing:.03em}input[type=checkbox]{flex:none;width:22px;height:22px;min-height:0;margin:0;padding:0;appearance:none;-webkit-appearance:none;border-radius:6px;border-color:#ddbd79a6}input[type=checkbox]:checked{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2322170b' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 10.5l3.600 3.700 7.400-8'/%3E%3C/svg%3E") center/contain no-repeat,var(--gold);border-color:#ffe7b1}
+.gold{background:var(--gold);color:#22170b;font-weight:800;border-color:#ffe7b1;box-shadow:inset 0 0 0 2px #deba7a,inset 0 0 0 3px #7c4b2455,0 3px 12px #0006}header button,.plain{background:none;border-color:transparent;font-size:14px}
+main{display:grid;grid-template-columns:132px minmax(0,1fr);min-height:0}nav{overflow:auto;scrollbar-width:none;padding:8px 8px 8px 12px;background:linear-gradient(90deg,#040907b3,#04090766);border-right:1px solid #ddbd7933}
+nav button{position:relative;display:block;width:100%;margin:0;padding:0 6px 0 12px;min-height:44px;text-align:left;font-size:13.5px;background:none;border-color:transparent;color:#cdbb94}nav .active{color:#ffeac0;background:linear-gradient(90deg,#d9ab5a3d,#d9ab5a0a);border-color:#ddbd7959}nav .active:before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:3px;border-radius:2px;background:linear-gradient(#f6dfaa,#b98236)}
+section{overflow:auto;scrollbar-width:thin;scrollbar-color:#8a5c22 #0000;padding:12px 18px}
+footer{border-top:1px solid #ddbd7933;padding:7px 18px;font-size:13px;color:#ffe3a6;background:#040907cc}footer:empty{display:none}
+h2{font:600 18px/1.4 var(--n-ja);margin:0;color:#fff3d6;overflow-wrap:anywhere}p{margin:4px 0 10px}p,small{color:#d9caa8}small{display:block;font-size:12px;line-height:1.5}.row{padding:9px 0;border-bottom:1px solid #ddbd7926}.row b{color:#fff3d6;font-size:15px}.grow{flex:1;min-width:108px;overflow-wrap:anywhere}.pic{max-height:46dvh;max-width:56%;object-fit:contain;border-radius:8px;box-shadow:0 0 0 1px var(--line),0 8px 20px #0009}label{display:block;margin:8px 0}
+.me{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:20px;min-height:100%;align-items:center}.me>div{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;justify-items:stretch;min-width:0}.id{display:flex;align-items:center;justify-content:space-between;gap:8px;font:500 16px Cinzel,Georgia,serif;letter-spacing:.06em;color:#f6dfa6;white-space:nowrap}.id button{flex:none}
+.me label{margin:0;font-size:13px;color:#d9caa8}.me #name{width:100%;margin-top:4px}.me .chk{display:flex;align-items:center;gap:10px;min-height:44px;line-height:1.4}.me .go{display:grid;grid-template-columns:1fr auto auto;gap:8px}.me .go button{padding:0 9px;white-space:nowrap;font-size:13px}
+.facts{display:flex;flex-wrap:wrap;gap:2px 18px;white-space:nowrap;font-size:12px;color:#d9caa8}.facts b{color:#fff3d6;font-size:14px;margin-left:4px}
+${cardCss()}
+.card{width:100%;max-width:min(100%,86dvh);rotate:none;box-shadow:0 0 0 1px #f0cf88,0 10px 26px #000c}
+@media(max-width:700px){main{grid-template-columns:104px minmax(0,1fr)}section{padding:10px 12px}nav{padding:6px 4px 6px 8px}nav button{padding:0 4px 0 9px;font-size:12.5px}button,select{font-size:13px;padding:0 9px}.me{gap:12px}.id{font-size:13px;letter-spacing:.02em}.me .go{grid-template-columns:1fr 1fr}.me .go .gold{grid-column:1/-1}}
+@media(min-height:600px) and (min-width:901px){dialog{width:min(1040px,90vw);height:min(680px,86vh);font-size:17px}main{grid-template-columns:180px minmax(0,1fr)}button,a,select{font-size:17px;min-height:52px}nav button{font-size:17px}header span{font-size:19px}section{padding:20px 28px}h2{font-size:23px}small,.facts,.me label{font-size:15px}.facts b,.row b{font-size:18px}input{min-height:52px;font-size:18px}.me{gap:30px}.me>div{gap:14px}.me .go button{font-size:16px}.id{font-size:20px}}
+@media(max-height:350px){.me{align-items:start}}
 `
 const actions={request:'申請する',accept:'承認',reject:'拒否',cancel:'申請取消',remove:'解除',block:'ブロック',unblock:'ブロック解除',report:'通報',invite:'招待する',dismiss:'閉じる'}
 const tabs={me:'会員証',friends:'フレンド',find:'ID検索',requests:'申請',invites:'招待',blocks:'ブロック',share:'画像シェア',reports:'通報の確認'}
-const esc=v=>String(v).replace(/[&<>"']/g,c=>('&#'+c.charCodeAt(0)+';'))
 const btn=(op,title,kind='')=>`<button type="button" class="${kind}" data-op="${op}">${esc(title)}</button>`
 async function api(path,body) {
   const token=localStorage.noirToken
@@ -36,7 +51,7 @@ export function openClub({join,code,tag:initialTag}={}) {
   host.dataset.noirClub=''
   document.body.append(host)
   const root=host.attachShadow({mode:'open'})
-  root.innerHTML=`<style>${css}</style><dialog aria-label="NOIR 9 交流"><header>NOIR 9　/　CLUB ${btn('close','閉じる','plain')}</header><main><nav></nav><section></section></main><footer role="status"></footer></dialog>`
+  root.innerHTML=`<style>${css}</style><dialog aria-label="NOIR 9 交流"><header><b>CLUB</b><span>会員証とフレンド</span>${btn('close','閉じる','plain')}</header><main><nav></nav><section></section></main><footer role="status"></footer></dialog>`
   const q=s=>root.querySelector(s),d=q('dialog'),area=q('section')
   let tab=code?'friends':initialTag?'find':'me',data,busy=false,imageURL,file,index=0
   const openedAs=localStorage.noirToken
@@ -64,12 +79,13 @@ export function openClub({join,code,tag:initialTag}={}) {
     }).join('')
     area.scrollTop=0
     if(tab==='me') {
-      area.innerHTML=`<div class="row"><img class="mask" alt="" src="art/home/lg-mask-${esc(me.mask)}.webp"><div class="grow"><h2>${esc(me.name)}</h2>#${esc(me.tag)}<small>${esc(me.joined.slice(0,10))} 登録</small></div>${btn('copy','IDをコピー')}</div>
-        <p>所持品 ${me.owned}種類　・　シーズン対象ハンド  ${me.counted}回</p>
-        <label>表示名　<input maxlength="24" id="name" value="${esc(me.name)}" autocomplete="off"></label>
+      area.innerHTML=`<div class="me"><div>${card({face:'art/home/lg-mask-'+me.mask+'.webp',label:me.joined.slice(0,10)+' 登録',name:me.name})}
+        <div class="id"><span>#${esc(me.tag)}</span>${btn('copy','IDをコピー')}</div></div>
+        <div><div class="facts"><span>所持品<b>${me.owned}種類</b></span><span>シーズン対象ハンド<b>${me.counted}回</b></span></div>
+        <label>表示名<input maxlength="24" id="name" value="${esc(me.name)}" autocomplete="off"></label>
         <small>2〜12文字。次の着席から反映。同名の人がいる卓では別名になります。</small>
-        <label><input type="checkbox" id="activity" ${me.activity?'checked':''}> フレンドに直近5分の利用を表示する</label>
-        <div class="row">${btn('save','保存','gold')}${btn('refresh','更新')}${btn('share','会員証をシェア')}</div>`
+        <label class="chk"><input type="checkbox" id="activity" ${me.activity?'checked':''}><span>フレンドに直近5分の利用を表示する</span></label>
+        <div class="go">${btn('save','保存','gold')}${btn('share','会員証をシェア')}${btn('refresh','更新')}</div></div></div>`
     } else if(tab==='reports' && data.admin) {
       area.innerHTML='<h2>未確認の通報</h2><p>読み込み中…</p>'
       const {reports}=await api('social/reports')
@@ -89,7 +105,7 @@ export function openClub({join,code,tag:initialTag}={}) {
       }
     } else if(tab==='share'){
       area.innerHTML=`<div class="row"><select aria-label="画像サイズ">${formats.map(([w,h,t],i)=>`<option value="${i}" ${i===index?'selected':''}>${t}　${w}×${h}</option>`).join('')}</select></div><div id="preview" class="row">作成中…</div>`
-      const made=await card(me,code,index)
+      const made=await makeImage(me,code,index)
       if(!d.open)return
       file=made;imageURL=URL.createObjectURL(file)
       q('#preview').innerHTML=`<img alt="共有画像" class="pic" src="${imageURL}"><div class="grow"><p>${code?'招待コードが含まれます。参加してほしい人だけに送ってください。':'公開IDと表示名が入ります。QRでID検索が開きます。'}</p><div class="row">${navigator.canShare?.({files:[file]})?btn('send','共有する','gold'):''}${btn('link','リンクを共有')}<a download="${file.name}" href="${imageURL}">画像を保存</a></div></div>`
