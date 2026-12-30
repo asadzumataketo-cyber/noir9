@@ -141,7 +141,7 @@ dialog #tlist{max-height:none;overflow:visible}dialog .otab{width:calc(100% - 40
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:4px!important}
 .day{position:relative;display:flex;flex-direction:column;align-items:center;border-radius:8px;border:1px solid #ddbd7959;background:linear-gradient(118deg,#ffffff14,#fff0 40%),linear-gradient(#142a21,#07110d);padding-bottom:6px;overflow:hidden;min-width:0}
 .day em{font:700 max(11px,calc(3.1*var(--bv)))/1 var(--n-ja);align-self:stretch;text-align:center;padding:6px 0;color:#e9d3a0;background:#0006;border-bottom:1px solid #d9ab5a33;white-space:nowrap}
-.dp{width:100%;height:calc(14.5*var(--bv));background:url(art/home/chips-3.webp) center 60%/auto 86% no-repeat,radial-gradient(ellipse 60% 62% at 50% 46%,#2f8a5a59,#0000)}
+.dp{width:100%;height:calc(14.5*var(--bv));background:url(art/home/bonus.webp) center 58%/84% auto no-repeat,radial-gradient(ellipse 60% 62% at 50% 46%,#2f8a5a59,#0000)}
 .day strong{font:700 max(13px,calc(4*var(--bv)))/1.1 var(--n-ja);color:#ffe3a6}
 .dt{height:calc(10.5*var(--bv));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.dt img{height:calc(6*var(--bv));border-radius:2px;box-shadow:0 1px 4px #000}.dt small{font-size:max(10px,calc(2.55*var(--bv)))!important;line-height:1.1;color:#f1e3c4!important;white-space:nowrap}.days:not(:has(.dt img)) .dt{height:calc(2.5*var(--bv))}
 .day>i{font:600 max(11px,calc(2.8*var(--bv)))/1 var(--n-ja);color:#d9caa8;height:44px;display:flex;align-items:center;white-space:nowrap}

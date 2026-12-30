@@ -143,7 +143,7 @@ const homeDaily=(count=false)=>{let on=!!today?.on,wait=!!(on&&today.me&&today.b
 async function loadDaily(){try{let t=seasonToken(),r=await fetch(server().http+'/api/daily',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});today=r.ok?await r.json():null;halt=r.status===403?(await r.json()).stopped||null:null;if(halt&&!s)haltView()}catch{today=null}
  let on=!!today?.on;homeDaily();if($('tdaily')){$('tdaily').hidden=!on;if(on)txt('tdaily',dailyTxt())}return today}
 const dayDone=()=>today.tasks.filter(t=>t.have>=t.need),dailyTxt=()=>'今日のチップ'+(today.me?'　'+dayDone().length+'/'+today.tasks.length:'')
-const DART={play5:'ic-cards',win1:'chips-1',mode1:'ic-cup'},TNAME={COMMON:'コモン',RARE:'レア',EPIC:'エピック',LEGENDARY:'レジェンダリー',MYTHIC:'ミシック'}
+const DART={play5:'cards',win1:'chip',mode1:'owl'},TNAME={COMMON:'コモン',RARE:'レア',EPIC:'エピック',LEGENDARY:'レジェンダリー',MYTHIC:'ミシック'}
 // 日付が変わったら、ホームを開いたままでも新しい日の分に替える
 let dayT=0;function dayTimer(){clearTimeout(dayT);if(today?.next)dayT=setTimeout(()=>{if(!document.hidden&&!s)loadMe().then(loadDaily).then(()=>{if(modal.open&&$('days'))dailyView(dayBack)})},Math.min(2**31-1,Math.max(1000,today.next-Date.now()+1500)))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!s&&today?.next&&Date.now()>=today.next)dayTimer()})
