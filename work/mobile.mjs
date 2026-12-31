@@ -73,12 +73,17 @@ export function server() {
 }
 
 // 画面に戻ったとき(iPhone は裏に回ると通信が切れる)に呼ぶ
-const resumers = new Set()
+const resumers = new Set(), pausers = new Set(), backers = new Set()
 export const onResume = f => resumers.add(f)
+export const onPause = f => pausers.add(f)
+export const onBack = f => backers.add(f)
 
 let lock = null
 async function keepAwake() {
   try { if (document.visibilityState === 'visible' && 'wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null) } } catch {}
+}
+function releaseWake() {
+  try { lock?.release?.().catch?.(() => {}); lock = null } catch {}
 }
 
 export function initMobile() {
@@ -109,6 +114,7 @@ export function initMobile() {
   if (window.Capacitor) root.dataset.app = '1'
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { keepAwake(); resumers.forEach(f => f()) }
+    else { releaseWake(); pausers.forEach(f => f()) }
   })
   addEventListener('pageshow', e => { if (e.persisted) resumers.forEach(f => f()) })
   document.addEventListener('click', keepAwake, {once: true})
@@ -169,12 +175,28 @@ export async function shareInvite(url, code) {
   } catch (e) { if (e?.name === 'AbortError' || /cancel/i.test(e?.message || '')) return true }
   return false
 }
-// アプリ起動時: 横向き固定、ステータスバーを隠す、起動画面を閉じる
+// アプリ起動時: 横向き固定、ステータスバーを隠す、起動画面を閉じる、省電力・戻るボタン対応
 if (typeof window !== 'undefined' && window.Capacitor) {
   try { plug('ScreenOrientation')?.lock({orientation: 'landscape'}) } catch {}
   try { plug('StatusBar')?.hide() } catch {}
   addEventListener('load', () => { try { plug('SplashScreen')?.hide() } catch {} })
-  try { plug('App')?.addListener('appStateChange', st => { if (st.isActive) resumers.forEach(f => f()) }) } catch {}
+  try {
+    plug('App')?.addListener('appStateChange', st => {
+      if (st.isActive) { keepAwake(); resumers.forEach(f => f()) }
+      else { releaseWake(); pausers.forEach(f => f()) }
+    })
+  } catch {}
+  try {
+    plug('App')?.addListener('backButton', () => {
+      const dlg = [...document.querySelectorAll('dialog[open]')].pop()
+      if (dlg) { dlg.close(); return }
+      const panel = document.getElementById('hpanel')
+      if (panel && !panel.hidden) { document.getElementById('pclose')?.click(); return }
+      for (const f of backers) if (f() === true) return
+      if (history.length > 1 && !document.getElementById('home')?.offsetParent) history.back()
+      else plug('App')?.minimizeApp?.()
+    })
+  } catch {}
 }
 
 // Keep HUD text in the DOM. Limit only the 3D buffer, with one uniform scale.
