@@ -3,6 +3,7 @@
 // 絵を差し替えるときは、PHOTO の数字(地平線、床の輪の中心)と、下の灯りを合わせる。
 // 3Dを描けない機械では、this.flat が真になる。寄り方の計算だけをして、人物は用意した絵を置く(main.js)
 import * as T from 'three'
+import {setupClubEnvironment} from '../env.mjs'
 
 // 絵の寸法(px): 地平線の高さ hy、奥行きの倍率 f、床の輪の中心 x。カメラは床から .85m、輪の中心まで 5m → 人物の所で 1m = 500px
 const PHOTO = { cx: 960, hy: 575, f: 2500, rug: 960, eye: .85, d: 5 }
@@ -27,7 +28,7 @@ export class LoungeScene {
     let r; try { r = this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }) } catch (e) { console.warn('3Dを描けません', e); this.flat = true; return }
     r.setPixelRatio(scale); r.setClearColor(0, 0); r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap
-    const pm = new T.PMREMGenerator(r); s.environment = pm.fromScene(studio(), .006).texture; s.environmentIntensity = .62; pm.dispose()
+    this.env = setupClubEnvironment(r, s, { preset: 'lounge', intensity: .70 })
     this.camera = new T.PerspectiveCamera(FOV, 2, .1, 20)
     this.photo = new T.PerspectiveCamera(Math.atan(PHOTO.hy / PHOTO.f) * 360 / Math.PI, 1, 1, 12); this.photo.position.set(0, PHOTO.eye, PHOTO.d)
     // 絵と同じ灯り: 真上から細く落ちる暖かい灯り(影はこの1つだけ)、正面の弱い返し。後ろの壁灯の縁の光は、映り込み(studio)の金色の柱が受け持つ(灯りを増やすと、磨いた椅子を描くのが一気に重くなる)

@@ -8,6 +8,7 @@ import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {setupClubEnvironment} from './env.mjs'
 // 設計図 Noir-A01 の円卓は Ø2200 の正円(1単位 ≈ 180mm、半径6.1)。席の中心は半径1490mm ≈ 8.3
 // 卓は本人の NOIR-Club の楕円(横5.84m×奥3.84m)に合わせて横長。会場が読めない時の自前の卓も同じ形
 const SX=1.52*TABLE_W,SEAT_R=8.3
@@ -168,17 +169,8 @@ export function setup(el){
  function data(side,fn,h=side){let t=tex(side,fn,h);t.colorSpace=T.NoColorSpace;return t}
  const noise=(g,w,h,amp,base=128)=>{let im=g.getImageData(0,0,w,h);for(let i=0;i<im.data.length;i+=4){let n=(Math.random()-.5)*amp;for(let k=0;k<3;k++)im.data[i+k]=Math.max(0,Math.min(255,(base<0?im.data[i+k]:base)+n))}g.putImageData(im,0,0)}
 
- // 環境反射: 外部HDRIは使わず、クラブの照明を模した発光面の小部屋から作る(木・金属・革・チップの反射用)
- {
- const pm=new T.PMREMGenerator(r),room=new T.Scene()
- const panel=(w,h,x,y,z,c,k,rx=0,ry=0)=>{let m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.set(rx,ry,0);room.add(m)}
- room.background=new T.Color(0x070506)
- panel(7,5,0,10,0,0xffdcad,5,Math.PI/2)
- panel(26,7,0,3,-13,0x6b1019,1.1)
- for(let f of [-1,1]){panel(1.1,2.6,f*6.5,5.5,-10,0xffb35c,7);panel(14,6,f*13,3,0,0x2b1510,.9,0,Math.PI/2)}
- panel(26,6,0,2.5,13,0x1d1314,.7)
- scene.environment=pm.fromScene(room,.03).texture;scene.environmentIntensity=.5;pm.dispose()
- }
+ // 環境反射: 高精細プロシージャル・クラブ HDR IBL を既定適用し、?hdri= / localStorage.noirHdri / window.__noirLoadHdri で外部 .hdr/.exr も取り込み可能
+ const clubEnv=setupClubEnvironment(r,scene,{preset:'club',intensity:.65,onUpdate:()=>redraw()})
  // 光源: 卓の真上の吊り灯(影を落とす主光)+ 手前からの弱い補助光 + 空間の回り込み
  const salonOn=LOOK&&localStorage.noirSalon!=='0'
  scene.add(new T.HemisphereLight(0xffedd6,0x49353a,salonOn?.43:.20))
