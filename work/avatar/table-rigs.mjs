@@ -92,7 +92,7 @@ function dress(root) {
     const m0 = dye ? o.material.clone() : o.material
     if (dye) { m0.metalness = 0; m0.roughness = .88; m0.envMapIntensity = .58 }
     let m = dye ? null : lookOf.get(m0.uuid)
-    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: .92, fold: .0045, gain: .70 } : { cloth: .22, gain: .84 }); m.envMapIntensity = dye ? .58 : 1.45; if (!dye) lookOf.set(m0.uuid, m) }
+    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: .92, fold: .0045, gain: .70 } : { cloth: .24, gain: .84 }); m.envMapIntensity = dye ? .58 : 1.55; if (!dye) lookOf.set(m0.uuid, m) }
     o.userData.lk = { hi: m, mid: m0, base: dye ? m0.color.clone() : null }; o.material = level() === 'high' ? m : m0
   })
 }

@@ -112,8 +112,8 @@ export function lampGlow(scene) {
 // ---- 人 ----
 // 光の計算は世界の向きで行う。b は「着席の元の形」での位置(m、卓面 0.744)で、動いても影の場所がずれない
 // cloth: 布の強さ(0 で布の質感なし)。fold: しわの凹凸(もとの形にしわが無いディーラー用)
-export function person(m, {cloth = 0, fold = 0, at = null, gain = 1, rough = null} = {}) {
-  const key = 'lkman' + [cloth, fold, at ? at.join('_') : '', gain, rough].join('|')
+export function person(m, {cloth = 0, fold = 0, at = null, gain = 1, rough = null, leather = 0} = {}) {
+  const key = 'lkman2' + [cloth, fold, at ? at.join('_') : '', gain, rough, leather].join('|')
   if (m.emissiveMap) { m.emissiveMap = null; m.emissive.setScalar(0) }
   return hook(m, key, s => {
     s.uniforms.lkLit = lit; vert(s)
@@ -124,27 +124,42 @@ vec3 lkb=${B};float lkSh=1.,lkAO=1.;
 {float neck=smoothstep(.19,.05,length(vec2(lkb.x*.85,(lkb.y-1.10)*1.25)))*smoothstep(1.16,1.12,lkb.y);lkSh-=.72*neck;lkAO-=.34*neck;
  lkAO*=mix(.5,1.,smoothstep(.735,.9,lkb.y));
  lkAO*=1.-.42*smoothstep(.05,.0,abs(abs(lkb.x)-.195))*smoothstep(1.06,.94,lkb.y)*smoothstep(.29,.2,lkb.z);}
-${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix(.5,lkNo(lkb*420.),weave)*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*${(cloth * .82).toFixed(3)};}` : ''}`)
-    if (cloth || rough != null) frag(s, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=${rough != null ? rough.toFixed(2) : `mix(roughnessFactor,.88,${cloth.toFixed(2)})`};`)
-    if (fold || cloth) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+float lkHead=${at ? '0.' : 'smoothstep(1.13,1.19,lkb.y)'};
+float lkLum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
+float lkSkin=(1.-lkHead)*smoothstep(1.04,1.12,diffuseColor.r/max(diffuseColor.g,.001))*smoothstep(1.02,1.08,diffuseColor.g/max(diffuseColor.b,.001))*smoothstep(.12,.22,lkLum)*smoothstep(.78,.62,lkLum);
+float lkClothBase=${cloth.toFixed(2)}*(1.-lkHead)*(1.-lkSkin);
+${cloth ? `if(lkClothBase>.01){float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix(.5,lkNo(lkb*420.),weave)*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*(lkClothBase*.82);}` : ''}`)
+    frag(s, '#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+lkSkin*=step(metalnessFactor,.12);
+float lkCloth=lkClothBase*(1.-metalnessFactor);
+${rough != null ? `roughnessFactor=${rough.toFixed(2)};` : `roughnessFactor=mix(roughnessFactor,.88,lkCloth);roughnessFactor=mix(roughnessFactor,.56,lkSkin*.7);roughnessFactor=mix(roughnessFactor,mix(.42,.24,metalnessFactor),lkHead*.65);`}`)
+    if (fold || cloth || leather || !at) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 ${fold ? `{vec3 q=lkb*vec3(9.,17.,9.)+vec3(lkNo(lkb*7.)*1.6);float h=lkNo(q)*.65+lkNo(q*2.1)*.35;float el=smoothstep(.13,.3,abs(lkb.x))*.8+.35;normal=lkBump(normal,-vViewPosition,h*el,${fold.toFixed(3)});}` : ''}
-${cloth ? `{float wf=1.-smoothstep(.0015,.007,length(fwidth(lkb)));float wh=lkNo(lkb*vec3(190.,210.,190.))*.65+lkNo(lkb*vec3(410.,410.,410.))*.35;normal=lkBump(normal,-vViewPosition,wh*wf,${(cloth * .0022).toFixed(4)});}` : ''}`)
+${cloth ? `if(lkCloth>.01){float wf=1.-smoothstep(.0015,.007,length(fwidth(lkb)));float wh=lkNo(lkb*vec3(190.,210.,190.))*.65+lkNo(lkb*vec3(410.,410.,410.))*.35;normal=lkBump(normal,-vViewPosition,wh*wf,lkCloth*.0022);}` : ''}
+${leather ? `{float lf=1.-smoothstep(.0015,.007,length(fwidth(lkb)));float lh=lkNo(lkb*280.)*.6+lkNo(lkb*540.)*.4;normal=lkBump(normal,-vViewPosition,lh*lf,${(leather * .0024).toFixed(4)});}` : ''}
+if(lkSkin>.05){float sf=1.-smoothstep(.0015,.006,length(fwidth(lkb)));normal=lkBump(normal,-vViewPosition,lkNo(lkb*240.)*sf,lkSkin*.0010);}
+if(lkHead>.05&&metalnessFactor>.35){float mf=1.-smoothstep(.0015,.007,length(fwidth(lkb)));normal=lkBump(normal,-vViewPosition,lkNo(lkb*vec3(360.,90.,360.))*mf,metalnessFactor*.0014);}`)
     frag(s, '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {vec3 N=inverseTransformDirection(normal,viewMatrix),V=normalize(cameraPosition-lkP),L=vec3(0.,8.5,1.2)-lkP;L=normalize(L);
- float a=max(dot(N,L)*.62+.38,0.);a*=a*lkSh;
+ float ndl=dot(N,L);
+ float a=max(ndl*.62+.38,0.);a*=a*lkSh;
  vec3 G=normalize(vec3(-lkP.x,-3.2,-lkP.z));float g=max(dot(N,G)*.6+.4,0.);g*=g*exp(-max(lkP.y,0.)*.5);
  float f=1.-clamp(dot(N,V),0.,1.);vec3 R=normalize(vec3(lkP.x*.6+sign(lkP.x)*2.,5.,lkP.z*1.1));float r=f*f*f*max(dot(N,R)*.75+.25,0.);
  float luma=dot(diffuseColor.rgb,vec3(.299,.587,.114));
- float brightCap=mix(1.,.58,smoothstep(.38,.86,luma)*(1.-metalnessFactor));
+ float brightCap=mix(1.,.54,smoothstep(.36,.84,luma)*(1.-metalnessFactor));
  vec3 D=diffuseColor.rgb*(1.-.55*metalnessFactor)*brightCap;
- // 左上のソフトボックスを金属に映し、衣装は縁だけに柔らかな光を残す。
+ // 左上のソフトボックスを金属・仮面に映し、衣装は縁に織物らしい起毛光沢(Sheen)を乗せる
  vec3 refl=reflect(-V,N);
  float band=max(0.,1.-abs(refl.x+.42)*3.4)*smoothstep(-.1,.55,refl.y);
  float satin=f*f*(.35+.65*max(N.y,0.))*lkAO;
- totalEmissiveRadiance+=lkLit*(diffuseColor.rgb*metalnessFactor*band*band*1.05
-    +vec3(.078,.061,.046)*satin*(1.-metalnessFactor)*${cloth.toFixed(2)}*brightCap);
+ float coat=lkHead*(1.-metalnessFactor)*pow(f,3.2)*(.4+.6*max(N.y,0.))*lkAO;
+ float sss=lkSkin*smoothstep(.58,.08,a)*smoothstep(.0,.28,a)*lkSh;
+ totalEmissiveRadiance+=lkLit*(diffuseColor.rgb*metalnessFactor*band*band*1.15
+    +vec3(.085,.068,.052)*satin*lkCloth*brightCap
+    +vec3(.16,.145,.125)*coat*brightCap
+    +D*vec3(.26,.065,.028)*sss*1.35);
  totalEmissiveRadiance+=lkLit*${gain.toFixed(2)}*(D*(vec3(1.,.83,.62)*a*1.12+vec3(.32,.62,.42)*g*.42+vec3(.10,.09,.12))
-  +(D*1.6+.045)*vec3(1.,.6,.3)*r*1.5${cloth ? `+(D*1.1+.004)*vec3(1.,.9,.78)*f*f*.22*${cloth.toFixed(2)}` : ''});}`)
+  +(D*1.45+.04)*vec3(1.,.6,.3)*r*1.35*brightCap+(D*.95+.004)*vec3(1.,.9,.78)*f*f*.20*lkCloth*brightCap);}`)
     frag(s, '#include <opaque_fragment>', 'outgoingLight*=lkAO;\n#include <opaque_fragment>')
   })
 }
