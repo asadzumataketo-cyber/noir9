@@ -2,7 +2,7 @@
 html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button{min-height:36px}
-#rotate,#offline{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:#08070bee;color:#f3dfb0;text-align:center;font:600 16px system-ui,sans-serif}
+#rotate,#offline{position:fixed;inset:0;z-index:9999;display:none;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#08070bee;color:#f3dfb0;text-align:center;font:600 16px system-ui,sans-serif}
 #rotate div{display:grid;gap:12px;justify-items:center}
 #rotate b{font-size:56px;line-height:1;animation:noir-turn 2.4s ease-in-out infinite}
 #rotate button,#offline button{background:none;border:1px solid #d6b26a;color:#f3dfb0;border-radius:999px;padding:8px 18px;font:inherit}

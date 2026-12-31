@@ -60,7 +60,7 @@ dialog button{min-height:10cqh;margin:.8cqh 0}dialog p{margin:1cqh 0;line-height
 }
 @media (orientation:landscape) and (max-aspect-ratio: 16/10){
 #top button{font-size:2.6cqh;padding:0 1cqh}
-#home,#gallery{padding-right:3cqw;padding-left:49cqw}
+#home,#gallery{padding-right:max(3cqw,env(safe-area-inset-right));padding-left:49cqw}
 #home button,#home .sub{font-size:2.9cqh;padding:0}
 #quick span{font-size:2.25cqh}
 #info,#game #info{font-size:2cqh}
@@ -155,7 +155,7 @@ main.geki-up #seats,main.geki-up #pot,main.geki-up #street,main.geki-up #banner,
 html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button{min-height:36px}
-#rotate,#offline{position:fixed;inset:0;z-index:9999;display:none;place-items:center;background:#08070bee;color:#f3dfb0;text-align:center;font:600 16px system-ui,sans-serif}
+#rotate,#offline{position:fixed;inset:0;z-index:9999;display:none;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#08070bee;color:#f3dfb0;text-align:center;font:600 16px system-ui,sans-serif}
 #rotate div{display:grid;gap:12px;justify-items:center}
 #rotate b{font-size:56px;line-height:1;animation:noir-turn 2.4s ease-in-out infinite}
 #rotate button,#offline button{background:none;border:1px solid #d6b26a;color:#f3dfb0;border-radius:999px;padding:8px 18px;font:inherit}
@@ -205,7 +205,7 @@ button{min-height:36px}
 #game .key.danger:before{background:linear-gradient(125deg,#ffffff13,transparent 35%),linear-gradient(175deg,var(--top),var(--base))}
 #game #next{display:flex;font-size:clamp(12px,1.8vw,22px)}
 /* 金額パネル: 手札の右、帯のすぐ上の空き(場札の下・右端の席の手前)に収まる2段。金額はボタンに、追加と残りは帯の中に出す */
-#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 5px);right:17.5vw;width:min(25vw,300px);min-width:200px;box-sizing:border-box;grid-template-columns:minmax(0,1fr);border:1px solid #ae9060;border-radius:12px;padding:3px 6px 5px;background:linear-gradient(155deg,#28251fee,#101315ee 45%,#101514ee);box-shadow:0 8px 22px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 13px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none;display:grid;gap:3px}
+#game #sheet{position:absolute;bottom:calc(var(--bar) + max(0px,env(safe-area-inset-bottom)) + 5px);right:max(17.5vw,calc(env(safe-area-inset-right) + 12px));width:min(25vw,300px);min-width:200px;box-sizing:border-box;grid-template-columns:minmax(0,1fr);border:1px solid #ae9060;border-radius:12px;padding:3px 6px 5px;background:linear-gradient(155deg,#28251fee,#101315ee 45%,#101514ee);box-shadow:0 8px 22px #0009,inset 0 1px #fff2;pointer-events:auto;z-index:21;color:#fff9e9;font:600 13px/1.1 system-ui,sans-serif;user-select:none;-webkit-user-select:none;display:grid;gap:3px}
 #game #sheet .amount{display:none}
 #game #sheet .slider{min-width:0;display:flex;align-items:center;gap:6px}
 #game #sheet .adjust{font:20px/1 Arial;width:34px;height:34px;flex-shrink:0;min-height:0;padding:0;color:#efd39a;background:#ffffff09;border:1px solid #ac925977;border-radius:9px}
