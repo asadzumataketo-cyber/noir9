@@ -92,7 +92,18 @@ const LIKE = [
   ['chin', 'regal', 'clasp'], ['prowl', 'side', 'fold'], ['regal', 'lounge', 'one'],
   ['lounge', 'back', 'chin'], ['steeple', 'chin', 'regal'], ['prowl', 'steeple', 'back'],
 ]
-export function habit(name) { let h = 7; for (const c of String(name)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return {like: LIKE[h % LIKE.length], m: (h >>> 5) % 4 ? 1 : -1, slow: 0.85 + ((h >>> 8) % 7) * 0.05} }
+const MASK_LIKE = {
+  owl: [['steeple', 'chin', 'cheek'], ['chin', 'back', 'steeple'], ['cheek', 'steeple', 'one']],
+  jackal: [['prowl', 'fold', 'clasp'], ['fold', 'prowl', 'side'], ['clasp', 'prowl', 'one']],
+  fox: [['lounge', 'side', 'one'], ['side', 'cheek', 'lounge'], ['one', 'lounge', 'fold']],
+  horse: [['regal', 'back', 'one'], ['back', 'regal', 'clasp'], ['one', 'regal', 'fold']],
+}
+const MASK_PACE = { owl: 1.06, jackal: 0.86, fox: 0.94, horse: 1.02 }
+export function habit(name, mask = null) {
+  let h = 7; for (const c of String(name)) h = (h * 33 + c.charCodeAt(0)) >>> 0
+  const pool = MASK_LIKE[mask] || LIKE, pace = MASK_PACE[mask] || 1
+  return { like: pool[h % pool.length], m: (h >>> 5) % 4 ? 1 : -1, slow: +(pace * (0.85 + ((h >>> 8) % 7) * 0.05)).toFixed(3), mask }
+}
 // 次の姿勢。よくする姿勢ほど出やすく、同じ姿勢は続けない。null は、ふつうに座って両手をふちに置く形
 // back: もたれる形だけから選ぶ(すぐとなりの人の番で、ひじをつくと手に当たる時)
 export function choose(h, now, back = false, rnd = Math.random) {
@@ -132,13 +143,18 @@ export class Sitter {
   write(now, dt) {
     let s = this.to ? this.to.slide : 0, l = this.to ? this.to.look : 1
     if (this.moving) {
-      const x = clamp((now - this.t0) / this.dur), via = this.via, late = this.late, w = late ? ease((x - 0.2) / 0.55) : ease(x / 0.75), a1 = late ? 0.45 : 0.62, b1 = late ? 0.5 : 0.38
+      const x = clamp((now - this.t0) / this.dur), via = this.via, late = this.late
+      // 体幹が先に動き、首・頭はワンテンポ遅れて追従する(アクターの重みとフォロースルー)
+      const w = late ? ease((x - 0.18) / 0.54) : ease(x / 0.72)
+      const wHead = ease((x - (late ? 0.24 : 0.08)) / (late ? 0.62 : 0.78))
+      const settle = Math.sin(clamp((x - 0.58) / 0.42) * Math.PI) * 0.035
+      const a1 = late ? 0.45 : 0.62, b1 = late ? 0.5 : 0.38
       for (let i = 0; i < BONES.length; i++) {
-        const b = this.bones[i]; if (!b) continue; const u = i < ARMS ? w : ease(x), a = this.live ? b.quaternion : this.from[i], z = this.to ? this.to.q[i] : b.quaternion, o = this.buf[i]
+        const b = this.bones[i]; if (!b) continue; const u = i < 3 ? clamp(w + settle, 0, 1.04) : i < ARMS ? wHead : ease(x), a = this.live ? b.quaternion : this.from[i], z = this.to ? this.to.q[i] : b.quaternion, o = this.buf[i]
         if (via && i >= ARMS && i < ARMS + 6) { const h = (i - ARMS) % 3 === 2; o.copy(a).slerp(via[0].q[i], smooth(x / (h ? 0.32 : a1))).slerp(via[1].q[i], smooth((x - 0.3) / 0.35)).slerp(z, h ? smooth((x - 0.62) / 0.38) : smooth((x - b1) / (1 - b1))) }   // 手首は先に起こし、最後に下ろす(指先が木枠を通らないように)
         else o.copy(a).slerp(z, u)
       }
-      s = lerp(this.slide0, s, w); l = lerp(this.look0, l, w); this.bones.forEach((b, i) => b?.quaternion.copy(this.buf[i])); if (x >= 1) { this.moving = false }
+      s = lerp(this.slide0, s, clamp(w + settle * 0.6, 0, 1)); l = lerp(this.look0, l, wHead); this.bones.forEach((b, i) => b?.quaternion.copy(this.buf[i])); if (x >= 1) { this.moving = false }
     } else if (this.to) this.bones.forEach((b, i) => b?.quaternion.copy(this.to.q[i]))
     else { s = this.slide * Math.exp(-dt / 0.09); if (s < 1e-4) s = 0 }
     this.slide = s; this.look = l

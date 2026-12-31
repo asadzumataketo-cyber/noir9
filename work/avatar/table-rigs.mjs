@@ -139,7 +139,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     a.before = before
     // 初期ポーズに戻さず、投げ・押しのフォロースルーから直接つぎの座り姿勢へつなぐ
     if (sits()) {
-      const h = r.habit ??= habit(r.name), next = choose(h, prevName, watch != null && mate(k) === watch)
+      const h = r.habit ??= habit(r.name, r.p.current?.mask), next = choose(h, prevName, watch != null && mate(k) === watch)
       if (next?.name) {
         const nextShape = shape(r, next.name, next.m)
         a.after = { name: next.name, m: next.m, shape: nextShape, qMap: Object.fromEntries(BONES.map((n, i) => [n, nextShape.q[i]])) }
@@ -209,7 +209,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   const sitUp = (k, sec) => {
     const r = rigs[k], s = r?.sit; clearTimeout(r?.later)
     if (!s?.name || !LEAN.has(s.name)) return
-    const h = r.habit ??= habit(r.name), pick = h.like.find(n => !LEAN.has(n)) || READY[k % READY.length]
+    const h = r.habit ??= habit(r.name, r.p.current?.mask), pick = h.like.find(n => !LEAN.has(n)) || READY[k % READY.length]
     pose(k, pick, h.m, sec)
   }
   function rest(k, ms) {   // ms ミリ秒たったら楽な姿勢へ。ほかの人と動き始めが重なる時は、少し待つ
@@ -218,7 +218,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   }
   // すぐとなりの席(奥の2人組)。となりの番が来たら、ついていたひじを引いて場所をあける
   const mate = k => [k - 1, k + 1].find(j => rigs[j]?.p.root.visible && rigs[k] && rigs[j].p.root.position.distanceTo(rigs[k].p.root.position) < 4.1)
-  function relax(k, now) { const r = rigs[k], h = r.habit ??= habit(r.name), c = choose(h, r.sit?.name ?? r.lastPose ?? null, watch != null && mate(k) === watch); pose(k, c.name, c.m, (r.sit?.name ? 1.9 : 1.5) * h.slow, now) }
+  function relax(k, now) { const r = rigs[k], h = r.habit ??= habit(r.name, r.p.current?.mask), c = choose(h, r.sit?.name ?? r.lastPose ?? null, watch != null && mate(k) === watch); pose(k, c.name, c.m, (r.sit?.name ? 1.9 : 1.5) * h.slow, now) }
   function change(k, now) { if (!sits() || now - (rigs[k].since ?? 0) < HOLD || rigs[k].act || now < (rigs[k].clip || 0)) return false; relax(k, now); return true }
   // ---- 視線(首と頭だけ。手・腕・腰は動かさないので、掴む・投げる動きの位置は変わらない) ----
   // 番の人の方を見る。ときどき隣や自分の札、場の札に目をやる。人ごとに始まる時刻・速さ・首のかしげ方を少しずつ変える
@@ -272,10 +272,21 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     gq.copy(bRoot).multiply(q).multiply(bRoot.invert()); b.quaternion.premultiply(tmpQ.copy(gp).invert().multiply(gq).multiply(gp))
   }
   function breathe(r, k, dt, now) {
-    r.bt = (r.bt ?? rnd(k, 12) * 9) + Math.min(dt, .1); const calm = !r.act && now > (r.clip || 0); r.bw = (r.bw ?? 0) + ((calm ? 1 : 0) - (r.bw ?? 0)) * (1 - Math.exp(-Math.min(dt, .1) / (calm ? .5 : .12))); if (r.bw < .01) return
-    const t = r.bt, u = (t / (3.3 + rnd(k, 11) * 1.5)) % 1, br = u < .4 ? sm(u / .4) : 1 - sm((u - .4) / .6), s1 = Math.sin(t * 6.2832 / (7.5 + 4 * rnd(k, 13)) + k * 2.1), S = r.p.bones, w = r.bw
-    bq.setFromEuler(ge.set(-(.016 + .008 * rnd(k, 16)) * br * w, .008 * s1 * w, -.003 * s1 * w, 'YXZ')); turnBone(r, S.mixamorigSpine2, bq); bAll.copy(bq).invert()
+    const pace = r.habit?.slow || 1
+    r.bt = (r.bt ?? rnd(k, 12) * 9) + Math.min(dt, .1) / pace; const calm = !r.act && now > (r.clip || 0); r.bw = (r.bw ?? 0) + ((calm ? 1 : 0) - (r.bw ?? 0)) * (1 - Math.exp(-Math.min(dt, .1) / (calm ? .5 : .12))); if (r.bw < .01) return
+    const t = r.bt, u = (t / (3.3 + rnd(k, 11) * 1.5)) % 1, br = u < .4 ? sm(u / .4) : 1 - sm((u - .4) / .6)
+    const s1 = Math.sin(t * 6.2832 / (7.5 + 4 * rnd(k, 13)) + k * 2.1)
+    const s2 = Math.sin(t * 6.2832 / (11.7 + 3.2 * rnd(k, 14)) + k * 1.3)
+    const S = r.p.bones, w = r.bw, lk = r.sit ? r.sit.look : 1
+    // 胸の呼吸 + 腕を戻して手先を卓に固定
+    bq.setFromEuler(ge.set(-(.017 + .008 * rnd(k, 16)) * br * w, .007 * s1 * w, -.003 * s1 * w, 'YXZ')); turnBone(r, S.mixamorigSpine2, bq); bAll.copy(bq).invert()
     for (const n of ['mixamorigLeftArm', 'mixamorigRightArm']) turnBone(r, S[n], bAll)
+    // 肩のわずかな呼吸連動
+    if (S.mixamorigLeftShoulder) { bq.setFromEuler(ge.set(0, 0, .011 * br * w, 'YXZ')); turnBone(r, S.mixamorigLeftShoulder, bq) }
+    if (S.mixamorigRightShoulder) { bq.setFromEuler(ge.set(0, 0, -.011 * br * w, 'YXZ')); turnBone(r, S.mixamorigRightShoulder, bq) }
+    // 腰の低周波な重心揺れ + 頭の微細な生体ゆらぎ
+    if (S.mixamorigSpine) { bq.setFromEuler(ge.set(.006 * s2 * w, .008 * s1 * w, .005 * s2 * w, 'YXZ')); turnBone(r, S.mixamorigSpine, bq) }
+    if (S.mixamorigHead && lk > .05) { bq.setFromEuler(ge.set(.008 * br * w * lk, .011 * s2 * w * lk, .006 * s1 * w * lk, 'YXZ')); turnBone(r, S.mixamorigHead, bq) }
   }
   let kick = () => {}
   return {
