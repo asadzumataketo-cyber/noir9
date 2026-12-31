@@ -15,15 +15,35 @@ import {handPeek} from './geki/peekhand.mjs'
 export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 実物のカード(63×88mm、角の丸み3mm)の比: 幅1に対して高さ1.397、角の丸み0.048。表・裏・側面を別のマテリアルにする
  const ASP=88/63
- let geo=(()=>{let w=.5,h=ASP/2,r=3/63,d=.028,sh=new T.Shape();sh.moveTo(-w+r,-h);sh.lineTo(w-r,-h);sh.quadraticCurveTo(w,-h,w,-h+r);sh.lineTo(w,h-r);sh.quadraticCurveTo(w,h,w-r,h);sh.lineTo(-w+r,h);sh.quadraticCurveTo(-w,h,-w,h-r);sh.lineTo(-w,-h+r);sh.quadraticCurveTo(-w,-h,-w+r,-h)
- let front=new T.ShapeGeometry(sh,5),back=new T.ShapeGeometry(sh,5)
- for(let g of [front,back]){let uv=g.attributes.uv,p=g.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,(p.getX(i)+w)/(2*w),(p.getY(i)+h)/(2*h))}
- front.translate(0,0,d/2);back.rotateY(Math.PI);back.translate(0,0,-d/2)
- // 側面: ExtrudeGeometry の groups は 0=ふた, 1=側面。側面の三角形だけを取り出す
- let ex=new T.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:5});ex.translate(0,0,-d/2);ex=ex.index?ex.toNonIndexed():ex
- let sg=ex.groups.find(g=>g.materialIndex===1),side=new T.BufferGeometry()
- for(let k of ['position','normal','uv']){let at=ex.attributes[k],n=at.itemSize;side.setAttribute(k,new T.BufferAttribute(at.array.slice(sg.start*n,(sg.start+sg.count)*n),n))}
- return mergeGeometries([side,front.toNonIndexed(),back.toNonIndexed()],true)})()
+ let geo=(()=>{let w=.5,h=ASP/2,r=3/63,d=.032,C=10
+ // 一人称で卓に寝た札を斜めから見ても「板」に見えないよう、表裏を細かい格子にして
+ // 短辺方向へ自然な反り(中央が卓に接地し縁が約1mm浮く)を付ける。角は本物の円弧(3mm)で、表・裏・側面の輪郭は完全に一致
+ let ys=[],mid=h-r
+ for(let k=6;k>=1;k--)ys.push(-mid-r*Math.sin(k*Math.PI/12))
+ for(let k=0;k<=16;k++)ys.push(-mid+2*mid*k/16)
+ for(let k=1;k<=6;k++)ys.push(mid+r*Math.sin(k*Math.PI/12))
+ const xm=y=>Math.abs(y)<=mid?w:(w-r)+Math.sqrt(Math.max(0,r*r-(Math.abs(y)-mid)**2))
+ const pt=(j,i)=>[xm(ys[j])*(2*i/C-1),ys[j]]
+ function cap(z,flip){let P=[],U=[],N=[];const put=(j,i)=>{let [x,y]=pt(j,i);if(flip)x=-x;P.push(x,y,z);U.push((x*(flip?-1:1)+w)/(2*w),(y+h)/(2*h));N.push(0,0,flip?-1:1)}
+  for(let j=0;j<ys.length-1;j++)for(let i=0;i<C;i++){put(j,i);put(j,i+1);put(j+1,i+1);put(j,i);put(j+1,i+1);put(j+1,i)}
+  let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));return g}
+ // 側面: 表裏と同じ輪郭を反時計回りにたどり、外向きの法線で帯を張る(プラスチックの白い断面)
+ let L=ys.length-1,loop=[]
+ for(let j=0;j<=L;j++)loop.push(pt(j,C))
+ for(let i=C-1;i>=0;i--)loop.push(pt(L,i))
+ for(let j=L-1;j>=0;j--)loop.push(pt(j,0))
+ for(let i=1;i<C;i++)loop.push(pt(0,i))
+ let n=loop.length,nv=loop.map((p,k)=>{let a=loop[(k+n-1)%n],b=loop[(k+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return [dy/l,-dx/l]})
+ let len=[0];for(let k=1;k<=n;k++)len.push(len[k-1]+Math.hypot(loop[k%n][0]-loop[k-1][0],loop[k%n][1]-loop[k-1][1]))
+ let P=[],N=[],U=[];const sv=(k,z)=>{let p=loop[k%n],q=nv[k%n];P.push(p[0],p[1],z);N.push(q[0],q[1],0);U.push(len[k]/len[n],z>0?1:0)}
+ for(let k=0;k<n;k++){sv(k,-d/2);sv(k+1,-d/2);sv(k+1,d/2);sv(k,-d/2);sv(k+1,d/2);sv(k,d/2)}
+ let side=new T.BufferGeometry();side.setAttribute('position',new T.Float32BufferAttribute(P,3));side.setAttribute('normal',new T.Float32BufferAttribute(N,3));side.setAttribute('uv',new T.Float32BufferAttribute(U,2))
+ let all=mergeGeometries([side,cap(d/2,false),cap(-d/2,true)],true)
+ // 反り: z += K·x²。中央は卓面に接地したまま縁が自然に反り上がり、法線も逆転置で曲げてエッジに光沢を流す
+ const K=.068,pa=all.attributes.position,na=all.attributes.normal
+ for(let i=0;i<pa.count;i++){let x=pa.getX(i),f=2*K*x;pa.setZ(i,pa.getZ(i)+K*x*x);let nx=na.getX(i)-f*na.getZ(i),ny=na.getY(i),nz=na.getZ(i),l=Math.hypot(nx,ny,nz)||1;na.setXYZ(i,nx/l,ny/l,nz/l)}
+ all.computeBoundingSphere();all.computeBoundingBox()
+ return all})()
  // まとめ画像(13列×5行、行は♠♥♦♣と裏面、列は A23456789TJQK)を1枚読み、カードごとに切り出す
  const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}hooks.upload?.(atlas);draw()},undefined,()=>{})
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8
@@ -68,7 +88,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
   }
  }
 
- const edge=new T.MeshStandardMaterial({color:0xc5bca7,roughness:.8})
+ const edge=new T.MeshPhysicalMaterial({color:0xf3efe4,roughness:.36,metalness:0,specularIntensity:.55,clearcoat:.28,clearcoatRoughness:.32,envMapIntensity:.45})
  // Large corner indices for public cards. Keep the original back and
  // player cards untouched, including every face-down and peek state.
  const publicFaces=new Map()
