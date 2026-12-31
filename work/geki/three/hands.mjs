@@ -62,10 +62,11 @@ export class TableHands {
       a.grab = {p, q}; const W = th.wrist(kind, p, q, 'pickSocket'); W.p.y = Math.max(W.p.y, TABLE + 0.03); a.W = W
       const body = a.body = this.bow(W.p, clamp((p.x + 0.12) * 55, -14, 30))
       // 腕振り: 1つ目の要所を「掴んだ形」にし、あとは試すページの形。行き先の方へ体ごと向ける
-      const goal = this.local(f, o.to), M = HAND, S = th.swing(kind, M), k0 = this.keyAt(pin, 0, W, body, POLE.reach); let aim = 0, K, rel
+      const style = o.style || (kind === 'chip' ? (a.n === 1 ? 'flick' : a.n >= 4 ? 'drop' : 'toss') : 'spin')
+      const goal = this.local(f, o.to), M = HAND, S = th.swing(kind, M, style), k0 = this.keyAt(pin, 0, W, body, POLE.reach); let aim = 0, K, rel
       for (const k of S) { k.lean += body.lean * [0, 0.35, 0.5, 0.6, 0.6, 0.35][S.indexOf(k)]; if (kind === 'chip') k.p[1] -= 0.02; else k.p[1] += 0.03 }
       for (let i = 0; i < 5; i++) { K = th.keys(kind, aim, M, S); K[0] = k0; rel = this.swingAt(a, K, M.release); aim = clamp(aim + (Math.atan2(goal.x - rel.p.x, goal.z - rel.p.z) - aim) * 0.6, -1.1, 1.1) }
-      a.K = K; a.rel = this.item(f, kind, rel); a.release = RELEASE; a.dur = M.reach + M.settle + M.back; a.sock = this.item(f, kind, {p, q}); return a
+      a.style = style; a.K = K; a.rel = this.item(f, kind, rel); a.release = RELEASE; a.dur = M.reach + M.settle + M.back; a.sock = this.item(f, kind, {p, q}); return a
     } finally { th.pin = null }
   }
   swingAt(a, K, t) { const th = this.th, k = th.between(K, t); th.load(a.pin); th.spine(k.turn, k.lean); RIGHT.forEach((n, i) => th.b[n].quaternion.copy(k.q[i])); th.root.updateMatrixWorld(true); return th.socket(a.kind) }
@@ -124,7 +125,7 @@ export function handChip(a, i, from, to, ry, seed) {
   // 束の中の場所(チップの底)。手の傾きに合わせて一緒に傾く
   const n = a.n, turn = yq(ry), src = V(from.x, from.y, from.z), H = CHIP.H * U
   const hold = s => { const up = V(0, 1, 0).applyQuaternion(s.q), lie = Q().setFromUnitVectors(UP, up).multiply(turn); return {p: s.p.clone().addScaledVector(up, (i - n / 2) * H), q: lie} }
-  const go = letGo(a.rel.p, hold(a.rel), i, to, ry, seed), p0 = V(), q0 = Q()
+  const go = letGo(a.rel.p, hold(a.rel), i, to, ry, seed, a.style), p0 = V(), q0 = Q()
   return {kind: 'hand', dur: a.release + go.dur, at(t, o) {
     const g = HAND.reach
     if (t < g - 0.02) return put(o, src, turn)
@@ -134,8 +135,9 @@ export function handChip(a, i, from, to, ry, seed) {
 }
 // 手を離れたチップ1枚。c: 束の真ん中、s: 離す瞬間のそのチップの場所(底)と向き、i: 下から何枚目。
 // 計算した道すじ(moves.mjs)へ、手の中の場所と向きからなめらかに移る。at(離してからの秒, 入れ物)
-export function letGo(c, s, i, to, ry, seed) {
-  const high = clamp((c.y - to.y) / (80 * U), 0.2, 0.75), m = chipMove('toss', {x: c.x, y: c.y, z: c.z}, to, ry, seed, 0, high), slow = 1 + 0.07 * i, start = m.at(LIFT, {}), p0 = V(), q0 = Q(), q1 = Q()
+export function letGo(c, s, i, to, ry, seed, style = null) {
+  const bias = style === 'flick' ? 0.18 : style === 'drop' ? -0.14 : 0
+  const high = clamp((c.y - to.y) / (80 * U) + bias, 0.18, 0.85), m = chipMove('toss', {x: c.x, y: c.y, z: c.z}, to, ry, seed, 0, high), slow = 1 + 0.07 * i, start = m.at(LIFT, {}), p0 = V(), q0 = Q(), q1 = Q()
   return {dur: (m.dur - LIFT) * slow, at(d, o, h = s) {
     d = Math.max(0, d); const e = Math.exp(-d * 13) * (1 - smooth((d / ((m.land - LIFT) * slow) - .65) / .35)); m.at(LIFT + d / slow, o); if (e < 0.004) return o
     q0.set(o.qx, o.qy, o.qz, o.qw).slerp(q1.copy(h.q), e); return put(o, p0.set(o.x + (h.p.x - start.x) * e, Math.max(o.y + (h.p.y - start.y) * e, 0), o.z + (h.p.z - start.z) * e), q0)

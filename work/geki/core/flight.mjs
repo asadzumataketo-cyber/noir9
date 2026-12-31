@@ -6,8 +6,13 @@ import {cardPose, unbend} from './bend.mjs'
 import {lay} from './muck.mjs'
 export const PROFILES = {
   card: {kind: 'card', throwSpeed: 2.9, speed: [0.3, 5.2], upwardAngleDeg: 4, spinSpeedRad: 42, liftCoefficient: 0.8, bankTorque: 0.08, linearDrag: 0.8, angularDrag: 0.25, gravityScale: 1, attack: 6, friction: 0.48, bounce: 0.12},
+  card_slide: {kind: 'card', throwSpeed: 2.5, speed: [0.3, 4.6], upwardAngleDeg: 1.5, spinSpeedRad: 18, liftCoefficient: 0.35, bankTorque: 0.03, linearDrag: 0.65, angularDrag: 0.3, gravityScale: 1, attack: 3, friction: 0.42, bounce: 0.06},
+  card_muck2: {kind: 'card', throwSpeed: 3.1, speed: [0.3, 5.4], upwardAngleDeg: 5.5, spinSpeedRad: 32, liftCoefficient: 0.55, bankTorque: 0.06, linearDrag: 0.72, angularDrag: 0.22, gravityScale: 1, attack: 5, friction: 0.5, bounce: 0.14},
   chip: {kind: 'chip', throwSpeed: 1.7, speed: [0.2, 3.4], upwardAngleDeg: 20, spinSpeedRad: 9, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.05, angularDrag: 0.1, gravityScale: 1, attack: 4, friction: 0.42, bounce: 0.32},
+  chip_flick: {kind: 'chip', throwSpeed: 1.9, speed: [0.25, 3.6], upwardAngleDeg: 28, spinSpeedRad: 22, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.05, angularDrag: 0.08, gravityScale: 1, attack: 5, friction: 0.4, bounce: 0.36},
+  chip_drop: {kind: 'chip', throwSpeed: 1.55, speed: [0.2, 3.1], upwardAngleDeg: 14, spinSpeedRad: 6, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.06, angularDrag: 0.12, gravityScale: 1, attack: 3, friction: 0.46, bounce: 0.22},
 }
+export const profileOf = (profiles, kind, style) => (style && profiles[kind + '_' + style]) || profiles[kind]
 export const STEP = 1 / 240
 const half = Math.hypot(CARD.W, CARD.L) * 0.42
 // start = {x, y, z, yaw 札の向き, tx, tz 傾き}。heading は飛ぶ向き(0 で +z、正で +x)、speed は m/秒、hand は手の速さ mm/秒

@@ -1,8 +1,11 @@
 // 待っている間の姿勢(椅子にもたれる・ひじを卓のふちにつく)。table-rigs.mjs が使う。
 //
-//   back  背もたれにもたれ、手はひざの上      one    もたれて、片手だけ卓のふちに
-//   fold  もたれて腕組み                      cheek  片ひじをついて頬づえ
-//   clasp 両ひじをついて、手を組む            side   片腕をふちに横たえて、前へ寄りかかる
+//   back    背もたれにもたれ、手はひざの上        one     もたれて、片手だけ卓のふちに
+//   fold    もたれて腕組み                        cheek   片ひじをついて頬づえ
+//   clasp   両ひじをついて、手を組む              side    片腕をふちに横たえて、前へ寄りかかる
+//   chin    片ひじをつき、顎に指先を添えて思案    prowl   両ひじを広くついて前のめりに睨む
+//   regal   背筋を伸ばし、片手をふちに優雅に置く  lounge  斜めに深くもたれて余裕を見せる
+//   steeple 両ひじをつき、胸の前で指先を合わせる
 //
 // 姿勢の角度は、席・姿勢・左右の組ごとに1度だけ計算して覚えておく(手の動きの骨組み Thrower を借りる)。毎コマは、覚えた角度へ混ぜるだけ。
 // 姿勢を選ぶのに使うのは名前と時間だけ。手札・賭けの額・強さは渡していない(姿勢から手の強さが分からないように)
@@ -15,7 +18,7 @@ const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quate
 const rot = (x, y, z) => Q().setFromEuler(new T.Euler(x * DEG, y * DEG, z * DEG, 'YXZ'))
 const basis = (f, b) => { f = f.clone().normalize(); b = b.clone().addScaledVector(f, -b.dot(f)).normalize(); return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(f.clone().cross(b), f, b)) }   // 指の向き f、手の甲の向き b
 // 指の曲げ(付け根・まん中・先、度)
-const CURL = {knuckle: [[58, 78, 42], [60, 82, 44], [64, 84, 44], [66, 84, 44], [14, 26, 24]], fist: [[62, 80, 45], [66, 84, 45], [70, 86, 45], [72, 86, 45], [18, 30, 30]], soft: [[22, 28, 14], [26, 32, 16], [30, 36, 18], [34, 40, 20], [8, 14, 12]], flat: [[8, 12, 6], [10, 14, 7], [13, 17, 8], [17, 20, 10], [4, 8, 6]], hook: [[40, 52, 26], [46, 56, 28], [52, 60, 30], [56, 62, 30], [14, 22, 18]]}
+const CURL = {knuckle: [[58, 78, 42], [60, 82, 44], [64, 84, 44], [66, 84, 44], [14, 26, 24]], fist: [[62, 80, 45], [66, 84, 45], [70, 86, 45], [72, 86, 45], [18, 30, 30]], soft: [[22, 28, 14], [26, 32, 16], [30, 36, 18], [34, 40, 20], [8, 14, 12]], flat: [[8, 12, 6], [10, 14, 7], [13, 17, 8], [17, 20, 10], [4, 8, 6]], hook: [[40, 52, 26], [46, 56, 28], [52, 60, 30], [56, 62, 30], [14, 22, 18]], think: [[14, 20, 12], [54, 72, 38], [60, 78, 42], [64, 80, 42], [12, 18, 16]]}
 const NAMES = ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']
 export const CURLS = CURL
 
@@ -32,9 +35,15 @@ export const POSES = {
   tuck: {slide: 0.08, lean: -10, head: [0, 0, 0], look: 1, R: {w: [-0.13, 0.94, 0.03], pole: [-0.7, -0.4, -0.3], f: [1, 0, 0.25], b: [0, 0.8, 0.6], c: 'soft'}, L: {w: [0.13, 0.94, 0.03], pole: [0.7, -0.4, -0.3], f: [-1, 0, 0.25], b: [0, 0.8, 0.6], c: 'soft'}},   // もたれる時の途中の形
   knock: {slide: 0, lean: 0, head: [0, 0, 0], look: 1, R: {w: [-0.165, 'felt', 0.29], pole: [-0.7, -0.5, -0.2], f: [0.15, -0.5, 1], b: [0, 1, 0.5], c: 'knuckle'}, L: {w: [0.165, 'rail', 0.2], pole: [0.7, -0.6, 0], f: [-0.2, -0.4, 1], b: [0, 1, 0.4], c: 'soft'}},   // チェックで卓を叩く形(geki/knock.mjs)
   side: {slide: 0, lean: 11, turn: 8, roll: -3, head: [-3, -5, -2], look: 0.8, R: {e: [-0.26, 0.13], d: [1, 0.02, 0.12], f: [1, -0.1, 0.15], b: [0, 1, 0.1], c: 'soft'}, L: {w: [0.17, 'rail', 0.2], pole: [0.7, -0.6, 0], f: [-0.2, -0.4, 1], b: [0, 1, 0.4], c: 'soft'}},
+  // ---- 追加の座り姿勢(5種) ----
+  chin: {slide: 0, lean: 8, turn: 5, roll: 4, head: [5, -4, 6], look: 0.45, R: {e: [-0.18, 0.13], d: [0.36, 0.92, -0.22], f: [0.55, 0.82, -0.15], b: [-0.75, 0.25, 0.6], c: 'think'}, L: {w: [0.19, 'rail', 0.18], pole: [0.7, -0.6, 0], f: [-0.25, -0.1, 1], b: [0, 1, 0.1], c: 'flat'}},
+  prowl: {slide: 0, lean: 14, turn: 0, roll: 0, head: [-6, 0, 0], look: 0.9, R: {e: [-0.27, 0.13], d: [0.55, 0.12, 0.82], f: [0.45, -0.15, 0.88], b: [0, 0.95, 0.3], c: 'hook'}, L: {e: [0.27, 0.13], d: [-0.55, 0.12, 0.82], f: [-0.45, -0.15, 0.88], b: [0, 0.95, 0.3], c: 'hook'}},
+  regal: {slide: 0.06, lean: -8, turn: -4, roll: 0, head: [-2, 4, 0], look: 1, R: {w: [-0.21, 'rail', 0.155], pole: [-0.65, -0.75, -0.05], f: [0.2, -0.05, 1], b: [0, 1, 0.08], c: 'flat'}, L: {w: [0.12, 0.72, 0.02], pole: [0.8, -0.35, -0.45], f: [-0.9, -0.12, 0.2], b: [-0.1, 0.8, 0.55], c: 'soft'}},
+  lounge: {slide: 0.13, lean: -18, turn: -12, roll: -5, head: [2, 10, -4], look: 0.95, R: {w: [-0.22, 'rail', 0.13], pole: [-0.7, -0.65, -0.1], f: [0.35, -0.05, 0.92], b: [0, 1, 0.1], c: 'soft'}, L: {w: [0.12, 0.695, 0.01], pole: [0.82, -0.28, -0.48], f: [-0.95, -0.15, 0.15], b: [-0.12, 0.8, 0.58], c: 'soft'}},
+  steeple: {slide: 0, lean: 7, turn: 0, roll: 0, head: [3, 0, 0], look: 0.75, R: {e: [-0.21, 0.13], d: [0.62, 0.76, 0.16], f: [0.78, 0.62, 0.12], b: [-0.35, 0.15, 0.92], c: 'flat'}, L: {e: [0.21, 0.13], d: [-0.62, 0.76, 0.16], f: [-0.78, 0.62, 0.12], b: [0.35, 0.15, 0.92], c: 'flat'}},
 }
 const BODY = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'], TIPS = ['Right', 'Left'].flatMap(s => FINGERS.flatMap(f => [1, 2, 3].map(i => s + 'Hand' + f + i)))
-export const LEAN = new Set(['back', 'one', 'fold'])                       // もたれる形
+export const LEAN = new Set(['back', 'one', 'fold', 'regal', 'lounge'])     // もたれる・後傾の形
 export const BONES = [...BODY, ...RIGHT, ...LEFT, ...TIPS]
 const mirror = d => { const v = a => a && [-a[0], ...a.slice(1)], arm = a => ({...a, w: v(a.w), e: v(a.e), d: v(a.d), pole: v(a.pole), f: v(a.f), b: v(a.b)}); return {...d, turn: -(d.turn || 0), roll: -(d.roll || 0), head: [d.head[0], -d.head[1], -d.head[2]], R: arm(d.L), L: arm(d.R)} }
 
@@ -67,7 +76,7 @@ function half(hands, root, name, m, way) {
       if (!a.e && a.w[1] === 'rail') for (let i = 0; i < 14; i++) { const e = th.wp('RightForeArm'); if (![0.1, 0.35, 0.6, 0.85].some(k => { p0.lerpVectors(e, W, k); return high(p0.x, p0.z, lerp(0.052, 0.036, k)) > p0.y + 0.002 })) break; pole.y += 0.16; W.y += 0.003; bend(f) }   // ひじを外へ上げて、前腕を木枠の上に通す
       if (a.w?.[1] === 'felt') for (let i = 0; i < 24; i++) {   // いちばん低い指の関節が布に触れる高さへ。指が木枠に当たるなら手を前へ、腕が当たるなら、ひじを上げて手を下へ向ける
         const J = FINGERS.flatMap(n => [1, 2, 3].map(j => th.wp('RightHand' + n + j))); W.y -= Math.min(...J.map(p => p.y)) - TABLE - 0.013; bend(f); const e = th.wp('RightForeArm')
-        const tip = FINGERS.some(n => [2, 3].some(j => { const p = th.wp('RightHand' + n + j); return high(p.x, p.z, 0.012) > p.y + 0.004 })), arm = [0.15, 0.4, 0.6, 0.8, 1].some(k => { p0.lerpVectors(e, W, k); return high(p0.x, p0.z, lerp(0.055, 0.036, k)) > p0.y })
+        const tip = FINGERS.some(n => [2, 3].some(j => { const p = th.wp('RightHand' + n + j); return high(p.x, p.z, 0.012) > p.y + 0.004 })), arm = [0.15, 0.4, 0.6, 0.8, 1].some(k => { p0.lerpVectors(e, W, k); return high(p.x, p.z, lerp(0.055, 0.036, k)) > p0.y })
         if (!tip && !arm) break; if (tip) W.z += 0.008; if (arm) { pole.y += 0.1; f.y -= 0.05; W.z += 0.002 } bend(f)
       }
       if (a.e || a.w[1] === 'rail') for (let i = 0; i < 14 && FINGERS.some(n => [2, 3, 4].some(j => { const o = th.b['RightHand' + n + j]; if (!o) return false; o.getWorldPosition(p0); return high(p0.x, p0.z, 0.014) > p0.y })); i++) { f.y += 0.09; W.y += 0.003; bend(f) }       // 指先が木枠に入らない所まで、手を起こす
@@ -77,7 +86,12 @@ function half(hands, root, name, m, way) {
 }
 
 // ---- 人ごとの癖。名前から決めるので、同じ人はいつも同じ癖になる ----
-const LIKE = [['back', 'cheek', 'one'], ['clasp', 'back', 'side'], ['fold', 'one', 'clasp'], ['cheek', 'side', 'back'], ['one', 'fold', 'cheek'], ['side', 'clasp', 'fold']]
+const LIKE = [
+  ['back', 'cheek', 'one'], ['clasp', 'back', 'side'], ['fold', 'one', 'clasp'],
+  ['cheek', 'side', 'back'], ['one', 'fold', 'cheek'], ['side', 'clasp', 'fold'],
+  ['chin', 'regal', 'clasp'], ['prowl', 'side', 'fold'], ['regal', 'lounge', 'one'],
+  ['lounge', 'back', 'chin'], ['steeple', 'chin', 'regal'], ['prowl', 'steeple', 'back'],
+]
 export function habit(name) { let h = 7; for (const c of String(name)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return {like: LIKE[h % LIKE.length], m: (h >>> 5) % 4 ? 1 : -1, slow: 0.85 + ((h >>> 8) % 7) * 0.05} }
 // 次の姿勢。よくする姿勢ほど出やすく、同じ姿勢は続けない。null は、ふつうに座って両手をふちに置く形
 // back: もたれる形だけから選ぶ(すぐとなりの人の番で、ひじをつくと手に当たる時)

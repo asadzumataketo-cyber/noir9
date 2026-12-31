@@ -119,12 +119,21 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   const getFine = () => { if (fineTry || !LOOK || level() !== 'high' || !data) return; fineTry = true; loadSeat(base, data).then(d => { fine = d; onFine() }, e => console.warn('NOIR seat', e)) }
   const usable = () => !!hands && on && !light() && (typeof localStorage === 'undefined' || localStorage.noirHands !== '0')
   function load() { return loading ??= loadRig(base, true).then(d => { data = d; setTimeout(() => { try { hands = new TableHands({ anim: d.anim, unit: CLUB_SCALE * K }) } catch (e) { console.warn('NOIR hands', e) } }, 300); return d }) }
+  // 人ごとの投げ方の癖(名前から決めるので、同じ人は同じ投げ方になる)
+  const CARD_STYLES = ['spin', 'slide', 'muck2']
+  function throwStyle(name, kind, count = 1) {
+    let h = 11; for (const c of String(name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0
+    if (kind === 'card') return CARD_STYLES[h % CARD_STYLES.length]
+    if (kind === 'chip') return count === 1 ? (h & 1 ? 'flick' : 'toss') : count >= 4 ? 'drop' : 'toss'
+    return null
+  }
   // k 番目の人が、手で掴む動きを始める。始められないとき(人物がいない・動作中・重い)は null。呼んだ側は今までの動きにする
   function hand(k, o, now = performance.now()) {
     const r = rigs[k]; if (!usable() || !r?.p.root.visible || r.act && (now - r.act.t0) / 1000 < r.act.release + .05) return null
     const tap = r.knock?.on ? hands.now(rigOf(r)) : null, was = r.sit?.drop(); r.knock?.stop(); put(r); let before = was || (r.act || tap ? hands.now(rigOf(r)) : null), a = null
     if (tap) for (const n in tap) if (/^(Right|Left)/.test(n)) before[n] = tap[n]                 // 叩いている途中なら、その手の形から次の動きへ
-    try { r.act = null; a = hands.start(rigOf(r), o, now) } catch (e) { console.warn('NOIR hand', e) }
+    const opt = o.style ? o : { ...o, style: throwStyle(r.name, o.kind, o.from?.length || 1) }
+    try { r.act = null; a = hands.start(rigOf(r), opt, now) } catch (e) { console.warn('NOIR hand', e) }
     if (!a) return null
     a.before = before; r.act = a; wait.delete(k); rest(k, a.dur * 1000 + 1200 + Math.random() * 4500); if (r.p.now !== 'Idle') r.p.play('Idle', .2)
     busyUntil = Math.max(busyUntil, now + a.dur * 1000 + 300); kick(); return a
