@@ -46,7 +46,7 @@ dialog button{min-height:10cqh;margin:.8cqh 0}dialog p{margin:1cqh 0;line-height
 }
 @media (orientation:landscape) and (max-aspect-ratio: 16/10){
 #top button{font-size:2.6cqh;padding:0 1cqh}
-#home,#gallery{padding-right:3cqw;padding-left:49cqw}
+#home,#gallery{padding-right:max(3cqw,env(safe-area-inset-right));padding-left:49cqw}
 #home button,#home .sub{font-size:2.9cqh;padding:0}
 #quick span{font-size:2.25cqh}
 #info,#game #info{font-size:2cqh}
