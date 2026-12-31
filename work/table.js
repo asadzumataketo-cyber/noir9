@@ -97,8 +97,7 @@ export function setup(el){
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
  const PITCHES=[.31,.391,.35],EYE={d:11.25,z:-1.51,w:12.35}
  // 画角の広さ(1 が前の画角。目線の高さは変えない)
- const tableHalfWidth=Math.tan(75*Math.PI/360)
- const customWidth=+localStorage.noirWide, WIDE=Math.min(1.4,Math.max(.8,customWidth||1.22))
+  const customWidth=+localStorage.noirWide, WIDE=Math.min(1.4,Math.max(.8,customWidth||1.22))
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
  let dealArm=null,flicks=[],dealHand=null
  const qa=new T.Quaternion(),ea=new T.Euler()
@@ -133,9 +132,8 @@ export function setup(el){
    cam.lookAt(tx+lean*(1-(cam.position.z-tz)/reach),0,tz)
  }
  if(focusTable){
-   cam.position.z+=side?1.35:lean?1.48:.97
-   cam.position.y+=.12
-   cam.rotateX(side?-.011:-.084)
+   // 前の画角のまま、ほんの少しだけ上を向く。寄せたり下へ向けたりすると、相手とディーラーの頭が画面の上で切れる
+   cam.rotateX(.02)
    cam.rotateOnWorldAxis(UP,-BOARD_AT[2].x*.021)
  }
  let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?-.01:.09),w,h);cam.updateMatrixWorld()
@@ -145,7 +143,7 @@ export function setup(el){
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){if(localStorage.noirShake==="half")k*=.5;cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
- function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan((clubOn&&level()!=="low"&&!customWidth ? tableHalfWidth : EYE.w*WIDE/EYE.d)/cam.aspect)*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
+ function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*WIDE/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
  let fxl=null;const deckHooks={state:()=>last,canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
    if(!dealHand?.palm(at,now,out))return null
@@ -226,7 +224,7 @@ export function setup(el){
  const rigsT=tableRigs({scene,base:asset('avatars/'),K:K_CLUB,light:()=>simple||fps>0&&fps<34&&localStorage.noirHands!=='1'}),rigWanted=()=>!simple&&level()!=='low'&&localStorage.noirRig!=='0'
  const handAt=k=>seatSpots(k).hand
  window.__noirLook=()=>({yaw:look.yaw,goal:look.gy,drag:!!look.drag})   // 試験用
- window.__noirRigs=rigsT;window.__noirScene=scene;window.__noirChips=()=>[...chips.values()].map(c=>c.d+','+(c.cur||c.to).toArray().map(v=>v.toFixed(2)).join());window.__noirBet=()=>{let b=seatSpots(0).bet;return screen(new T.Vector3(b.x,.1,b.z))};window.__noirRects=()=>{aim(true);let r=rr=>{let b=[1e9,1e9,-1e9,-1e9];for(let v of rr){let [x,y]=screen(v);b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}return b.map(Math.round)},o=piles.filter(c=>!c.at.gone).map(c=>({k:c.k,b:r([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[0,c.h].map(y=>new T.Vector3(c.at.x+sx*R,y,c.at.z+sz*R)))))}));if(arms&&heroRoot?.visible)for(let k of ['L','R']){let h=new T.Box3().setFromObject(arms[k][0]);o.push({k:'腕'+k,b:r([h.min.x,h.max.x].flatMap(x=>[h.min.y,h.max.y].flatMap(y=>[h.min.z,h.max.z].map(z=>new T.Vector3(x,y,z)))))})}return o};window.__noirMine=()=>myCols().map(c=>{let p=c.list[c.list.length-1],[x,y]=screen(new T.Vector3(p.x,p.y+H,p.z));return {k:c.k,d:p.d,n:c.list.length,x:Math.round(x),y:Math.round(y)}});window.__noirHeads=()=>headSpots().map(h=>h&&{k:h.k,x:Math.round(h.x),y:Math.round(h.y),top:Math.round(h.top),chin:Math.round(h.chin)});window.__noirOverlap=()=>{   // 試験用: 画面の上で、チップの山・ボタンが自分の手札(#hand)と場の札に重なっていないか
+ window.__noirRigs=rigsT;window.__noirScene=scene;window.__noirChips=()=>[...chips.values()].map(c=>c.d+','+(c.cur||c.to).toArray().map(v=>v.toFixed(2)).join());window.__noirBet=()=>{let b=seatSpots(0).bet;return screen(new T.Vector3(b.x,.1,b.z))};window.__noirRects=()=>{aim(true);let r=rr=>{let b=[1e9,1e9,-1e9,-1e9];for(let v of rr){let [x,y]=screen(v);b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}return b.map(Math.round)},o=piles.filter(c=>!c.at.gone).map(c=>({k:c.k,b:r([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[0,c.h].map(y=>new T.Vector3(c.at.x+sx*R,y,c.at.z+sz*R)))))}));if(arms&&heroRoot?.visible)for(let k of ['L','R']){let h=new T.Box3().setFromObject(arms[k][0]);o.push({k:'腕'+k,b:r([h.min.x,h.max.x].flatMap(x=>[h.min.y,h.max.y].flatMap(y=>[h.min.z,h.max.z].map(z=>new T.Vector3(x,y,z)))))})}return o};window.__noirMine=()=>myCols().map(c=>{let p=c.list[c.list.length-1],[x,y]=screen(new T.Vector3(p.x,p.y+H,p.z));return {k:c.k,d:p.d,n:c.list.length,x:Math.round(x),y:Math.round(y)}});window.__noirHeads=()=>headSpots().map(h=>h&&{k:h.k,x:Math.round(h.x),y:Math.round(h.y),top:Math.round(h.top),chin:Math.round(h.chin)});window.__noirDealerTop=()=>{if(!dealer)return null;let m=null;dealer.traverse(o=>{if(!m&&/mask/i.test(o.name))m=o});const b=new T.Box3().setFromObject(m||dealer),c=b.getCenter(new T.Vector3()),[x,top]=screen(c.clone().setY(b.max.y)),[,bot]=screen(c.clone().setY(b.min.y));return {x:Math.round(x),top:Math.round(top),bot:Math.round(bot)}};window.__noirOverlap=()=>{   // 試験用: 画面の上で、チップの山・ボタンが自分の手札(#hand)と場の札に重なっていないか
  let rb=r=>({l:Math.min(...r.map(p=>p[0])),r:Math.max(...r.map(p=>p[0])),t:Math.min(...r.map(p=>p[1])),b:Math.max(...r.map(p=>p[1]))}),P=(x,y,z)=>screen(new T.Vector3(x,y,z))
  let hb=document.getElementById('hand').getBoundingClientRect(),hand={l:hb.left,r:hb.right,t:hb.top,b:hb.bottom},th=deckHooks.tilt,out=[]
  let boards=[...document.querySelectorAll('#board .card')].map((c,i)=>{let b=BOARD_AT[i],h=b.d/2,w=b.w/2;return rb([[-w,0],[w,0]].flatMap(([dx])=>[P(b.x+dx,.012,b.z+h),P(b.x+dx,2*h*Math.sin(th),b.z+h-2*h*Math.cos(th))]))})
@@ -633,6 +631,8 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
        if(score<cost){cost=score;best=p}
      }
    }
+   // 頭の近くに空きがない時は、その人のいる側の端に寄せて、名札を消さない
+   if(!best&&resting)for(const f of [.57,.46,.68,.35,.79]){const p={x:head.x<box.width/2?w/2+6:box.width-w/2-6,y:box.height*f,w,h:h+10};if(!used.some(b=>overlaps(p,b))){best=p;break}}
    if(!best){e.style.opacity=0;continue}
    used.push(best);e.style.opacity=1
    e.style.setProperty('--x',best.x/box.width*100+'%')

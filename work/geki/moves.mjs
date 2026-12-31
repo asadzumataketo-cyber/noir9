@@ -28,7 +28,7 @@ export function chipMove(kind, from, to, ry, seed, i = 0, high = HIGH) {
     return {kind, dur: T + 0.16, land: T * 0.6, at(t, o) { if (t >= T + 0.16) return rest(o); const w = pushWay(t, T), s = top * smooth((t / T - 0.55) / 0.4) * (1 - smooth((t - T) / 0.16)); tilt(o, 0, 0, ry + 0.25 * (1 - w)); o.x = lerp(a.x, b.x, w) + fx * s; o.z = lerp(a.z, b.z, w) + fz * s; o.y = lerp(a.y, b.y, min5(t / T)) + h; return out(o) }}
   }
   // 回収: 1枚ずつ弧を描いて、勝った人の前に積まれる
-  const t0 = i * 0.026, F = 0.46 + 0.18 * clamp(Math.hypot(b.x - a.x, b.z - a.z) / 600),   // 遠い席ほど少し長く
+  const t0 = i * 0.026, dd = Math.hypot(b.x - a.x, b.z - a.z), F = 0.46 + 0.18 * clamp(dd / 600) + 0.16 * clamp((dd - 600) / 250),   // 遠い席ほど少し長く。卓の端から端ほど遠い時は、1コマで飛びすぎないようさらに少し長く
      up = 55 + 24 * (i % 3) + r() * 8, roll = 0.15 + r() * 0.25, dir = r() * 6.28, turn = (r() - 0.5) * 5
   return {kind: 'collect', dur: t0 + F, land: t0 + F, at(t, o) { const u = clamp((t - t0) / F); if (u >= 1) return rest(o); const f = min5((u - 0.06) / 0.78)
     tilt(o, dir, roll * Math.sin(Math.PI * clamp(u / 0.86)) ** 2, ry + turn * (min5(u) - 1)); o.x = lerp(a.x, b.x, f); o.z = lerp(a.z, b.z, f); o.y = lerp(a.y, b.y, smooth(u)) + h + up * (u < 0.45 ? smooth(u / 0.45) : 1 - smooth((u - 0.45) / 0.55) ** 1.2); return out(o) }}

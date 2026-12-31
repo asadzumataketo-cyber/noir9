@@ -34,8 +34,8 @@ function inject(m,{vert=true,head='',color='',rough='',normal='',coat='',metal='
  return m}
 
 function felt(base,deep){
- // 今の色: 会場の布の色(少し明るくしたもの)を中心に、明るい側と暗い側のムラ。深い緑: 資料の #104938 と #092e25
- let a=deep?new T.Color('#104938'):base.clone().multiplyScalar(1.12),b=deep?new T.Color('#092e25'):base.clone().multiplyScalar(.78)
+ // 今の色: 会場の布の色(少し明るくしたもの)を中心に、明るい側と暗い側のムラ。深い緑: 資料の #20432a と #0b291b
+ let a=deep?new T.Color('#20432a'):base.clone().multiplyScalar(1.12),b=deep?new T.Color('#0b291b'):base.clone().multiplyScalar(.78)
  {let c=cloth();if(c){a=new T.Color(c[0]);b=new T.Color(c[1])}}   // シーズンの報酬の布
  let own=cloth(),sheen=own?new T.Color(own[2]):deep?new T.Color('#3f6b55'):base.clone().lerp(new T.Color(1,1,1),.22)
  let m=new T.MeshPhysicalMaterial({name:'feltwood-felt',color:0xffffff,roughness:.9,metalness:0,specularIntensity:.3,sheen:.34,sheenRoughness:.72,sheenColor:sheen,envMapIntensity:.3})
@@ -103,8 +103,8 @@ export function dressBaize(o,fiber,base,K){
  }
  o.material=m;o.receiveShadow=true
 }
-export const feltBase=()=>cloth()?new T.Color(cloth()[0]).lerp(new T.Color(cloth()[1]),.5):feltLook()==='deep'?new T.Color('#104938').lerp(new T.Color('#092e25'),.5):null   // 画質「中」: 2色の中間の1色
-export const lowTint=()=>cloth()?((n,d)=>new T.Color(1.17*n.r/d.r,.52*n.g/d.g,.40*n.b/d.b))(feltBase(),new T.Color('#104938').lerp(new T.Color('#092e25'),.5)):feltLook()==='deep'?new T.Color(1.17,.52,.40):null   // 画質「低」の作った卓(明るい緑の絵)に掛けて深い緑に寄せる
+export const feltBase=()=>cloth()?new T.Color(cloth()[0]).lerp(new T.Color(cloth()[1]),.5):feltLook()==='deep'?new T.Color('#20432a').lerp(new T.Color('#0b291b'),.5):null   // 画質「中」: 2色の中間の1色
+export const lowTint=()=>cloth()?((n,d)=>new T.Color(1.17*n.r/d.r,.52*n.g/d.g,.40*n.b/d.b))(feltBase(),new T.Color('#20432a').lerp(new T.Color('#0b291b'),.5)):feltLook()==='deep'?new T.Color(1.17,.52,.40):null   // 画質「低」の作った卓(明るい緑の絵)に掛けて深い緑に寄せる
 
 export function dressClub(root){
  let look=feltLook();if(look==='off')return 0
