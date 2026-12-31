@@ -108,9 +108,9 @@ function felt(base,deep){
 
 const GRAIN_FN = PROC
  ? `float fwGrain(vec3 p){float r=length(p.xz),u=atan(p.z,p.x)*max(r,1.);vec3 q=vec3(u*.35,r*5.,p.y*5.);return fwF(q,5);}`
- : `float fwGrain(vec3 p){float r=length(p.xz),u=atan(p.z,p.x)*max(r,1.);return texture2D(fwTex,vec2(u*.045,r*.62+p.y*.55)).r;}`
-const WOOD_N = PROC ? 'fwN(fwP*2.)' : 'texture2D(fwTex,fwP.xz*.22).b'
-const COAT_N = PROC ? 'fwF(fwP*2.2,4)' : 'texture2D(fwTex,fwP.xz*.28).g'
+ : `float fwGrain(vec3 p){float r=length(p.xz),u=atan(p.z,p.x)*max(r,1.);return texture2D(fwTex,vec2(u*.135,r*1.15+p.y*.85)).r;}`
+const WOOD_N = PROC ? 'fwN(fwP*2.)' : 'texture2D(fwTex,fwP.xz*.68).b'
+const COAT_N = PROC ? 'fwF(fwP*2.2,4)' : 'texture2D(fwTex,fwP.xz*.82).g'
 
 function wood(base){
  let m=new T.MeshPhysicalMaterial({name:'feltwood-wood',color:0xffffff,roughness:.42,metalness:0,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:1})
@@ -118,7 +118,7 @@ function wood(base){
   head:`uniform vec3 fwW0;uniform vec3 fwW1;uniform vec3 fwW2;\n${GRAIN_FN}`,
   color:`float fwG=fwGrain(fwP);float fwL=fwW(fwG*4.+${WOOD_N}*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=fwC;`,
   // 木の層だけ凹凸(導管)。ニスの面(clearcoat)には入れない
-  normal:`{float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
+  normal:`{float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.003,.024,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0052);}`,
   // ニスの拭き跡: つや 0.04〜0.14
   coat:`material.clearcoatRoughness=mix(.04,.14,${COAT_N});`,
  })}
@@ -126,7 +126,7 @@ function wood(base){
 // 卓の縁(本人の会場では壁と同じ Onyx の材質)。卓のまわりの輪の部分だけをニス塗りの木にし、壁などは今の黒のまま
 const RING={a:A,b:5.25,in:.955,out:1.32,top:1.2}   // 卓の布の楕円(spots.mjs の A,B)に対する比で、縁の範囲
 function rail(orig){
- let m=new T.MeshPhysicalMaterial({name:'feltwood-rail',color:0xffffff,roughness:.42,metalness:0,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.9})
+ let m=new T.MeshPhysicalMaterial({name:'feltwood-rail',color:0xffffff,roughness:.42,metalness:0,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.95})
  let oc=orig.color.clone(),or=orig.roughness??.28,om=orig.metalness??.18
  m.userData.fw={oc,or,om}
  return inject(m,{
@@ -135,7 +135,7 @@ function rail(orig){
    float fwMask(vec3 p){float e=length(vec2(p.x/fwRing.x,p.z/fwRing.y));return step(fwRing.z,e)*step(e,fwRing.w)*step(p.y,`+RING.top.toFixed(2)+`);}`,
   color:`float fwK=fwMask(fwP);float fwG=fwGrain(fwP);float fwL=fwW(fwG*4.+${WOOD_N}*.6);vec3 fwC=mix(fwW0,fwW1,smoothstep(.0,.6,fwL));fwC=mix(fwC,fwW2,smoothstep(.75,1.,fwL)*.8);diffuseColor.rgb=mix(fwOC,fwC,fwK);`,
   rough:`roughnessFactor=mix(fwOR.x,.42,fwK);`,
-  normal:`if(fwK>.5){float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.004,.03,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0035);}`,
+  normal:`if(fwK>.5){float h=fwW(fwGrain(fwP)*4.);float fade=1.-smoothstep(.003,.024,length(fwidth(fwP)));normal=fwBump(normal,-vViewPosition,h*fade,.0052);}`,
   coat:`material.clearcoat=fwK;material.clearcoatRoughness=mix(.04,.14,${COAT_N});`,
   metal:`metalnessFactor=mix(fwOR.y,0.,fwK);`,
  })}
