@@ -110,10 +110,12 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // まとめ画像は最初に1回だけ端末へ送り、写し(clone)では送り直さない(ショーダウンで約10MBを送り直して止まっていた)
  // デザインの画像があればそちらを使う(読み込み前は下のCanvasの絵、読み込み後に差し替え)
  let ver=atlas.source.version,art=atlas.clone();atlas.source.version=ver;let ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
- // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
+ // 紙の微光沢・100%プラスチックのリネンエンボス加工: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
  // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
  if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(c==='?'&&backArt()||asset('art/cards/'+f+'.webp'),t=>{let put=()=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;};(t.image.decode?.()??Promise.resolve()).catch(()=>{}).then(()=>{fresh.push(put);draw()})},undefined,()=>{})}
- let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
+ const linen=mats._linen||(mats._linen=tex(128,g=>{g.fillStyle='#808080';g.fillRect(0,0,128,128);for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){const v=((x+y)%8===0?148:112)+((Math.random()-.5)*18)|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(x,y,2,2)}},128))
+ if(!linen._ready){linen._ready=true;linen.colorSpace=T.NoColorSpace;linen.wrapS=linen.wrapT=T.RepeatWrapping;linen.repeat.set(9,13);linen.anisotropy=hooks.aniso||8}
+ let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,bumpMap:linen,bumpScale:.008,roughness:.42,metalness:0,specularIntensity:.45,clearcoat:.28,clearcoatRoughness:.36,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.42,envMapIntensity:.28});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
  const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(18,11,5,.085)';let m=3+i*.82,r=10-i*.34;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})

@@ -18,7 +18,7 @@ const gauss = (d, s) => Math.exp(-0.5 * (d / s) * (d / s))
  * クラブ空間の HDR 正距円筒ピクセル(RGBA Float32, W x H)を純粋計算で生成する。
  * preset: 'club'(卓用: 暖色シャンデリア + 緑フェルト照り返し) / 'lounge'(更衣室用: ややニュートラルなスタジオ光)
  */
-export function buildClubHdrData(W = 256, H = 128, preset = 'club') {
+export function buildClubHdrData(W = 1024, H = 512, preset = 'club') {
   const data = new Float32Array(W * H * 4)
   const lounge = preset === 'lounge'
   // 8灯の壁ブラケット灯の方位角

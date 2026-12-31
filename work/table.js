@@ -75,7 +75,7 @@ export function setup(el){
 
  // 画質「高」「中」は composer の中で輪郭をなめらかにするので、画面そのものの4倍の下描きは作らない(見た目は同じで、使うメモリが減る)
  const AA=simple||level()==='low'||localStorage.noirFull==='1',r=new T.WebGLRenderer({antialias:AA,alpha:true,powerPreference:'high-performance'}),scene=new T.Scene(),cam=new T.PerspectiveCamera(26.42,1,.1,100)
- r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0
+ r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.04
  // 斜めから見る札やチップの模様がぼけないよう、異方性フィルタを端末の上限(最大16)まで使う
  const ANISO=Math.min(16,r.capabilities.getMaxAnisotropy?.()||4)
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
@@ -183,7 +183,7 @@ export function setup(el){
  const salonOn=LOOK&&localStorage.noirSalon!=='0'
  scene.add(new T.HemisphereLight(0xffedd6,0x49353a,salonOn?.43:.20))
  const key=new T.SpotLight(0xffe6ca,3.12,0,.7,.75,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
- key.shadow.mapSize.set(1024,1024);key.shadow.camera.near=7;key.shadow.camera.far=17;key.shadow.bias=-.0004;key.shadow.normalBias=.012
+ key.shadow.mapSize.set(2048,2048);key.shadow.camera.near=7;key.shadow.camera.far=17;key.shadow.bias=-.00025;key.shadow.normalBias=.008
  const fill=new T.DirectionalLight(0xffe5cc,.32);fill.position.set(2,5,12);scene.add(fill)
 
  // フェルト: 中央が明るく縁が沈むベース色 + 繊維の凹凸 + 起毛の艶(sheen)
@@ -193,23 +193,23 @@ export function setup(el){
  c.translate(512,512);c.strokeStyle='#d2ad6680';c.lineWidth=2;for(let rad of [488,483,355]){c.beginPath();c.arc(0,0,rad,0,7);c.stroke()}
  c.fillStyle='#e1c58920';c.font='bold 84px Georgia';c.textAlign='center';c.fillText('♠',0,95)
  })
- const fiber=data(256,c=>{c.fillStyle='#808080';c.fillRect(0,0,256,256);noise(c,256,256,90)
- c.globalAlpha=.18;c.strokeStyle='#fff';for(let i=0;i<900;i++){let x=Math.random()*256,y=Math.random()*256,a=Math.random()*6.28;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*5,y+Math.sin(a)*5);c.stroke()}})
+ const fiber=data(512,c=>{c.fillStyle='#808080';c.fillRect(0,0,512,512);noise(c,512,512,90)
+ c.globalAlpha=.18;c.strokeStyle='#fff';for(let i=0;i<2400;i++){let x=Math.random()*512,y=Math.random()*512,a=Math.random()*6.28;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*7,y+Math.sin(a)*7);c.stroke()}})
  fiber.wrapS=fiber.wrapT=T.RepeatWrapping;fiber.repeat.set(14,14)
  const feltMat=new T.MeshStandardMaterial({map:felt,bumpMap:fiber,bumpScale:.55,roughness:.95,envMapIntensity:.5})
  {let t=lowTint();if(t)feltMat.color.copy(t)}   // 布の色を深い緑にそろえる(work/feltwood.mjs)
  let table=mesh(new T.CylinderGeometry(6.1,6.1,.1,120),feltMat,0,-.05,0);table.scale.x=SX;table.receiveShadow=true
  // 革のレール(シワ+縫い目)、内側の真鍮、外周のラッカー木材
- const leatherMap=tex(512,c=>{c.fillStyle='#141213';c.fillRect(0,0,512,128);noise(c,512,128,8,-1)
- c.strokeStyle='#5d4a38';c.lineWidth=2;for(let v of [30,98])for(let x=0;x<512;x+=16){c.beginPath();c.moveTo(x,v);c.lineTo(x+9,v);c.stroke()}},128)
- const leatherBump=data(512,c=>{c.fillStyle='#808080';c.fillRect(0,0,512,128);noise(c,512,128,26)
- c.globalAlpha=.35;c.strokeStyle='#303030';c.lineWidth=3;for(let i=0;i<70;i++){let x=Math.random()*512,y=Math.random()*128;c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+8,y+6,x+14,y-4,x+26,y+3);c.stroke()}
- c.globalAlpha=1;c.strokeStyle='#202020';c.lineWidth=3;for(let v of [30,98]){c.beginPath();c.moveTo(0,v);c.lineTo(512,v);c.stroke()}},128)
+ const leatherMap=tex(1024,c=>{c.fillStyle='#141213';c.fillRect(0,0,1024,256);noise(c,1024,256,8,-1)
+ c.strokeStyle='#5d4a38';c.lineWidth=3;for(let v of [60,196])for(let x=0;x<1024;x+=32){c.beginPath();c.moveTo(x,v);c.lineTo(x+18,v);c.stroke()}},256)
+ const leatherBump=data(1024,c=>{c.fillStyle='#808080';c.fillRect(0,0,1024,256);noise(c,1024,256,26)
+ c.globalAlpha=.35;c.strokeStyle='#303030';c.lineWidth=4;for(let i=0;i<160;i++){let x=Math.random()*1024,y=Math.random()*256;c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+14,y+10,x+26,y-8,x+48,y+6);c.stroke()}
+ c.globalAlpha=1;c.strokeStyle='#202020';c.lineWidth=4;for(let v of [60,196]){c.beginPath();c.moveTo(0,v);c.lineTo(1024,v);c.stroke()}},256)
  for(let t of [leatherMap,leatherBump]){t.wrapS=T.RepeatWrapping;t.repeat.set(34,1)}
- const woodMap=tex(1024,c=>{let g=c.createLinearGradient(0,0,0,64);g.addColorStop(0,'#24140b');g.addColorStop(.5,'#47291a');g.addColorStop(1,'#1d1008');c.fillStyle=g;c.fillRect(0,0,1024,64)
- c.globalAlpha=.25;for(let i=0;i<60;i++){c.strokeStyle=Math.random()<.55?'#120804':'#9c7a45';c.lineWidth=.5+Math.random()*2;let y=Math.random()*64;c.beginPath();c.moveTo(0,y);for(let x=0;x<=1024;x+=64)c.lineTo(x,y+Math.sin(x*.01+i)*3);c.stroke()}},64)
+ const woodMap=tex(2048,c=>{let g=c.createLinearGradient(0,0,0,128);g.addColorStop(0,'#24140b');g.addColorStop(.5,'#47291a');g.addColorStop(1,'#1d1008');c.fillStyle=g;c.fillRect(0,0,2048,128)
+ c.globalAlpha=.25;for(let i=0;i<110;i++){c.strokeStyle=Math.random()<.55?'#120804':'#9c7a45';c.lineWidth=1+Math.random()*3;let y=Math.random()*128;c.beginPath();c.moveTo(0,y);for(let x=0;x<=2048;x+=64)c.lineTo(x,y+Math.sin(x*.005+i)*5);c.stroke()}},128)
  woodMap.wrapS=T.RepeatWrapping;woodMap.repeat.set(8,1)
- const brass=new T.MeshStandardMaterial({color:0xd4a95e,roughness:.27,metalness:1})
+ const brass=new T.MeshStandardMaterial({color:0xd4a95e,roughness:.24,metalness:1,envMapIntensity:1.15})
  const rails=[[6.46,.36,-.05,new T.MeshPhysicalMaterial({map:leatherMap,bumpMap:leatherBump,bumpScale:.9,roughness:.5,clearcoat:.4,clearcoatRoughness:.38,sheen:.3,sheenRoughness:.6,sheenColor:new T.Color(0x6a5a50)})],[6.1,.055,.1,brass],[6.74,.08,.14,new T.MeshPhysicalMaterial({map:woodMap,roughness:.42,clearcoat:.85,clearcoatRoughness:.2})],[6.36,.015,.31,brass]]
  const railMeshes=[];for(let [rad,t,h,m] of rails){let o=mesh(new T.TorusGeometry(rad,t,24,160),m,0,h,0);o.rotation.x=-Math.PI/2;o.scale.x=SX;o.castShadow=o.receiveShadow=true;railMeshes.push(o)}
  // ワインレッドの椅子9脚(設計図は8脚、NOIR 9 に合わせて9脚)。座面は卓面より低く、背もたれの上が奥の席でレールの上に見える
@@ -327,7 +327,7 @@ export function setup(el){
  function dealerLook(s){if(DLOOK!==1&&DLOOK!==3)return
  s.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,m=null
  if(n==='Midnight'||n==='Velvet 2')m=new T.MeshStandardMaterial({color:new T.Color(.82,.79,.72),roughness:.6})          // 上着: 白に近いアイボリー
- else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshStandardMaterial({color:new T.Color(.85,.6,.22),roughness:.28,metalness:.95})   // 仮面: 金
+ else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshStandardMaterial({color:new T.Color(.85,.6,.22),roughness:.24,metalness:.92,envMapIntensity:1.1})   // 仮面: 金
  if(m)o.material=m})}
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset(SEAT_GAP===5&&localStorage.noirFull!=='1'?'art/noir-club-seat.glb':'noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
@@ -451,6 +451,8 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  // 写真のクレイチップ風: 縁に白い四角のインサート8つ、その間に小さな点、内側に点線の輪。額面は控えめに中央へ
  const looks=[['#ece3cc','#1f3566'],['#a8192f','#f3ead3'],['#17171c','#d6b36a'],['#53307f','#f3ead3'],['#d09c37','#16120c'],['#127061','#f3ead3'],['#c0552a','#f6e7c8']]  // 読み込み前と失敗時の仮の絵。色は本人が選んだデザインに合わせた
  const clay=(c,w,h,a)=>{c.globalAlpha=a;for(let i=0;i<w*h/40;i++){c.fillStyle=Math.random()<.5?'#000':'#fff';c.fillRect(Math.random()*w,Math.random()*h,1,1)}c.globalAlpha=1}
+ const clayMicroBump=data(256,c=>{c.fillStyle='#808080';c.fillRect(0,0,256,256);noise(c,256,256,52)})
+ clayMicroBump.wrapS=clayMicroBump.wrapT=T.RepeatWrapping;clayMicroBump.repeat.set(2,2)
  const chipMats=looks.map(([body,ins],d)=>{
  let label=DENOMS[d]>=1000?DENOMS[d]/1000+'K':String(DENOMS[d])
  let face=(c,bump)=>{
@@ -463,12 +465,12 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  let top=tex(256,c=>face(c,false)),bump=data(256,c=>face(c,true))
  let rim=tex(256,c=>{c.fillStyle=body;c.fillRect(0,0,256,16);clay(c,256,16,.08);c.fillStyle=ins;for(let j=0;j<8;j++){let x=(j+.5)*32;c.fillRect(x-8,0,16,16)}},16)
  let faceMat=new T.MeshStandardMaterial({map:top,bumpMap:bump,bumpScale:.9,roughness:.58,envMapIntensity:.55})
- return [new T.MeshStandardMaterial({map:rim,vertexColors:true,roughness:.73,envMapIntensity:.38}),faceMat,faceMat]
+ return [new T.MeshStandardMaterial({map:rim,bumpMap:clayMicroBump,bumpScale:.12,vertexColors:true,roughness:.70,envMapIntensity:.42}),faceMat,faceMat]
  })
  // 本人が選んだチップのデザイン(noir9/design の画像)を読み込んで、上のCanvasの仮の絵と差し替える。読めない時は仮の絵のまま
  {const L=new T.TextureLoader(),put=(m,key,url,color)=>L.load(url,t0=>chipEdge(t0,'rim',t=>{if(color)t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let old=m[key];m[key]=t;old?.dispose();m.needsUpdate=true;redraw()}),undefined,()=>{})
- // 凹凸の画像はデザインによって無いので、上面が届いたら仮の凹凸を外し、凹凸の画像があればそれを使う
- DENOMS.forEach((v,d)=>{let [rim,face]=chipMats[d],hd=level()!=='low'?'-hd':'';L.load(asset('art/chip-'+v+'-top'+hd+'.webp'),t0=>chipEdge(t0,'top',t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;face.map?.dispose();face.map=t;if(!face.userData.bump){face.bumpMap?.dispose();face.bumpMap=null}face.roughness=.69;face.needsUpdate=true;redraw()}),undefined,()=>{})
+ // 凹凸の画像はデザインによって無いので、上面が届いたら微細なクレイ粒子バンプへ切り替え、専用の凹凸画像があればそれを使う
+ DENOMS.forEach((v,d)=>{let [rim,face]=chipMats[d],hd=level()!=='low'?'-hd':'';L.load(asset('art/chip-'+v+'-top'+hd+'.webp'),t0=>chipEdge(t0,'top',t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;face.map?.dispose();face.map=t;if(!face.userData.bump){face.bumpMap?.dispose();face.bumpMap=clayMicroBump;face.bumpScale=.16}face.roughness=.64;face.envMapIntensity=.52;face.needsUpdate=true;redraw()}),undefined,()=>{})
  put(rim,'map',asset('art/chip-'+v+'-rim'+hd+'.webp'),1)})
  // ディーラーボタンも同じ作りの画像があれば差し替える(縁の真鍮の輪はそのまま)
  L.load(asset('art/button-dealer-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let m=new T.MeshStandardMaterial({map:t,roughness:.42,envMapIntensity:.5,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12});puckBody.material=[puckBody.material[0],m,puckBody.material[2]]

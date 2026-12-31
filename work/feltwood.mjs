@@ -18,7 +18,7 @@ const PROC = typeof localStorage !== 'undefined' && localStorage.noirFeltProc ==
 let bakedTex = null
 function getBakedNoise() {
  if (bakedTex) return bakedTex
- const N = 256, data = new Uint8Array(N * N * 4)
+ const N = 512, data = new Uint8Array(N * N * 4)
  const hash = (x, y, s) => {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)
   n = (n ^ (n >>> 13)) * 1274126177
@@ -50,6 +50,7 @@ function getBakedNoise() {
  tex.wrapS = tex.wrapT = T.RepeatWrapping
  tex.minFilter = T.LinearMipmapLinearFilter
  tex.magFilter = T.LinearFilter
+ tex.anisotropy = 8
  tex.generateMipmaps = true
  tex.needsUpdate = true
  return bakedTex = tex
