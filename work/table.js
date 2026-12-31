@@ -19,10 +19,11 @@ import {seatView} from './seat-view.mjs'
 const DLOOK=+(localStorage.noirDealerLook??1)   // ディーラーの見た目。本人の選択で 1(白い上着と金の仮面、札なし)。0 今まで、2 札だけ、3 両方は比べる用に残す
 const HAND={k:+(localStorage.noirHandK||.8),out:+(localStorage.noirHandOut||.16),back:+(localStorage.noirHandBack||-.06)}   // 自分の手の大きさ・左右の開き・手前への引き(NOIR-Club の単位)
 import {on as fxOn,opts as fxOpts,simple} from './fx.mjs'
-import {sfxAt} from './audio.mjs'
+import {sfxAt,clayHit} from './audio.mjs'
 import {setQuality,scenePixels,reducedCamera,useShadows,onQuality,level,asset,frameSample,fps,haptic} from './mobile.mjs'
 import {CheckMotionController} from './geki/knock.mjs'
-import {UNIT_PER_MM as MM} from './geki/core/const.mjs'
+import {CHIP,PUSH,UNIT_PER_MM as MM} from './geki/core/const.mjs'
+import {planPush} from './geki/core/push.mjs'
 import {pose} from './hall'
 import {tableRigs} from './avatar/table-rigs.mjs'
 import {DENOMS,breakdown,columns,columnsOf,ledger,take} from './chips.mjs'
@@ -760,13 +761,16 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  let of=k=>[...chips.values()].filter(c=>c.id.startsWith(k+':')),own=of(S),laid=of(B),n=DENOMS.map(()=>0);for(let c of laid)n[c.d]++
  let had=n.slice();for(let c of own)n[c.d]++;if(n.reduce((t,x,d)=>t+x*DENOMS[d],0)!==amt[B])continue
  let at=c=>({x:(c.cur||c.to).x,y:(c.cur||c.to).y,z:(c.cur||c.to).z,ry:c.ry}),pan=Math.max(-.7,Math.min(.7,q.bet.x/8)),loud=fxOpts.soft?.55:1
- let f=planFall({own:own.map(at),laid:laid.map(at),to:goalOf(q),...keepOut(s,sp,p.seat),seed:1+Math.floor(hash(s.no+':'+p.seat)*1e6),lone:!fxOpts.soft,hear:(name,a,x,rate)=>sfxAt(name==='felt'?'check':'chip',0,a*loud*(name==='felt'?.3:.5),pan,name==='tick'?1.45*rate:name==='felt'?1.2:rate)})
+ let f=planFall({own:own.map(at),laid:laid.map(at),to:goalOf(q),...keepOut(s,sp,p.seat),seed:1+Math.floor(hash(s.no+':'+p.seat)*1e6),lone:!fxOpts.soft,hear:(name,a,x,rate)=>{let pp=Math.max(-.85,Math.min(.85,(Number.isFinite(x)?x:q.bet.x)/8));clayHit(name,a*loud*(name==='felt'?.65:.82),pp,0,rate);sfxAt(name==='felt'?'check':'chip',0,a*loud*(name==='felt'?.18:.28),pp,name==='tick'?1.45*rate:name==='felt'?1.2:rate)}})
  if(!f)continue
  let ids=new Map();for(let [i,c] of own.entries())ids.set(B+':'+c.d+':'+had[c.d]++,i);for(let [i,c] of laid.entries())ids.set(c.id,own.length+i)
  mix[B]={n:amt[B],c:n};falls[B]={f,t0:now,ids}
  let k=((p.seat-s.me)%9+9)%9;if(!k)myHands()?.push(own.map(at),q.bet,now+(GATHER-PUSH_AT)*1000,f.reach,f.end);else rigsT.hand(k,{kind:'push',from:own.map(at),to:f.end,run:f.reach},now+(GATHER-PUSH_AT)*1000)}
  }
  const fallMove=(F,i)=>({fall:F,dur:Infinity,at:(t,o)=>F.f.pose(i,o)})
+ // 通常ベット・レイズの大量押し出し(8枚以上)でたまに発動する 4 種剛体崩れ (push.mjs / Tumble)
+ const pushSpillMove=(plan,i,delay=0)=>({kind:'push',dur:delay+plan.dur,at(t,o){plan.sample(i,Math.max(0,t-delay),o);o.x*=MM;o.y=Math.max(0,(o.y-CHIP.H/2)*MM);o.z*=MM;return o}})
+ const playClayHits=(hits,delay=0,loud=1)=>{if(!hits?.length)return;for(let h of hits.slice(0,22)){let pan=Math.max(-.85,Math.min(.85,(h.x*MM)/8)),a=Math.min(1,.14+(h.v/1350)**.8*.82)*loud;clayHit(h.type==='felt'?'felt':h.v<320?'tick':'chip',a,pan,delay+h.t,.94+(h.v%100)/800)}}
  // 倒れて止まったチップを動かす時は、その傾きから平らへ起こす
  const fromLean=(mv,l)=>l?{...mv,at(t,o){mv.at(t,o);let u=Math.min(1,Math.max(0,t)/.22);if(u<1){u=u*u*(3-2*u);let g=l.x*o.qx+l.y*o.qy+l.z*o.qz+l.w*o.qw<0?-1:1,x=l.x*g*(1-u)+o.qx*u,y=l.y*g*(1-u)+o.qy*u,z=l.z*g*(1-u)+o.qz*u,w=l.w*g*(1-u)+o.qw*u,n=Math.hypot(x,y,z,w)||1;o.qx=x/n;o.qy=y/n;o.qz=z/n;o.qw=w/n}return o}}:mv
  let piles=[],taken=[],chips=new Map(),money={},shots=[],motion=false,prevAn={}
@@ -795,6 +799,15 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
   if(list3.every(p=>p))act=rigsT.hand(kk,{kind:kind==='push'?'push':'chip',from:list3.map(p=>({x:p.x,y:p.y,z:p.z})),to:{x:at?at.reduce((a,p)=>a+p.x,0)/at.length:f.pos.x,z:at?at.reduce((a,p)=>a+p.z,0)/at.length:f.pos.z}},now)}}
  // 自分の賭けも、自分の左手の指先で挟んで放る(7枚からは手のひらで押す)
  if(!F&&real&&k===keyB()&&fresh3&&!held&&!soft3&&myHands()){let S=keyS();act=myBet(k,cols,at,f,fresh3,amt[S]&&an[S]?colsAt(S,amt[S],an[S]):[],now)}
+ // 8枚以上の押し出しベット・レイズは、4種剛体崩れ(cascade/tilt/splash/slip)をたまに発動してリアルなクレイ音を鳴らす
+ let pushSpill=null
+ if(!F&&real&&k[0]==='B'&&fresh3>=PUSH.collapseMin&&chipKind(k,fresh3)==='push'&&fxOn('chips')&&!(fps>0&&fps<34)&&localStorage.noirFall!=='0'){
+  let s0='S'+k.slice(1),sa=an[s0]||was[s0],toP=at?{x:at.reduce((a,p)=>a+p.x,0)/at.length,z:at.reduce((a,p)=>a+p.z,0)/at.length}:f.pos
+  if(sa?.pos&&Math.hypot(toP.x-sa.pos.x,toP.z-sa.pos.z)>.8){
+   let pp=planPush({from:{x:sa.pos.x/MM,z:sa.pos.z/MM},to:{x:toP.x/MM,z:toP.z/MM},n:Math.min(fresh3,24),seed:1+Math.floor(hash((s.no||0)+':'+k+':'+fresh3+':spill')*1e6),collapse:'auto'})
+   if(pp.collapsed){pushSpill=pp;playClayHits(pp.hits,act?PUSH_AT:0,fxOpts.soft?.55:1)}
+  }
+ }
  cols.forEach((col,ci)=>{
  let [px,pz]=pattern[ci%pattern.length],jx=(hash(k+ci)-.5)*.03,jz=(hash(k+'z'+ci)-.5)*.03
  let base=at?new T.Vector3(at[ci].x+jx,0,at[ci].z+jz):f.pos.clone().addScaledVector(f.tan,px*GAP+jx).addScaledVector(f.rad,pz*GAP+jz)
@@ -809,10 +822,12 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  else if(old?.mv&&old.to.distanceToSquared(to)<1e-6){c.mv=old.mv;c.start=old.start;c.cur=old.cur}
  else if(old){let at=held?.ids.has(id)?old.to:old.cur||old.to;if(animate&&at.distanceToSquared(to)>1e-5){c.from=at.clone();c.start=now;c.lift=.12}}
  else if(animate&&grow){let s0=src(k);fresh[k]=(fresh[k]||0)+1
- let sa=s0&&(an[s0]||was[s0]),i3=fresh[k]-1,f3=real&&s0&&from3(s0,k,i3,fresh3);if(f3&&act?.chip){c.start=now;let g=act.src(col.d);c.mv=act.chip(g.i,to,c.ry,1+Math.floor(hash(id+'m')*1e6))}
+ let sa=s0&&(an[s0]||was[s0]),i3=fresh[k]-1,f3=real&&s0&&from3(s0,k,i3,fresh3)
+ if(pushSpill&&i3<pushSpill.count){c.start=now;c.mv=pushSpillMove(pushSpill,i3,act?PUSH_AT:0)}
+ else if(f3&&act?.chip){c.start=now;let g=act.src(col.d);c.mv=act.chip(g.i,to,c.ry,1+Math.floor(hash(id+'m')*1e6))}
  else if(f3&&act){c.start=now;c.mv=handChip(act,i3,f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6))}
  else if(f3&&soft3&&(k===keyS()||k===keyB())){c.start=now;c.mv=settleMove({...FLAT,x:f3.x,y:f3.y,z:f3.z},to,c.ry,Math.min(.2,i3*.012))}
- else if(f3){c.start=now;c.mv=fromLean(chipMove(chipKind(k,fresh3),f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6),i3),f3.lean)}
+ else if(f3){let ck=chipKind(k,fresh3),mv=chipMove(ck,f3,to,c.ry,1+Math.floor(hash(id+'m')*1e6),i3);c.start=now;c.mv=fromLean(mv,f3.lean);if(ck==='toss'&&i3<3){let p=Math.max(-.85,Math.min(.85,to.x/8)),ld=fxOpts.soft?.5:1;clayHit('felt',.42*ld,p,mv.land,.96+i3*.04);clayHit('tick',.24*ld,p,mv.land+.08,1.02+i3*.05)}}
  else if(sa){c.from=sa.pos.clone().add(new T.Vector3((hash(id+'a')-.5)*.3,.05,(hash(id+'b')-.5)*.3));c.start=now+Math.min(420,(fresh[k]-1)*22)+(k[0]==='S'?260:0);c.lift=.55;if(clubOn&&level()!=='low'){c.lift=k[0]==='S'?.16:.05;c.slide=1}}   // NOIR-Club: 放物線で投げず、フェルトに沿って低く滑らせる
  else if(money[k]!=null){c.from=to.clone().setY(to.y+.9);c.start=now+Math.min(300,j*20);c.lift=0}}
  next.set(id,c)
