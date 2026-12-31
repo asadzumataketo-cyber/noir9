@@ -391,7 +391,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  shadow.position.set(o.position.x+.026,.02,o.position.z+.07);shadow.rotation.set(-Math.PI/2,0,spin);shadow.scale.set(size,size,1)
  if(mini)shadow.visible=false
  }
- if(club&&!simple&&peek.key===main.dataset.hand)hand3.update(hp,peek.amt,peek.bias);else hand3.hide()
+ if(club&&!simple&&peek.key===main.dataset.hand){hand3.update(hp,peek.amt,peek.bias);hooks.onPeek?.(peek.amt)}else{hand3.hide();hooks.onPeek?.(0)}
  const gap=revealed.findIndex(c=>!c)
  markCards(hooks.state?.(),gap<0?revealed:revealed.slice(0,gap),hp.map(p=>p.c),club)
  hooks.after?.([...pieces.values()])   // 演出(work/geki)が札を動かす口

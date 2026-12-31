@@ -145,16 +145,17 @@ export function setup(el){
  // 見回し: 配置やカードの位置合わせは正面の向き(camL)で行い、描く時だけ首を回した向きにする
  camL.copy(cam,false);camL.updateMatrixWorld()   // false: 演出の飾り(cam の子)まで写さない。写すと毎コマ増え続け、遊ぶほど重くなる
  if(!neutral&&!reducedCamera()&&localStorage.noirMotion!=='off'&&!simple&&!window.__noirView){
-  const br=Math.sin(performance.now()*.00145),peek=my?.act?.kind==='peek'?1:0
-  cam.position.y+=br*.009-peek*.045;cam.position.z-=peek*.09;cam.rotateX(br*.0012-peek*.008);cam.updateMatrixWorld()
+  const br=Math.sin(performance.now()*.00145)
+  cam.position.y+=br*.009-peekVal*.11;cam.position.z-=peekVal*.18;cam.rotateX(br*.0012-peekVal*.026);cam.updateMatrixWorld()
  }
  if(!neutral&&window.__noirView){let v=window.__noirView;cam.clearViewOffset();cam.position.set(...v.p);cam.lookAt(...v.t);cam.fov=v.f;cam.updateProjectionMatrix();cam.updateMatrixWorld()}   // 試験用: 寄った画像を撮る視点
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){if(localStorage.noirShake==="half")k*=.5;cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
- function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan((clubOn&&level()!=="low"&&!customWidth ? tableHalfWidth : EYE.w*WIDE/EYE.d)/cam.aspect)*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
+ let baseBlur=3.2,peekAmt=0,peekVal=0
+ function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan((clubOn&&level()!=="low"&&!customWidth ? tableHalfWidth : EYE.w*WIDE/EYE.d)/cam.aspect)*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);baseBlur=3.2*bw/w;blur.uniforms.amount.value=baseBlur*(1+peekVal*.55);if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
- let fxl=null;const deckHooks={state:()=>last,canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
+ let fxl=null;const deckHooks={state:()=>last,canPeek:()=>!simple&&level()!=='low',onPeek:v=>{peekAmt=v},upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
    if(!dealHand?.palm(at,now,out))return null
    const p=view.point({x:out.x,z:out.z});out.x=p.x;out.z=p.z;return out
  }}
@@ -163,11 +164,14 @@ export function setup(el){
  let dramaVal=0
  function draw(){
  if(key.castShadow!==useShadows(simple)){key.castShadow=useShadows(simple);r.shadowMap.needsUpdate=true}
- // 勝負所(ALL IN / ショーダウン / リバー)で頭上スポットをわずかに絞り、暗部コントラストとフィルム調ブルームを深める
+ // 勝負所(ALL IN / ショーダウン / リバー)で頭上スポットを絞り、RDR2風の卓上スポットライトと暗部コントラストを深める
  const dramaTarget=last&&!simple&&level()!=='low'?(last.phase==='end'||last.seats?.some(p=>!p.fold&&p.label==='ALL IN')?1:last.board?.length>=5?.45:0):0
  dramaVal+=(dramaTarget-dramaVal)*.14;if(Math.abs(dramaTarget-dramaVal)<.005)dramaVal=dramaTarget
+ const peekTarget=last&&!simple&&level()!=='low'?(my?.act?.kind==='peek'?Math.max(peekAmt,.85):peekAmt):0
+ peekVal+=(peekTarget-peekVal)*.18;if(Math.abs(peekTarget-peekVal)<.005)peekVal=peekTarget
  if(blur.uniforms.drama)blur.uniforms.drama.value=dramaVal
- key.angle=.70-.12*dramaVal;key.penumbra=.75+.12*dramaVal;fill.intensity=.32*(1-.34*dramaVal)
+ blur.uniforms.amount.value=baseBlur*(1+peekVal*.55)
+ key.angle=.63-.11*dramaVal;key.penumbra=.72+.14*dramaVal;fill.intensity=.26*(1-.38*dramaVal)
  aim();dealStep();updateCards?.();fxl?.before();let d=useDof();if(LOOK)lookFrame({key,base:4.4,dof:d});main.classList.toggle('dof',d)
  if(light.on){scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false}let sent=sendBones(r,scene)
  if(d)composer.render();else if(AA)r.render(scene,cam);else{let b=composer.readBuffer;r.setRenderTarget(b);r.clear();r.render(scene,cam);r.setRenderTarget(null);outP.renderToScreen=true;outP.render(r,composer.writeBuffer,b)}
@@ -182,13 +186,13 @@ export function setup(el){
  const noise=(g,w,h,amp,base=128)=>{let im=g.getImageData(0,0,w,h);for(let i=0;i<im.data.length;i+=4){let n=(Math.random()-.5)*amp;for(let k=0;k<3;k++)im.data[i+k]=Math.max(0,Math.min(255,(base<0?im.data[i+k]:base)+n))}g.putImageData(im,0,0)}
 
  // 環境反射: 高精細プロシージャル・クラブ HDR IBL を既定適用し、?hdri= / localStorage.noirHdri / window.__noirLoadHdri で外部 .hdr/.exr も取り込み可能
- const clubEnv=setupClubEnvironment(r,scene,{preset:'club',intensity:.65,onUpdate:()=>redraw()})
+ const clubEnv=setupClubEnvironment(r,scene,{preset:'club',intensity:.62,onUpdate:()=>redraw()})
  // 光源: 卓の真上の吊り灯(影を落とす主光)+ 手前からの弱い補助光 + 空間の回り込み
  const salonOn=LOOK&&localStorage.noirSalon!=='0'
- scene.add(new T.HemisphereLight(0xffedd6,0x223d32,salonOn?.46:.24))
- const key=new T.SpotLight(0xffe6ca,3.12,0,.7,.75,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
+ scene.add(new T.HemisphereLight(0xffedd6,0x1d352b,salonOn?.40:.24))
+ const key=new T.SpotLight(0xffe2be,3.32,0,.63,.72,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
  key.shadow.mapSize.set(2048,2048);key.shadow.camera.near=7;key.shadow.camera.far=17;key.shadow.bias=-.00025;key.shadow.normalBias=.008
- const fill=new T.DirectionalLight(0xffe5cc,.32);fill.position.set(2,5,12);scene.add(fill)
+ const fill=new T.DirectionalLight(0xffe3c4,.26);fill.position.set(2,5,12);scene.add(fill)
 
  // フェルト: 中央が明るく縁が沈むベース色 + 繊維の凹凸 + 起毛の艶(sheen)
  const felt=tex(1024,c=>{
