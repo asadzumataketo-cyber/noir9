@@ -88,12 +88,12 @@ export class Store {
     return r.rows
   }
 
-  // ゲストの新規登録。picks は初回に選んだアバター・衣装・髪型(任意)
-  async register(picks = {}) {
+  // ゲストの新規登録。picks は初回に選んだアバター・衣装・髪型(任意)。tx があれば、その処理の中で作る(登録の方法を同時に付けるため)
+  async register(picks = {}, tx = null) {
     const secret = randomBytes(24).toString('base64url')
     const publicId = randomBytes(9).toString('base64url')
     const name = NAMES[randomInt(NAMES.length)] + randomInt(100, 1000)
-    const player = await this.tx(async c => {
+    const run = async c => {
       const p = (await c.query('insert into players(public_id,display_name) values($1,$2) returning id,public_id,display_name', [publicId, name])).rows[0]
       await this.memberNo(p.id, c)
       await c.query('insert into player_devices(player_id,secret_hash) values($1,$2)', [p.id, sha(secret)])
@@ -102,7 +102,8 @@ export class Store {
       await c.query('insert into user_equipment(player_id,equipment) values($1,$2) on conflict(player_id) do nothing', [p.id, JSON.stringify(eq)])
       await c.query('insert into user_avatar_settings(player_id,settings) values($1,$2) on conflict(player_id) do nothing', [p.id, JSON.stringify(defaultAvatar(publicId))])
       return p
-    })
+    }
+    const player = await (tx ? run(tx) : this.tx(run))
     return { token: player.public_id + '.' + secret, player }
   }
 

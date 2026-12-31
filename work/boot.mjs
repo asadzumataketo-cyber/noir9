@@ -39,7 +39,7 @@ export class AppBootDirector{
 // ホーム画面(#home.studio)に演出をつなぐ。背景の画像が届いたら「読み込み完了」とみなす(届かなくても 2.5 秒で進める)
 export function bootHome(home,{chip}={}){
  if(!home?.classList.contains('studio'))return
- const q=s=>home.querySelector(s),cover=q('#boot'),parts={HEADER:['.h-top'],MODE_DOCK:['.h-dock'],MAIN_CTA:['.h-cta','#msg']}
+ const q=s=>home.querySelector(s),cover=q('#boot'),parts={HEADER:['.h-top'],SUB_NAV:['.h-mine','.h-me'],MODE_DOCK:['.h-dock'],MAIN_CTA:['.h-cta','#msg']}
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  let full=true;try{full=!localStorage.noirBooted;localStorage.noirBooted='1'}catch{}
  if(reduce)return

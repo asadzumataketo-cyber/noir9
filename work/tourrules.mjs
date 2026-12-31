@@ -1,7 +1,7 @@
 // NOIR 9 が開く大会の決まり。参加する前の画面(client.js)と、大会を開いてよいかの確かめ(official.mjs)の両方がここを使う。
 // ok:false は本人がまだ決めていない事。1つでも残っている間は、大会は開かず、一覧にも出ない。決まったら文を直して ok:true にし、VERSION を変える。
 import {SPLIT,TAKEALL,WHEEL} from './roulette.mjs'
-export const VERSION='2026-12-27.3'
+export const VERSION='2026-12-28.1'
 // 参加する前に、本人が毎回押す確かめ(本人 2026-12-27「18歳以上、日本だけ」)。生年月日は集めない。サーバーも、押した事(join の adult:true)を確かめる
 export const ADULT='18歳以上で、日本に住んでいます'
 // 運営者の名前(本人 2026-12-27)

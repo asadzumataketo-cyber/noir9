@@ -2,11 +2,14 @@ import * as T from 'three'
 
 // 卓の奥を囲む緩い曲面。人物や卓は既存の奥行き判定で手前に描く。
 export function salon(scene, url, pass, redraw) {
-  const mesh = new T.Mesh(new T.PlaneGeometry(1,1,48,1),new T.MeshBasicMaterial({color:0xf8f3ec,side:T.DoubleSide}))
+  // A side seat is over 25 units from the far guest. Keep the backdrop
+  // outside every guest and cover the full drag range plus the lens.
+  const radius=32, arc=4.9
+  const mesh = new T.Mesh(new T.PlaneGeometry(1,1,96,1),new T.MeshBasicMaterial({color:0xf8f3ec,side:T.DoubleSide}))
   const {position,uv}=mesh.geometry.attributes
   for(let i=0;i<position.count;i++){
-    const a=(uv.getX(i)-.5)*2.5
-    position.setXYZ(i,19*Math.sin(a),3.55+(uv.getY(i)-.5)*15,7-19*Math.cos(a))
+    const a=(uv.getX(i)-.5)*arc
+    position.setXYZ(i,radius*Math.sin(a),3.55+(uv.getY(i)-.5)*15*radius/19,7-radius*Math.cos(a))
     uv.setX(i,.5+a/1.61)
   }
   mesh.visible=false

@@ -4,7 +4,7 @@ import * as T from 'three'
 import { armColor } from '../season/gear.mjs'
 
 // 台帳の色は画面で見る色なので、灯りの下で同じ濃さに見えるよう、布は少し沈め、灯りの赤みを引く
-const deep = c => { const x = new T.Color(c); return new T.Color(x.r * .62, x.g * .68, x.b * .78) }
+const deep = c => { const x = new T.Color(c); return new T.Color(x.r * .50, x.g * .53, x.b * .58) }
 const NOISE = `
 varying vec3 vB;
 float fH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -16,10 +16,10 @@ vec3 fBump(vec3 N,vec3 pos,float h,float k){vec3 dx=dFdx(pos),dy=dFdy(pos);vec3 
 // 1画素より細かい模様は、ちらつかないように薄める
 float fFade(float freq){return 1.-smoothstep(.35,.9,length(fwidth(vB))*freq);}
 `
-function shade(m, key, { color = '', rough = '', normal = '' }) {
+function shade(m, key, { color = '', rough = '', normal = '', seam = false }) {
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + NOISE)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vB;' + (seam ? 'attribute vec4 color;varying float vS;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;' + (seam ? 'vS=color.r;' : ''))
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + (seam ? 'varying float vS;' : '') + NOISE)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + color)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + normal)
@@ -28,51 +28,55 @@ function shade(m, key, { color = '', rough = '', normal = '' }) {
   return m
 }
 const P = (color, o = {}) => new T.MeshPhysicalMaterial({ color, metalness: 0, specularIntensity: o.clearcoat ? 1 : .55, envMapIntensity: o.clearcoat ? 1.25 : .7, ...o })
-// 服の折りじわ: 腕と脇に寄る細長いしわを、向きを変えて2重に
-const FOLD = `{vec3 q=vB*vec3(8.,20.,11.)+fN(vB*6.)*2.4;float a=smoothstep(.12,.24,abs(vB.x));float h=(fN(q)*.7+fN(q*2.3+7.)*.3)*mix(.35,1.,a);normal=fBump(normal,-vViewPosition,h,.032);}`
+// 服の布(本人 2026-12-30「服だけ布っぽくして」): 光を映さず、織り目と毛足で見せる。光るのは、えり(拝絹)と革の衣装だけ。
+// 織り目は、画面の1画素より細かくなる所では自然に消え、毛の混ざりのむらだけが残る。cU / cV: 体に沿った横と縦(m)
+const WEAVE = `float cU=abs(vB.x)-vB.z,cV=vB.y+vB.z*.6;`
+const WOOL = { roughness: .80, envMapIntensity: .62, specularIntensity: .42, sheen: .75, sheenRoughness: .48 }
+const TWILL = `{${WEAVE}float tw=sin((cU+cV)*1150.)*.5+.5,mx=fN(vB*vec3(900.,360.,900.))-.5,sl=fN(vB*vec3(120.,30.,120.))-.5;diffuseColor.rgb*=1.+(tw-.5)*.28*fFade(330.)+mx*.42*fFade(520.)+sl*.09;}`
+const TWILL_N = `{${WEAVE}normal=fBump(normal,-vViewPosition,(sin((cU+cV)*1150.)*.5+fN(vB*vec3(900.,360.,900.)))*.00026*fFade(330.),1.);}`
+// 杉綾(ヘリンボーン): 15mm ごとに向きが変わる太い綾目に、明るい糸と暗い糸の節を少しだけ散らす
+const HERR = `float hb=(abs(fract(cU/.030)-.5)*2.)*.015,hr=sin((cV+hb)*960.)*.5+.5;`
+// 縫い目: 袖つけ(形の側に印がある)と、胸の縦のダーツ、前の合わせ。細い影の線と、その横のわずかな盛り上がり
+const SEAM = (front) => `{float e=max(fwidth(vS),.004),q=(vS-.5)/max(e*1.1,.035);float l=exp(-q*q);
+ ${front ? `if(vB.z>0.){float x=abs(vB.x)-(.090+.10*(vB.y-.72)),w=max(fwidth(vB.x),.0007);l=max(l,exp(-x*x/(w*w))*smoothstep(.705,.72,vB.y)*(1.-smoothstep(.90,.93,vB.y))*.8);x=vB.x-.002;l=max(l,exp(-x*x/(w*w))*step(.742,vB.y)*step(vB.y,.80));}` : ''}
+ diffuseColor.rgb*=1.-.72*l;}`
 
 const CLOTH = {
-  wool: c => shade(P(deep(c), { roughness: .92, sheen: .35, sheenRoughness: .42, sheenColor: tint(c, .5, .012) }), 'wool', {
-    color: `{float k=fFade(900.),j=fFade(300.);diffuseColor.rgb*=1.+(fN(vB*vec3(900.,900.,900.))-.5)*.7*k+(fN(vB*vec3(260.,420.,260.))-.5)*.35*j;}`,
-    normal: FOLD + `{float h=fN(vB*640.);normal=fBump(normal,-vViewPosition,h,.00055*fFade(640.));}` }),
-  velvet: c => shade(P(new T.Color(c).multiplyScalar(.30), { roughness: 1, specularIntensity: .12, envMapIntensity: .35, sheen: 1, sheenRoughness: .38, sheenColor: tint(c, .85, .006) }), 'velvet', {
-    color: `{float n=fN(vB*vec3(24.,15.,24.)+fN(vB*9.)*2.);diffuseColor.rgb*=.5+.9*n;}`,
-    normal: FOLD.replace('.045', '.022') + `{float h=fN(vB*vec3(30.,18.,30.));normal=fBump(normal,-vViewPosition,h,.0025);}` }),
-  tweed: c => shade(P(deep(c), { roughness: .96, sheen: .5, sheenRoughness: .7, sheenColor: tint(c, .5, .03) }), 'tweed', {
-    color: `{float z=abs(fract(vB.x*70.)-.5)*2.;float s=step(.5,fract((vB.y+vB.z*.6)*190.+z*1.6));diffuseColor.rgb*=mix(1.,.62+.76*s,fFade(150.))*(.8+.4*fN(vB*330.));diffuseColor.rgb+=step(.965,fN(vB*520.))*vec3(.10,.07,.04)*fFade(260.);}`, normal: FOLD }),
-  stripe: c => shade(P(deep(c), { roughness: .9, sheen: .5, sheenRoughness: .55, sheenColor: tint(c, .4, .012) }), 'stripe', {
-    color: `{float s=abs(fract(vB.x*46.+.5)-.5)/46.;float w=max(fwidth(vB.x),.0004);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.41,.38),(1.-smoothstep(.0002,.0002+w,s))*.42*step(.35,fN(vB*vec3(1.,1500.,1500.))+.2));}`, normal: FOLD }),
+  wool: c => shade(P(deep(c), { ...WOOL, sheenColor: tint(c, .55, .006) }), 'wool', { color: TWILL + SEAM(1), normal: TWILL_N, seam: true }),
+  // ベルベット: 正面は沈み、まわりこむ所だけ毛足が光る
+  velvet: c => shade(P(new T.Color(c).multiplyScalar(.26), { roughness: .92, specularIntensity: .2, envMapIntensity: .4, sheen: 1, sheenRoughness: .34, sheenColor: tint(c, .85, .035) }), 'velvet', {
+    color: `{float mx=fN(vB*900.)-.5,sl=fN(vB*vec3(70.,26.,70.))-.5;diffuseColor.rgb*=1.+mx*.30*fFade(600.)+sl*.34;}` + SEAM(1), seam: true }),
+  tweed: c => shade(P(deep(c).multiplyScalar(1.12), { roughness: .96, envMapIntensity: .4, specularIntensity: .2, sheen: .35, sheenRoughness: .7, sheenColor: tint(c, .4, .01) }), 'tweed', {
+    color: `{${WEAVE}${HERR}float mx=fN(vB*vec3(820.,820.,820.)),nb=fN(vB*vec3(430.,430.,430.)+9.);diffuseColor.rgb*=mix(1.,.52+.86*hr,fFade(160.))*(.80+.42*mx);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.33,.21),smoothstep(.86,.95,nb)*.42);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.020,.016,.013),smoothstep(.22,.12,nb)*.55);}` + SEAM(0), seam: true,
+    normal: `{${WEAVE}${HERR}normal=fBump(normal,-vViewPosition,(hr*.9+fN(vB*820.)*.8)*.00060*fFade(160.),1.);}` }),
+  stripe: c => shade(P(deep(c), { ...WOOL, sheenColor: tint(c, .5, .01) }), 'stripe', {
+    color: TWILL + `{float s=abs(fract(vB.x*46.+.5)-.5)/46.;float w=max(fwidth(vB.x),.0004);float br=.72+.5*(fN(vB*vec3(60.,520.,60.))-.3);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.40,.35),(1.-smoothstep(.0003,.0003+w,s))*.62*br);}` + SEAM(1), normal: TWILL_N, seam: true }),
   leather: c => LEATHER(c, 1),
-  cotton: c => shade(P(c, { roughness: .93, sheen: .3, sheenRoughness: .6, sheenColor: tint(c, .4, .02) }), 'cotton', {
-    color: `{float r=sin(vB.x*1500.);diffuseColor.rgb*=1.+r*.05*fFade(480.)+(fN(vB*500.)-.5)*.14*fFade(500.);}`, normal: FOLD }),
+  cotton: c => shade(P(c, { roughness: .85, sheen: .3, sheenRoughness: .6, sheenColor: tint(c, .4, .02) }), 'cotton', { color: TWILL, normal: TWILL_N }),
 }
 function tint(c, k, add) { const x = new T.Color(c); return new T.Color(x.r * k + add, x.g * k + add, x.b * k + add) }
-// 革: しぼ(細かい網目)と、使い込んだ所だけ少しつやが出るむら
-export const LEATHER = (c, fold = 0, o = {}) => shade(P(c, { roughness: .5, clearcoat: .12, clearcoatRoughness: .5, ...o }), 'leather' + fold, {
-  color: `diffuseColor.rgb*=.78+.44*fN(vB*vec3(26.,19.,26.));`,
-  rough: `roughnessFactor=clamp(roughnessFactor+(fN(vB*38.)-.5)*.26,.3,1.);`,
-  normal: (fold ? FOLD : '') + `{float h=fN(vB*340.)*.6+fN(vB*620.)*.4;normal=fBump(normal,-vViewPosition,h,.0011*fFade(520.));}` })
-export const FELT = c => shade(P(c, { roughness: .97, sheen: .5, sheenRoughness: .8, sheenColor: tint(c, .6, .01) }), 'felt', { color: `diffuseColor.rgb*=.72+.36*fN(vB*2400.)+.22*fN(vB*170.);` })
-export const METAL = (c, r = .3) => shade(new T.MeshStandardMaterial({ color: c, metalness: 1, roughness: r, envMapIntensity: 1.7 }), 'metal', { rough: `roughnessFactor=clamp(roughnessFactor+(fN(vB*90.)-.5)*.22+(fN(vB*vec3(700.,60.,700.))-.5)*.1,.12,1.);` })
+// エナメル革: しぼを消し、映り込みがそのまま見えるまで磨く
+export const LEATHER = (c, fold = 0, o = {}) => shade(P(c, { roughness: .34, clearcoat: 1, clearcoatRoughness: .07, ...o }), 'leather' + fold, {})
+export const FELT = c => shade(P(c, { roughness: .97, sheen: .5, sheenRoughness: .8, sheenColor: tint(c, .6, .01) }), 'felt', { color: `diffuseColor.rgb*=.50+.30*fN(vB*2400.)+.22*fN(vB*170.);` })
+export const METAL = (c, r = .2) => new T.MeshStandardMaterial({ color: c, metalness: 1, roughness: r, envMapIntensity: 1.5 })
 
-// Rig の材質の名前 → 質感
+// Rig の材質の名前 → 質感。仮面・手袋・靴は、漆を何層も塗って磨いた面
+const LACQUER = (c, o = {}) => P(c, { roughness: .26, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.35, ...o })
 const PART = {
-  Champagne: () => METAL('#d79a45', .27), 'Pale gold': () => METAL('#f0cd86', .24), 'Antique bronze': () => METAL('#a8683a', .34),
-  'Black enamel': () => P('#0a0c10', { roughness: .24, clearcoat: 1, clearcoatRoughness: .12 }),
-  Satin: () => shade(P('#0b0b0e', { roughness: .42, sheen: .5, sheenRoughness: .3, sheenColor: new T.Color(.05, .05, .06) }), 'satin', { rough: `roughnessFactor+=(fN(vB*vec3(500.,30.,500.))-.5)*.16;` }),
-  Cotton: () => shade(P('#d9d2c4', { roughness: .9 }), 'shirt', { color: `{float d=length(fwidth(vB));float pl=abs(fract(vB.x*95.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.80+.22*pl,(1.-smoothstep(.09,.11,abs(vB.x)))*(1.-smoothstep(.002,.006,d)));}` }),
-  Cuff: () => LEATHER('#121317', 0, { roughness: .6 }), Kidskin: () => LEATHER('#0f1013', 0, { roughness: .46 }),
-  // ズボン: 上着の黒や茶になじむ、落ち着いた炭色。細かい綾織りで、しわは形(tailor.py)に任せる
-  Graphite: () => shade(P('#1b1c1e', { roughness: .95, envMapIntensity: 1.5, sheen: .25, sheenRoughness: .6, sheenColor: new T.Color(.05, .047, .042) }), 'trouser', {
-    color: `{float s=abs(fract((vB.x+vB.z*.6+vB.y)*420.)-.5)*2.;diffuseColor.rgb*=1.+(s-.5)*.34*fFade(420.);}` }),
-  Umber: () => shade(P('#8a5a40', { roughness: .56, sheen: .35, sheenRoughness: .5, sheenColor: new T.Color(.20, .06, .03) }), 'skin', { color: `diffuseColor.rgb*=.9+.2*fN(vB*45.);`, normal: `{float h=fN(vB*520.);normal=fBump(normal,-vViewPosition,h,.0004*fFade(520.));}` }),
-  // 仮面: 漆、磁器、磨いた革
-  Espresso: () => shade(P('#3a2013', { roughness: .4, clearcoat: .75, clearcoatRoughness: .22 }), 'horse', { color: `{float g=fN(vB*vec3(60.,14.,26.)+fN(vB*8.)*2.5);diffuseColor.rgb*=.55+.8*g;}`, rough: `roughnessFactor+=(fN(vB*50.)-.5)*.2;` }),
-  Jet: () => shade(P('#0b0d12', { metalness: .35, roughness: .34, clearcoat: .9, clearcoatRoughness: .18 }), 'jet', { rough: `roughnessFactor+=(fN(vB*70.)-.5)*.2;` }),
-  Oxblood: () => shade(P('#5c0b12', { metalness: .2, roughness: .36, clearcoat: .85, clearcoatRoughness: .2 }), 'ox', { color: `diffuseColor.rgb*=.75+.5*fN(vB*vec3(24.,18.,24.));` }),
-  Garnet: () => P('#7a0a16', { roughness: .1, clearcoat: 1, emissive: '#2a0004' }),
-  Porcelain: () => shade(P('#d8ceb9', { roughness: .46, clearcoat: .45, clearcoatRoughness: .3 }), 'porcelain', { color: `{float n=fN(vB*30.)*.6+fN(vB*75.)*.4;float v=1.-smoothstep(0.,.022,abs(n-.5));diffuseColor.rgb*=(1.-.16*v)*(.9+.16*fN(vB*11.));}` }),
+  Champagne: () => METAL('#e0a550', .17), 'Pale gold': () => METAL('#f3d08a', .14), 'Antique bronze': () => METAL('#c98a4a', .2),
+  'Black enamel': () => LACQUER('#07080b'),
+  Satin: () => P('#0b0b0f', { roughness: .42, clearcoat: .35, clearcoatRoughness: .32, envMapIntensity: 1 }),
+  Cotton: () => shade(P('#e6e1d6', { roughness: .82, specularIntensity: .3, envMapIntensity: .6 }), 'shirt', { color: `{float pl=abs(fract(vB.x*70.+.5)-.5)*2.;diffuseColor.rgb*=mix(1.,.80+.24*smoothstep(.0,.35,pl),(1.-smoothstep(.040,.046,abs(vB.x)))*fFade(70.));diffuseColor.rgb*=1.+(fN(vB*vec3(1300.,1300.,1300.))-.5)*.12*fFade(800.);}` }),
+  Cuff: () => LEATHER('#0c0d10', 0, { roughness: .3 }), Kidskin: () => LEATHER('#0b0c0f', 0, { roughness: .32, clearcoatRoughness: .1 }),
+  // ズボン: 上着と同じ布の、炭色。中央の折り目(tailor.py)で面が変わって見える
+  Graphite: () => shade(P('#101114', { ...WOOL, sheenColor: new T.Color(.02, .02, .023) }), 'trouser', { color: TWILL, normal: TWILL_N }),
+  Umber: () => P('#8a5a40', { roughness: .42, clearcoat: .5, clearcoatRoughness: .25 }),
+  Espresso: () => LACQUER('#4a2110', { roughness: .3 }), Jet: () => LACQUER('#08090d', { metalness: .3, roughness: .2 }),
+  Oxblood: () => LACQUER('#7d0c16', { metalness: .25, roughness: .22 }), Garnet: () => P('#8f0c1a', { roughness: .06, clearcoat: 1, emissive: '#3a0006' }),
+  Porcelain: () => LACQUER('#ece6d8', { roughness: .34 }),
 }
+const ONE = new Set(['Graphite', 'Cuff', 'Kidskin', 'Cotton'])   // 閉じた形なので、表だけ描けばよい物
 const made = new Map(), once = (k, f) => { if (!made.has(k)) { const m = f(); m.name = k; made.set(k, m) } return made.get(k) }
 
 // 衣装の台帳から布の種類を決める
@@ -89,7 +93,7 @@ const hex = c => { const x = new T.Color(c); return `vec3(${[x.r, x.g, x.b].map(
 function gearPart(n, g, hand) {
   if (n === 'Kidskin' && hand) {
     const [l, r] = ['L', 'R'].map(s => armColor(n, s, g)); if (!l && !r) return
-    return once('Kidskin' + l + r, () => shade(P('#ffffff', { roughness: .5, clearcoat: .1, clearcoatRoughness: .5 }), 'glove' + l + r, { color: `diffuseColor.rgb*=(vB.x>0.?${hex(l || '#0f1013')}:${hex(r || '#0f1013')})*(.78+.44*fN(vB*vec3(26.,19.,26.)));`, normal: `{float h=fN(vB*340.)*.6+fN(vB*620.)*.4;normal=fBump(normal,-vViewPosition,h,.0011*fFade(520.));}` }))
+    return once('Kidskin' + l + r, () => shade(P('#ffffff', { roughness: .34, clearcoat: 1, clearcoatRoughness: .08 }), 'glove' + l + r, { color: `diffuseColor.rgb*=(vB.x>0.?${hex(l || '#0f1013')}:${hex(r || '#0f1013')});` }))
   }
   const c = n === 'Cotton' && armColor(n, 'R', g); if (!c) return
   return once('Cotton' + c, () => shade(P('#d9d2c4', { roughness: .9 }), 'shirt' + c, { color: `if(vB.z>.2)diffuseColor.rgb=${hex(c)};` }))
@@ -99,14 +103,42 @@ export function dress(root, cloth, color, tank, gear = {}) {
   root.traverse(o => {
     if (!o.isMesh) return
     const n = o.userData.mat ??= o.material.name
-    const m = n.startsWith('Dye') ? dye : gearPart(n, gear, o.parent?.name === 'Hands') || PART[n] && once(n, PART[n]); if (m) o.material = m
+    const m = n.startsWith('Dye') ? dye : gearPart(n, gear, o.parent?.name === 'Hands') || PART[n] && once(n, () => Object.assign(PART[n](), ONE.has(n) ? {} : { side: T.DoubleSide })); if (m) o.material = m   // 左右で裏返しに作られた部品(片方のえり・耳)も見えるように、両面を描く
   })
+}
+// 革のボタン留め(ひし形のふくらみ): 1ます分の傾きと溝の暗さを小さな表に計算しておき、画素では表を1回引くだけにする。
+// 式と寸法は armchair.py の tuft / back / arm と同じ。形の面の向きで光らせると折り目がぎざぎざになるので、傾きは必ずこの表から取る
+function tuftMap(n = 256) {
+  const f = (a, b) => { const s = q => Math.sqrt(Math.sin(Math.PI * q) ** 2 + .012) - .1, m = Math.max(s(a) * s(b), 0), r = (a - Math.round(a)) ** 2 + (b - Math.round(b)) ** 2, dip = Math.exp(-r / .0169); return [Math.sqrt(m + .02) - .141 - .45 * dip, Math.min(1, Math.max(0, .36 + .72 * m ** .3)) * (1 - .45 * dip)] }
+  const d = new Uint16Array(n * n * 4), h = T.DataUtils.toHalfFloat, e = .004
+  for (let j = 0, i = 0; j < n; j++) for (let k = 0; k < n; k++, i += 4) { const a = (k + .5) / n, b = (j + .5) / n; d[i] = h((f(a + e, b)[0] - f(a - e, b)[0]) / e / 2); d[i + 1] = h((f(a, b + e)[0] - f(a, b - e)[0]) / e / 2); d[i + 2] = h(f(a, b)[1]); d[i + 3] = h(1) }
+  const t = new T.DataTexture(d, n, n, T.RGBAFormat, T.HalfFloatType); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t
+}
+const tufted = m => {
+  const map = { value: tuftMap() }
+  m.onBeforeCompile = s => {
+    s.uniforms.tMap = map
+    // vT: 面の上の座標(ひし形の数で)、vE: 端での薄まり×高さ、vU / vV: 面の上の2つの向き(1ひし形あたり)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vT;varying vec3 vE,vU,vV;').replace('#include <begin_vertex>', `#include <begin_vertex>
+{vec3 p=position*1.5;vec2 c,d;vec3 U,V;float e=0.,k=0.;float part=color.a;c=d=vec2(1.);U=V=vec3(0.);
+ if(part<.25){float v=.5,h=.4;for(int i=0;i<4;i++){h=.335+.075*smoothstep(.25,.9,v);float u=clamp(p.x/h,-1.,1.);v=clamp((p.y-.46)/(.9-.075*pow(abs(u)+1e-4,2.2)),0.,1.);}
+  e=(1.-smoothstep(.84,1.,abs(p.x)/h))*(1.-smoothstep(.9,1.,v));c=vec2(p.x,p.y-.72);d=vec2(.135,.17);U=vec3(1.,0.,0.);V=vec3(0.,1.,0.);k=.030;}
+ else if(part<.75){float x=abs(p.x),S=p.y-.38;V=vec3(0.,1.,0.);if(p.y>.655||x>.36){float t=atan(p.y-.655,x-.403);S=.2754+.073*(3.14159265-t);V=vec3(sin(t)*sign(p.x),-cos(t),0.);}
+  e=(1.-smoothstep(.285,.325,p.z))*smoothstep(0.,.05,S)*(1.-smoothstep(.483,.542,S));c=vec2(p.z+.03,S-.24);d=vec2(.125,.150);U=vec3(0.,0.,1.);k=.020;}
+ vT=c/d;vE=vec3(e,part<.75?1.:0.,0.);vU=normalMatrix*U*k*e/d.x;vV=normalMatrix*V*k*e/d.y;}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMap;varying vec2 vT;varying vec3 vE,vU,vV;')
+      .replace('#include <color_fragment>', 'vec3 tu=texture2D(tMap,vec2(vT.x+vT.y,vT.x-vT.y)).xyz;diffuseColor.rgb*=vColor.rgb*(1.-(1.-tu.z)*vE.x);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vE.y>.5){vec3 g=(tu.x+tu.y)*vU+(tu.x-tu.y)*vV;normal=normalize(normal-g+dot(g,normal)*normal);}')
+      .replace('#include <clearcoat_normal_fragment_begin>', 'vec3 clearcoatNormal=normal;')
+  }
+  m.customProgramCacheKey = () => 'tuft'; return m
 }
 export function chairStyle(root) {
   root.traverse(o => {
     if (!o.isMesh) return
     const n = o.material.name
-    o.material = n === 'Leather' ? Object.assign(LEATHER('#092318', 0, { vertexColors: true, roughness: .5, clearcoat: .16, clearcoatRoughness: .46, envMapIntensity: .95 }), { name: n }) : n === 'Brass' ? METAL('#b9873f', .32) : P('#1d0f08', { roughness: .35, clearcoat: .6 })
+    o.material = n === 'Leather' ? Object.assign(tufted(P('#04271a', { vertexColors: true, roughness: .36, clearcoat: 1, clearcoatRoughness: .09, envMapIntensity: 1.1 })), { name: n }) : n === 'Brass' ? METAL('#d29a48', .18) : LACQUER('#0d0806')
+    o.renderOrder = 1   // 人のあとに描く(人に隠れる所の革を、描かずに済む)
     o.castShadow = o.receiveShadow = true
   })
 }

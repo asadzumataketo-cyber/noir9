@@ -6,6 +6,7 @@ import {stopAdmin} from './stopadmin.mjs'
 import {seasonView,seasonToken} from './season/link.mjs'
 import {winLight} from './season/gear.mjs'
 import {OPEN as TICKET} from './ticket/table.mjs'
+import {stock,lookKey,plain,readPortrait} from './mine.mjs'
 import {bootHome} from './boot.mjs'
 import {setup} from './table'
 import {bench,fakeSocket,startBench} from './bench.mjs'
@@ -78,7 +79,7 @@ $('settings').onclick=settings
 $('menu').onclick=()=>modal.open&&modal.classList.contains('side')?modal.close():tmenu()
 function send(cmd,n){if(socket?.readyState===1)socket.send(JSON.stringify({cmd,n,seq:s?.seq,no:s?.no}))}
 function leave(){
- leaving=true;stopSpin();dropStage();closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;dayGot=[];setTimeout(loadDaily,400);historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
+ leaving=true;stopSpin();dropStage();closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;dayGot=[];setTimeout(()=>{loadMe().then(loadDaily);loadSocial();loadSeason()},400);historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
 }
 function connect(message){
  modal.close();leaving=false;txt('msg','卓に接続中…')
@@ -129,28 +130,77 @@ $('emote').onclick=()=>{if($('stkbar'))return closeStk();if(!s?.emotes?.length)r
 $('lounge').onclick=()=>{location.href=window.NOIR_SERVER?'lounge.html':'/lounge'}
 // シーズンの入口。開催中だけ出す。届いた報酬があれば赤い点だけで知らせ、画面は勝手に開かない
 $('season').onclick=()=>{location.href=window.NOIR_SERVER?'season.html':'/season'}
-async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;$('season').hidden=false;$('season').firstChild.textContent='シーズン1'+(v.me?'　Lv.'+v.me.level:'');$('season').classList.toggle('new',!!v.me?.fresh.length)}catch{}}
-// 今日のチップ(毎日の課題3つ、daily.mjs)。終わるとその場で入るので、受け取るボタンはない。催促の印は付けず、進みの数だけ出す
+async function loadSeason(){try{let v=await seasonView();if(!v?.season||v.season.state==='soon')return $('season').hidden=true;entry('season',v.me?'Lv.'+v.me.level:'見てみる',v.me?.fresh?.length||0)}catch{}}
+// ホームの入口に添える一言と、赤い丸。丸は、今すぐ受け取れる物・返事を待っている物がある時だけ(n=その数)
+function entry(id,sub,n=0){let b=$(id);b.hidden=false;b.querySelector('small').textContent=sub;dot(b.querySelector('.dot'),n)}
+function dot(el,n){el.hidden=!n;el.textContent=n>9?'9+':n||''}
+// 毎日のボーナス: ログインの7日分と、今日のチップ(毎日の課題3つ)。どちらもサーバーが自動で入れる(daily.mjs)。「受け取る」は残高の「+5万」を合わせて、赤い丸を消すだけなので、押し忘れても、通信が切れても、減らない
 let today=null,dayGot=[]
 // 運営が止めたアカウント: 理由と問い合わせ先を見せる。退会はラウンジの画面でできる
 let halt=null
 function haltView(){dialog(stopHTML(halt)+'<button id="hbye">退会の手続きへ</button>');$('hbye').onclick=()=>$('lounge').onclick()}
+const homeDaily=(count=false)=>{let on=!!today?.on,wait=!!(on&&today.me&&today.bonus?.n&&!today.bonus.opened);$('daily').hidden=!on;if(on)entry('daily',!today.me?'登録で受け取れます':wait?'今日の分があります':'今日のチップ '+dayDone().length+'/'+today.tasks.length,wait?1:0);myChips(count);dayTimer()}
 async function loadDaily(){try{let t=seasonToken(),r=await fetch(server().http+'/api/daily',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});today=r.ok?await r.json():null;halt=r.status===403?(await r.json()).stopped||null:null;if(halt&&!s)haltView()}catch{today=null}
- let on=!!today?.on;$('daily').hidden=!on;if(on)$('daily').firstChild.textContent=dailyTxt();if($('tdaily')){$('tdaily').hidden=!on;if(on)txt('tdaily',dailyTxt())}return today}
+ let on=!!today?.on;homeDaily();if($('tdaily')){$('tdaily').hidden=!on;if(on)txt('tdaily',dailyTxt())}return today}
 const dayDone=()=>today.tasks.filter(t=>t.have>=t.need),dailyTxt=()=>'今日のチップ'+(today.me?'　'+dayDone().length+'/'+today.tasks.length:'')
-const DART={play5:'cards',win1:'chip',mode1:'owl'}
+const DART={play5:'cards',win1:'chip',mode1:'owl'},TNAME={COMMON:'コモン',RARE:'レア',EPIC:'エピック',LEGENDARY:'レジェンダリー',MYTHIC:'ミシック'}
+// 日付が変わったら、ホームを開いたままでも新しい日の分に替える
+let dayT=0;function dayTimer(){clearTimeout(dayT);if(today?.next)dayT=setTimeout(()=>{if(!document.hidden&&!s)loadMe().then(loadDaily).then(()=>{if(modal.open&&$('days'))dailyView(dayBack)})},Math.min(2**31-1,Math.max(1000,today.next-Date.now()+1500)))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!s&&today?.next&&Date.now()>=today.next)dayTimer()})
+let dayBack=null
 async function dailyView(back=null){
- if(!await loadDaily())return halt||dialog('<h2 data-en="DAILY">今日のチップ</h2><p>読み込めませんでした。時間をおいてください。</p>')
- let d=today,sum=d.tasks.reduce((a,t)=>a+t.chips,0)+d.login,got=(d.me?d.login:0)+dayDone().reduce((a,t)=>a+t.chips,0)
- dialog('<h2 data-en="DAILY">今日のチップ</h2><p class="dsum"><span>'+(d.me?'今日もらった分　<b>'+chips(got)+'</b> / '+chips(sum):'アカウントを作ると、1日に '+chips(sum)+'チップまでもらえます')+'</span><small>ログイン +'+chips(d.login)+(d.me?'　受け取り済み':'')+'</small></p>'
- +'<div class="dtasks">'+d.tasks.map(t=>{let ok=t.have>=t.need;return '<div class="dtask'+(ok?' ok':'')+'"><img src="art/home/'+(DART[t.key]||'chip')+'.webp" alt=""><b>'+esc(t.title)+'</b><small>'+esc(t.note)+'</small><i class="pips">'+Array.from({length:t.need},(_,i)=>'<u'+(i<t.have?' class="on"':'')+'></u>').join('')+'</i><strong>+'+chips(t.chips)+'</strong><em>'+(ok?'入りました':d.me?t.have+' / '+t.need:'')+'</em></div>'}).join('')+'</div>'
- +'<p><small>終わると、その場でチップが入ります。毎日0時に新しくなります。来ない日があっても、チップは減りません。'+(d.trial?'<br><b>お試し用</b>　チップは表示だけで、動きません。':'')+'</small></p>'+(d.me?'':'<button id="dacc" class="gold">ラウンジでアカウントを作る</button>')+(back?'<button id="dback">大会の一覧へ</button>':''))
+ dayBack=back;if(!await loadDaily())return halt||dialog('<h2 data-en="BONUS">毎日のボーナス</h2><p>読み込めませんでした。時間をおいてください。</p>')
+ dailyShow()
+}
+function dailyShow(){
+ let d=today,b=d.bonus,back=dayBack
+ const day=x=>'<div class="day '+(x.state||'')+(x.today?' today':'')+'"><em>'+(x.month?x.month+'月 ':'')+x.n+'日目'+(x.today?'・今日':'')+'</em><span class="dp"></span><strong>'+chips(x.chips)+'</strong><span class="dt">'+(x.ticket?'<img src="art/ticket/'+esc(x.ticket)+'.webp" alt=""><small>くじ・'+TNAME[x.ticket]+'</small>':'')+'</span>'+(x.state==='now'?'<button id="dget" class="gold">受け取る</button>':'<i>'+(x.state==='done'?'受け取り済み':x.state==='next'?'あした':'')+'</i>')+'</div>'
+ dialog('<h2 data-en="BONUS">毎日のボーナス</h2><div class="days" id="days">'+b.days.map(day).join('')+'</div>'
+ +'<div class="dtasks"><b>今日の<br>チップ</b>'+d.tasks.map(t=>{let ok=t.have>=t.need;return '<div class="dtask'+(ok?' ok':'')+'" title="'+esc(t.note)+'"><img src="art/home/'+(DART[t.key]||'chip')+'.webp" alt=""><span><b>'+esc(t.title)+'</b><i class="pips">'+Array.from({length:t.need},(_,i)=>'<u'+(i<t.have?' class="on"':'')+'></u>').join('')+'</i></span><strong>+'+chips(t.chips)+'</strong><em>'+(ok?'入りました':d.me?t.have+' / '+t.need:'')+'</em></div>'}).join('')+'</div>'
+ +'<p class="dnote"><small id="dmsg" role="status">'+(!d.me?'アカウントを作ると受け取れます。':d.trial?'<b>お試し用</b>　チップは表示だけで、動きません。':'その月にログインした日数で進みます。休んでも減りません。押し忘れても、チップは入ります。')+'</small>'+(d.me?'':'<button id="dacc" class="gold">ラウンジでアカウントを作る</button>')+(back?'<button id="dback">大会の一覧へ</button>':'')+'</p>')
+ modal.classList.add('bonus')
  if($('dacc'))$('dacc').onclick=()=>$('lounge').onclick();if(back)$('dback').onclick=()=>{modal.close();back()}
+ if($('dget'))$('dget').onclick=dailyGet
+}
+modal.addEventListener('close',()=>modal.classList.remove('bonus'))
+async function dailyGet(){
+ let b=$('dget'),was=today.bonus;b.disabled=true
+ try{let r=await fetch(server().http+'/api/daily/open',{method:'POST',cache:'no-store',signal:AbortSignal.timeout?.(12000),headers:{Authorization:'Bearer '+seasonToken(),'Content-Type':'application/json'},body:JSON.stringify({day:was.day})});if(!r.ok)throw 0
+  today=await r.json()
+ }catch{if($('dget')){$('dget').disabled=false;txt('dmsg','通信できませんでした。チップは消えません。もう一度押してください。')}return}
+ if(today.stale){await loadMe();if(modal.open&&$('days')){dailyShow();txt('dmsg','日付が変わりました。今日の分をどうぞ。')}return homeDaily()}
+ haptic('medium');sfx('chip')
+ if(modal.open&&$('days'))dailyShow()
+ homeDaily(true);if(TICKET)loadTicket()
 }
 $('daily').onclick=()=>dailyView()
 // くじのチケット(ticket/)。閉じている間は、ボタンも作らず、サーバーにも聞かない
+$('ticket').onclick=()=>{location.href=window.NOIR_SERVER?'ticket.html':'/ticket'}
 async function loadTicket(){try{let t=seasonToken(),r=await fetch(server().http+'/api/ticket',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}});if(!r.ok)return
- let v=await r.json(),n=v.me?Object.values(v.me.left).reduce((a,x)=>a+x,0):0,b=$('ticket');if(!b){b=document.createElement('button');b.id='ticket';b.onclick=()=>{location.href=window.NOIR_SERVER?'ticket.html':'/ticket'};$('season').after(b)}b.innerHTML='<span>チケット'+(n?'<i>　'+n+'枚</i>':'')+'</span>'}catch{}}
+ let v=await r.json(),n=v.me?Object.values(v.me.left).reduce((a,x)=>a+x,0):0;entry('ticket',n?n+'枚持っています':'中身と確率を見る',n)}catch{}}
+// 自分の札と姿。前に見た物をすぐ出して、サーバーの返事で直す。ラウンジで撮った姿があればそれ、なければ仮面×衣装の絵
+let mine=null,meURL=''
+try{mine=JSON.parse(localStorage.noirMine||'null')}catch{}
+async function showMe(){
+ let m=localStorage.noirToken&&mine||{name:'ゲスト',mask:'jackal'},src=stock(m.mask,m.outfit),shot=m.key&&!m.plain?await readPortrait():null
+ txt('mename',m.name);$('meface').style.backgroundImage='url(art/home/lg-mask-'+m.mask+'.webp)'
+ if(shot?.blob&&shot.key===m.key){let u=URL.createObjectURL(shot.blob);src=u;if(meURL)URL.revokeObjectURL(meURL);meURL=u}
+ let f=$('mefig');f.onerror=()=>{f.onerror=()=>{f.hidden=true};f.src=stock('jackal')};if(f.getAttribute('src')!==src)f.src=src;f.hidden=false;myChips()
+}
+// 残高。今日の分をまだ開けていない間は「20万 +5万」と分けて見せ、「受け取る」で1つに合わせる(合計は同じ)
+let chipsT=0
+function myChips(count=false){
+ let e=$('mechips'),p=$('meplus');cancelAnimationFrame(chipsT)
+ if(!localStorage.noirToken||mine?.chips==null){e.textContent='2,000';p.hidden=true;return}
+ let all=mine.chips,held=today?.me&&!today.trial&&today.bonus?.n&&!today.bonus.opened?Math.min(all,today.bonus.chips):0
+ p.hidden=!held;p.textContent='+'+chips(held);if(!count||simple){e.textContent=chips(all-held);return}
+ let from=Math.max(0,all-today.bonus.chips),t0=performance.now(),step=t=>{let k=Math.min(1,(t-t0)/700);e.textContent=chips(Math.round(from+(all-from)*(1-(1-k)**3)));if(k<1)chipsT=requestAnimationFrame(step)};step(t0)
+}
+async function loadMe(){let t=localStorage.noirToken;if(t)try{let r=await fetch(server().http+'/api/me',{cache:'no-store',headers:{Authorization:'Bearer '+t}});if(r.ok&&t===localStorage.noirToken){let m=await r.json();mine={name:m.name,mask:m.mask,outfit:m.equipment.outfit,key:lookKey(m.equipment,m.avatar),plain:plain(m.equipment,m.avatar),chips:m.wallet.chips};localStorage.noirMine=JSON.stringify(mine)}else if(r.status===401)mine=null}catch{}return showMe()}
+// 届いた申請と招待の数。交流の画面を閉じたら数え直す
+async function loadSocial(){let n=0,t=localStorage.noirToken;if(t)try{let r=await fetch(server().http+'/api/profile/me',{cache:'no-store',headers:{Authorization:'Bearer '+t}});if(r.ok){let v=await r.json();n=v.friends.filter(x=>x.kind==='received').length+v.invites.length}}catch{}dot($('socdot'),n)}
+$('mecard').onclick=()=>$('lounge').onclick()
+showMe();loadMe();loadSocial()
 loadSeason().then(loadDaily).then(()=>TICKET&&loadTicket())   // お試し用の合言葉はシーズンが作るので、そのあとに読む
 $('create').onclick=()=>connect({cmd:'create'})
 // 大会(トーナメント)。一覧に載るのは NOIR 9 が開く大会だけ。遊ぶ人が作れるのは、招待コードの友達戦とAI練習(どちらも賞金なし)
@@ -310,7 +360,7 @@ function join(code=''){
 }
 $('join').onclick=()=>join()
 import { openClub, inviteButtons, installInviteLinks } from './social/panel.mjs'
-$('socialHub').onclick=()=>openClub({join})
+$('socialHub').onclick=()=>{openClub({join});[...document.querySelectorAll('[data-noir-club]')].pop()?.shadowRoot.querySelector('dialog').addEventListener('close',()=>{loadSocial();loadMe()})}
 const canOpenInvite=()=>!s&&!sessionStorage.seat&&!modal.open&&!document.querySelector('[data-noir-club]')?.shadowRoot?.querySelector('dialog[open]')
 installInviteLinks(code=>{if(canOpenInvite())join(code)},tag=>{if(canOpenInvite())openClub({join,tag})})
 $('invite').onclick=()=>{
@@ -529,6 +579,7 @@ function draw(v){
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
  let wins=potResults(v),winner=wins[0]?.seats[0]
  $('seats').replaceChildren()
+ const seatMasks=masksOf(v)
  for(let i=1;i<9;i++){
  let [x,y]=coords[i],p=v.seats.find(p=>p.seat===(i+v.me)%9),o=document.createElement('div')
  o.className='seat '+(!p?'blank':p.seat===v.turn?'on':p.fold||!p.online?'off':'')
@@ -538,8 +589,8 @@ function draw(v){
  let h=p.active&&!p.fold?'<div class="mini">'+(p.cards?p.cards.map(c=>'<span data-card="'+c+'" class="'+('♥♦'.includes(c[1])?'red':'')+'">'+c.replace('T','10')+'</span>').join(''):'<span class="hide">♠</span><span class="hide">♠</span>')+'</div>':''
  // 装備の飾り: アイコンフレームの色(枠)と、枠を着けた人の丸い絵、ネームプレートの色、称号、エモートの吹き出し
  if(p.deco?.frame)o.style.borderColor=p.deco.frame;if(p.deco?.plate?.[0])o.style.background=p.deco.plate[0]+'f2';if(p.deco?.plate?.[1])o.style.color=p.deco.plate[1]
- if(p.deco?.title)o.title=p.deco.title;if(p.deco?.ring)o.classList.add('framed')
- o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.deco?.ring?ringed(p):'')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
+ if(p.deco?.title)o.title=p.deco.title;o.classList.add('framed')
+ o.innerHTML=bubble(p.emote)+h+(v.button===p.seat?'Ⓓ ':'')+(p.deco?.ring?ringed(p):'<span class="pf"><i style="background-image:url(art/home/lg-mask-'+(seatMasks.get(p.seat)?.mask||'horse')+'.webp)"></i></span>')+'<span class="nm">'+esc(p.name)+'</span>'+(p.bot||p.ai?'<i class="aitag" title="AIのプレイヤー">AI</i>':'')+(p.deco?.title?'<small class="ttl">'+esc(p.deco.title)+'</small>':'')+'<b>'+fmt(p.cash)+'</b><em>'+(p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.label+(p.bet&&!p.fold?' '+p.bet:''))+'</em>'
  }
  $('seats').append(o)
  }
@@ -596,6 +647,11 @@ function draw(v){
  let role=winner?.rank
  $('banner').innerHTML='<b>'+(v.runout?(v.squeeze?'RIVER…':'ALL IN'):end?((role==='ロイヤルフラッシュ'?'♛ ':'')+(role?(wins[0].tie?'引き分け　':'')+role:'フォールド決着')):t?.over?'TOURNAMENT OVER':t?.onBreak?'BREAK':v.phase==='wait'?(t&&!t.started?'TOURNAMENT':'WAITING FOR PLAYERS'):turn?turn.name+' の番':'')+'</b><span id="time"></span>'
  $('banner').classList.toggle('mine',!!mine&&!end&&!v.runout)   // 自分の番は下の帯に出すので、ここには出さない
+ // プロ中継風ライブ・アクション履歴 HUD (最新 3 手 + ストリート表示。シンプルモードでは非表示)
+ {let feed=$('noir-feed');if(!feed){feed=document.createElement('div');feed.id='noir-feed';feed.style.cssText='position:absolute;z-index:18;left:12px;top:52px;max-width:min(220px,42vw);pointer-events:none;font:500 11px/1.45 var(--n-ja,sans-serif);color:rgba(255,248,232,.86);background:rgba(10,12,15,.52);backdrop-filter:blur(6px);border:1px solid rgba(212,175,98,.24);border-radius:8px;padding:6px 9px;transition:opacity .25s';$('game').append(feed)}
+ let logs=v.logs?.slice(-3)||[],st=end?'SHOWDOWN':v.board?.length===5?'RIVER':v.board?.length===4?'TURN':v.board?.length===3?'FLOP':'PREFLOP'
+ feed.hidden=simple||!logs.length||v.phase==='wait'
+ if(!feed.hidden)feed.innerHTML='<div style="font:700 10px/1.2 Georgia,serif;letter-spacing:.12em;color:#e6c273;margin-bottom:3px">'+st+' · HAND #'+v.no+'</div>'+logs.map((l,i)=>'<div style="opacity:'+(i===logs.length-1?1:.62)+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(l)+'</div>').join('')}
  // 練習モードの目安(AIが同じ場面でどうするか)。対人戦ではサーバーが送らない
  if(mine&&t?.guide&&opts.guide!==false){let g=t.guide,pc=x=>Math.round(x*100)+'%';txt('street','目安: '+g.action+'　勝率 約'+pc(g.eq)+(g.need?'　必要 '+pc(g.need)+(g.bf>1.05?'(チップだけなら '+pc(g.chip)+'、BF '+g.bf.toFixed(2)+')':''):''))}
  if(end&&wins.length)txt('street',winnersText(wins))

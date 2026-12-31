@@ -17,7 +17,7 @@ const EYE_FIT = { horse: [.125, .165], jackal: [.105, .148], owl: [.112, .148], 
 // くつろいだ座り方。左手はひじ掛けの上、右手はひざの上に置く(手首の位置 m: 横、高さ、前後。ひじの向き)
 const REST = { Left: { at: [.345, .762, .205], pole: [.5, -.5, -.8], hand: -.10, tilt: 0 }, Right: { at: [-.165, .676, .215], pole: [-.75, -.25, -.6], hand: .12, tilt: 0 } }
 // 背もたれに寄りかかる角度(前後、左右のひねり、かしげ)。頭は首で起こして前を見る
-const LEAN = { Spine: [-.085, 0, .012], Spine1: [-.045, .03, .012], Spine2: [.03, .03, -.02], Neck: [.05, -.03, -.01], Head: [.04, -.02, .035], LeftShoulder: [0, 0, -.09], RightShoulder: [0, 0, .12] }
+const LEAN = { Spine: [-.105, 0, .022], Spine1: [-.024, .042, .012], Spine2: [.045, .036, -.012], Neck: [.05, -.03, -.01], Head: [.04, -.02, .035], LeftShoulder: [0, -.061, -.076], RightShoulder: [0, .108, .138] }
 // 脚: 右足を少し前へ、左足を少し引いて外へ開く [すね(前後), もも(横)]
 const LEGS = { Left: [-.02, .10], Right: [-.16, -.07] }
 
@@ -120,6 +120,16 @@ export class RigAvatar extends Extras {
     for (const k in LEGS) { const [fold, out] = LEGS[k]; this.lean(B[`mixamorig${k}UpLeg`], [0, out, 0], w); this.lean(B[`mixamorig${k}Leg`], [fold, 0, 0], w); this.lean(B[`mixamorig${k}Foot`], [-fold, 0, 0], w) }
     this.rig.root.updateMatrixWorld(true)
     for (const side of ['Left', 'Right']) this.arm(B['mixamorig' + side + 'Arm'], B['mixamorig' + side + 'ForeArm'], B['mixamorig' + side + 'Hand'], REST[side], w)
+    // Fingers relax progressively over the armrest and knee. update() restores the
+    // unposed quaternions before each frame, including the start of an emote.
+    for (const side of ['Left','Right']) {
+      const sign = side === 'Left' ? 1 : -1
+      for (const [j,name] of ['Index','Middle','Ring','Pinky'].entries()) {
+        const bend = (side === 'Left' ? .084 : .052) * (.7 + j*.41)
+        for (let i=1;i<=3;i++) this.lean(B['mixamorig'+side+'Hand'+name+i],
+          [bend*[0,1,.8,.4][i], i===1 ? sign*[.035,.01,-.012,-.045][j] : 0, 0], w)
+      }
+    }
   }
   // 肩・ひじの2つの骨を曲げて、手首をひじ掛けの上へ運ぶ(手の向きは、水平と腕なりの間)
   arm(a, f, h, rest, w) {

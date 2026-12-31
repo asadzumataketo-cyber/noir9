@@ -27,10 +27,10 @@ export class StillLife {
     this.made = true; this.chipMats = []
     const g = this.g, add = (m, p = [0, 0, 0], r = [0, 0, 0]) => { m.position.set(...p); m.rotation.set(...r); m.castShadow = m.receiveShadow = true; g.add(m); return m }
     const lathe = (pts, m) => new T.Mesh(new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), 128), m), arc = (cx, cy, r, a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + Math.cos(t) * r, cy + Math.sin(t) * r] })
-    // 盆: 布、金の細い線、革の丸い縁、真鍮の輪
+    // 盆: 布、金の細い線、漆の丸い縁、真鍮の輪
     this.felt = add(new T.Mesh(new T.CircleGeometry(.152, 96), FELT(this.feltColor = '#07301f')), [0, 0, 0], [-Math.PI / 2, 0, 0])
     const line = add(new T.Mesh(new T.RingGeometry(.1285, .1300, 128), METAL('#c9a052', .4)), [0, .0002, 0], [-Math.PI / 2, 0, 0]); line.castShadow = false
-    add(lathe([[.146, -.004], ...arc(.163, .001, .0145, Math.PI, 0, 20), [.177, -.02]].reverse(), new T.MeshPhysicalMaterial({ color: '#160b06', roughness: .38, clearcoat: .7, clearcoatRoughness: .25, side: T.DoubleSide })))
+    add(lathe([[.146, -.004], ...arc(.163, .001, .0145, Math.PI, 0, 20), [.177, -.02]].reverse(), new T.MeshPhysicalMaterial({ color: '#07080a', roughness: .2, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.4, side: T.DoubleSide })))
     add(lathe(arc(.1775, -.004, .0035, -Math.PI / 2, Math.PI * 1.5, 20), METAL('#c08a3e', .25)))
     add(lathe([[.10, -.034], [.172, -.03], [.176, -.006]], METAL('#7a5426', .4)))
     for (const o of g.children) o.userData.base = true
@@ -38,7 +38,7 @@ export class StillLife {
     const R = .0195, H = .0033, b = .00035
     const side = new T.LatheGeometry([[R - b, 0], [R, b], [R, H - b], [R - b, H]].map(([x, y]) => new T.Vector2(x, y)), 64), top = new T.CircleGeometry(R - b, 64)
     const pile = (d, n, x, z) => {
-      const tm = new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-' + d + '-top-hd.webp'), roughness: .5, sheen: .15 }), rm = new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-' + d + '-rim-hd.webp'), roughness: .55 })
+      const tm = new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/chip-' + d + '-top-hd.webp'), roughness: .42, clearcoat: .5, clearcoatRoughness: .2 }), rm = new T.MeshStandardMaterial({ map: tex(this.base + 'art/chip-' + d + '-rim-hd.webp'), roughness: .55 })
       this.chipMats.push([tm, this.base + 'art/chip-' + d + '-top-hd.webp', 'top'], [rm, this.base + 'art/chip-' + d + '-rim-hd.webp', 'rim'])
       for (let i = 0; i < n; i++) {
         const k = Math.sin(i * 12.9 + d) * 43758.5, f = k - Math.floor(k), c = new T.Group(), s = new T.Mesh(side, rm), t = new T.Mesh(top, tm)
@@ -52,7 +52,7 @@ export class StillLife {
     const card = (face, x, y, z, ry) => {
       const w = .063, h = .088, r = .0032, sh = new T.Shape(); sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.absarc(w / 2 - r, -h / 2 + r, r, -Math.PI / 2, 0); sh.lineTo(w / 2, h / 2 - r); sh.absarc(w / 2 - r, h / 2 - r, r, 0, Math.PI / 2); sh.lineTo(-w / 2 + r, h / 2); sh.absarc(-w / 2 + r, h / 2 - r, r, Math.PI / 2, Math.PI); sh.lineTo(-w / 2, -h / 2 + r); sh.absarc(-w / 2 + r, -h / 2 + r, r, Math.PI, Math.PI * 1.5)
       const e = new T.ExtrudeGeometry(sh, { depth: .0005, bevelEnabled: false, curveSegments: 8 }), u = e.attributes.uv, p = e.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5)
-      const m = new T.Mesh(e, [new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/cards/' + face + '.webp'), roughness: .42, clearcoat: .25, clearcoatRoughness: .45 }), new T.MeshStandardMaterial({ color: '#d9d2c2', roughness: .8 })]); m.userData.kind = 'cards'; return add(m, [x, y, z], [-Math.PI / 2, 0, ry])
+      const m = new T.Mesh(e, [new T.MeshPhysicalMaterial({ map: tex(this.base + 'art/cards/' + face + '.webp'), roughness: .36, clearcoat: .8, clearcoatRoughness: .12 }), new T.MeshStandardMaterial({ color: '#d9d2c2', roughness: .8 })]); m.userData.kind = 'cards'; return add(m, [x, y, z], [-Math.PI / 2, 0, ry])
     }
     this.cards = [card('back', .078, .0003, .018, -.62), card('As', -.026, .0008, .052, .16), card('Kh', .024, .0016, .050, -.12)]
   }

@@ -15,7 +15,12 @@ const along = t => t <= 0 ? 0 : t < MUCK.lead ? t * t / MUCK.lead / 2
 const height = t => {
   if (t <= 0) return base
   if (t < MUCK.lead) { const u = t / MUCK.lead, m = MUCK.vy * MUCK.lead; return base + (MUCK.y0 - base) * (3 * u * u - 2 * u ** 3) + m * (u ** 3 - u * u) }
-  t -= MUCK.lead; return t < TF ? MUCK.y0 + MUCK.vy * t - MUCK.geff * t * t / 2 : base
+  t -= MUCK.lead
+  if (t >= TF) return base
+  const raw = MUCK.y0 + MUCK.vy * t - MUCK.geff * t * t / 2
+  // 着地直前の地面効果エアクッション: フェルトすれすれでわずかに減速し、ふわりと吸い付く
+  const u = t / TF, flare = u > 0.65 ? Math.sin((u - 0.65) / 0.35 * Math.PI) * 1.15 : 0
+  return Math.max(base, raw + flare)
 }
 // from は2枚の手札の中心、to は捨て札置き場。yaw は手札の向き
 // floor は止まった所の高さ(捨て札の山の上に乗せるとき。mm)

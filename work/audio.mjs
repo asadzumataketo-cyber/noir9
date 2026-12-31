@@ -124,6 +124,53 @@ export function sfxAt(name, delay = 0, gain = 1, pan = 0, rate = 1) {
   if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); out = p }
   s.connect(g); out.connect(sfxGain); s.start(ctx.currentTime + delay)
 }
+// WSOP 10g Paulson クレイチップ・フェルト着地・プラスチック札の物理連動シンセ音 (衝突速度・左右パン連動)
+let noiseBuf = null
+function getNoise() {
+  if (noiseBuf || !ctx) return noiseBuf
+  const len = Math.floor(ctx.sampleRate * 0.08), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35))
+  return (noiseBuf = b)
+}
+const lastClay = {chip: 0, tick: 0, felt: 0, card: 0}
+export function clayHit(type = 'chip', intensity = 0.6, pan = 0, delay = 0, rate = 1) {
+  if (!ctx || !sfxOn()) return
+  const nowMs = performance.now() + delay * 1000
+  if (nowMs - (lastClay[type] || 0) < (type === 'tick' ? 14 : 18)) return
+  lastClay[type] = nowMs
+  const t = ctx.currentTime + Math.max(0, delay), vol = Math.max(0.03, Math.min(0.95, intensity))
+  let dst = sfxGain
+  if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-0.9, Math.min(0.9, pan)); p.connect(sfxGain); dst = p }
+  if (type === 'felt') {
+    // 10g クレイが厚手フェルト＋下地フォームに沈み込む低音 thud
+    const o = ctx.createOscillator(), g = ctx.createGain()
+    o.type = 'triangle'; o.frequency.setValueAtTime((148 + Math.random() * 28) * rate, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.042)
+    g.gain.setValueAtTime(vol * 0.42, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.048)
+    o.connect(g); g.connect(dst); o.start(t); o.stop(t + 0.052)
+    const nb = getNoise(); if (nb) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), ng = ctx.createGain(); s.buffer = nb; f.type = 'bandpass'; f.frequency.value = 920 * rate; f.Q.value = 1.4; ng.gain.setValueAtTime(vol * 0.16, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.028); s.connect(f); f.connect(ng); ng.connect(dst); s.start(t) }
+    return
+  }
+  if (type === 'card') {
+    // 1.75g プラスチック札のスピードクロス接地＋軽い滑走音
+    const nb = getNoise(); if (!nb) return
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), ng = ctx.createGain()
+    s.buffer = nb; f.type = 'bandpass'; f.frequency.value = 2100 * rate; f.Q.value = 1.8
+    ng.gain.setValueAtTime(vol * 0.22, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045)
+    s.connect(f); f.connect(ng); ng.connect(dst); s.start(t)
+    return
+  }
+  // Paulson 圧縮クレイ特有の乾いた 2 重共振 (chip: 2.35kHz + 4.15kHz / tick: 高域エッジ接触 3.25kHz + 5.2kHz)
+  const modes = type === 'tick'
+    ? [[3250, 0.34, 0.015], [5200, 0.24, 0.011]]
+    : [[2350, 0.42, 0.027], [4150, 0.30, 0.018], ...(vol > 0.55 ? [[6400, 0.14, 0.012], [690, 0.18, 0.024]] : [])]
+  for (const [freq, amp, dec] of modes) {
+    const o = ctx.createOscillator(), g = ctx.createGain()
+    o.type = 'sine'; const f0 = freq * rate * (0.96 + Math.random() * 0.08)
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.87, t + dec)
+    g.gain.setValueAtTime(vol * amp, t); g.gain.exponentialRampToValueAtTime(0.001, t + dec)
+    o.connect(g); g.connect(dst); o.start(t); o.stop(t + dec + 0.005)
+  }
+}
 // 演出の音(geki)を、効果音と同じ通り道(音量・消音)につなぐための口。最初のタップの前は null
 export const bus = () => unlocked && ctx ? {ctx, out: sfxGain} : null
 // ショーダウンの演出用: BGM をこもらせる(ローパス)、低い鼓動

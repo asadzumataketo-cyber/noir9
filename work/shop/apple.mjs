@@ -24,10 +24,10 @@ export function verifyJws(jws, { root = APPLE_ROOT_G3, now = Date.now() } = {}) 
   return body
 }
 
-// Apple でサインインの確かめ。公開鍵は1日覚えておき、知らない鍵の番号が来たら取り直す
-const JWKS = 'https://appleid.apple.com/auth/keys'
-export class AppleId {
-  constructor({ aud, load = () => fetch(JWKS, { signal: AbortSignal.timeout(8000) }).then(r => r.json()) }) { Object.assign(this, { aud, load, keys: new Map(), at: 0 }) }
+// サインインの確かめ(Apple と Google で共通の形)。公開鍵は1日覚えておき、知らない鍵の番号が来たら取り直す
+// aud: 受け付ける宛先(1つでも、並びでもよい)。iss: 出した所。jwks: 公開鍵の置き場所
+export class IdToken {
+  constructor({ aud, iss, jwks, load = () => fetch(jwks, { signal: AbortSignal.timeout(8000) }).then(r => r.json()) }) { Object.assign(this, { aud: [].concat(aud), iss: [].concat(iss), load, keys: new Map(), at: 0 }) }
   async key(kid) {
     if (!this.keys.has(kid) && Date.now() - this.at > 60000 || Date.now() - this.at > 864e5) { const j = await this.load(); this.keys = new Map(j.keys.map(k => [k.kid, createPublicKey({ key: k, format: 'jwk' })])); this.at = Date.now() }
     return this.keys.get(kid)
@@ -38,9 +38,12 @@ export class AppleId {
     const [h, p, s] = token.split('.'), head = json(h), k = head.alg === 'RS256' && await this.key(head.kid); if (!k || !s) throw Error('鍵が違う')
     if (!verify('sha256', Buffer.from(h + '.' + p), k, b64(s))) throw Error('署名が合わない')
     const b = json(p)
-    if (b.iss !== 'https://appleid.apple.com' || b.aud !== this.aud) throw Error('このアプリ向けではない')
+    if (!this.iss.includes(b.iss) || !this.aud.includes(b.aud)) throw Error('このアプリ向けではない')
     if (b.exp * 1000 < now || b.iat * 1000 > now + 300e3) throw Error('期限が切れている')
     if (typeof nonce !== 'string' || nonce.length < 16 || b.nonce !== createHash('sha256').update(nonce).digest('hex') && b.nonce !== nonce) throw Error('合言葉が違う')
     if (typeof b.sub !== 'string' || !b.sub) throw Error('番号がない'); return b.sub
   }
+}
+export class AppleId extends IdToken {
+  constructor(o) { super({ iss: 'https://appleid.apple.com', jwks: 'https://appleid.apple.com/auth/keys', ...o }) }
 }

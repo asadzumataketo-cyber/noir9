@@ -239,6 +239,13 @@ create index if not exists tourney_entries_player on tourney_entries(player_id, 
 `],
   // 種類ごとの1日の回数のため、どの種類の大会かも残す
   ['007_tourney_entries_kind', `alter table tourney_entries add column if not exists kind text not null default '';`],
+  // 毎日のボーナスの画面で、今日の分を見た印(daily.mjs)。1人1行。チップの記録(wallet_transactions)とは別で、チップは動かさない
+  ['009_daily_opened', `
+create table if not exists daily_opened (
+  player_id bigint primary key references players(id),
+  day text not null                -- 'YYYY-MM-DD'(日本時間)
+);
+`],
   ['100_profiles', `
 create table if not exists social_profiles (
  player_id bigint primary key references players(id), tag text unique not null,
@@ -283,5 +290,19 @@ create table if not exists account_stops (
   created_at timestamptz not null default now()
 );
 create index if not exists account_stops_player on account_stops(player_id, id);
+`],
+  // メールで届く6桁の番号(account/identity.mjs)。表を足すだけ。メールの住所も番号も、そのままは残さない
+  ['105_email_codes', `
+create table if not exists email_codes (
+ flow_hash text primary key,      -- 番号を頼んだ端末だけが持つ合言葉のハッシュ
+ subject text not null,           -- メールの住所のハッシュ(player_identities.subject と同じ形)
+ code_hash text not null,         -- 合言葉と番号を合わせたハッシュ
+ player_id bigint references players(id),   -- 今のアカウントに付ける時だけ。その人しか使えない
+ tries int not null default 0,
+ created_at timestamptz not null default now(),
+ expires_at timestamptz not null,
+ used_at timestamptz
+);
+create index if not exists email_codes_subject on email_codes(subject, created_at);
 `],
 ]

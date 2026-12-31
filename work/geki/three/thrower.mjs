@@ -6,7 +6,7 @@
 import * as T from 'three'
 import {CARD, CHIP, DEG} from '../core/const.mjs'
 import {clamp, lerp, smooth} from '../core/math.mjs'
-import {aimAt, fly, place, PROFILES} from '../core/flight.mjs'
+import {aimAt, fly, place, PROFILES, profileOf} from '../core/flight.mjs'
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1)
 const rot = (axis, deg) => Q().setFromAxisAngle(axis, deg * DEG), basis = (x, y, z) => Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z))
 const PRE = 'mixamorig', FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'], RIGHT = ['RightArm', 'RightForeArm', 'RightHand'], LEFT = ['LeftArm', 'LeftForeArm', 'LeftHand'], SPINE = ['Spine1', 'Spine2', 'Neck', 'Head']
@@ -85,15 +85,52 @@ export class Thrower {
       return {t: k.t, turn: k.turn + a / DEG * 0.25, lean: k.lean, q: RIGHT.map(n => this.b[n].quaternion.clone()), far}
     })
   }
-  swing(kind, M) {
+  swing(kind, M, style = null) {
     // p 手首の場所、h 手の向き(0 = 正面、正 = 内側へ)、nose・bank 物の傾き、turn・lean 上半身、a 狙いの向きをどれだけ足すか
-    return kind === 'card' ? [
-      {t: 0, p: [-0.17, 0.90, 0.33], h: 35, nose: 4, bank: 0, turn: 0, lean: 0}, {t: M.wind, p: [-0.035, 0.935, 0.265], h: 88, nose: 2, bank: 4, turn: 13, lean: -2, a: 0.3},
-      {t: M.pre, p: [-0.055, 0.915, 0.315], h: 72, nose: 4, bank: 2, turn: 2, lean: 5, a: 0.6}, {t: M.release, p: [-0.165, 0.905, 0.405], h: 12, nose: 6, bank: 0, turn: -7, lean: 9, a: 1},
-      {t: M.follow, p: [-0.265, 0.905, 0.385], h: -26, nose: -4, bank: -6, turn: -12, lean: 9, a: 1}, {t: M.settle, p: [-0.27, 0.885, 0.37], h: -15, nose: -10, bank: -4, turn: -8, lean: 5, a: 0.7}]
-      : [{t: 0, p: [-0.17, 0.935, 0.33], h: 8, nose: 0, bank: 0, turn: 0, lean: 0}, {t: M.wind, p: [-0.155, 0.975, 0.265], h: 14, nose: -26, bank: 0, turn: 7, lean: -3, a: 0.4},
-        {t: M.pre, p: [-0.165, 0.935, 0.335], h: 10, nose: -20, bank: 0, turn: 0, lean: 4, a: 0.8}, {t: M.release, p: [-0.17, 0.95, 0.405], h: 2, nose: 10, bank: 0, turn: -5, lean: 8, a: 1},
-        {t: M.follow, p: [-0.172, 0.975, 0.42], h: -4, nose: 42, bank: 0, turn: -8, lean: 9, a: 1}, {t: M.settle, p: [-0.18, 0.93, 0.40], h: 0, nose: 12, bank: 0, turn: -5, lean: 5, a: 0.7}]
+    if (kind === 'card') {
+      if (style === 'slide') return [ // 低い位置からスッと滑らせるクールなスライド投げ
+        {t: 0, p: [-0.17, 0.87, 0.33], h: 24, nose: 2, bank: 0, turn: 0, lean: 2},
+        {t: M.wind, p: [-0.10, 0.865, 0.28], h: 52, nose: 1, bank: 2, turn: 7, lean: 2, a: 0.3},
+        {t: M.pre, p: [-0.12, 0.86, 0.34], h: 36, nose: 2, bank: 1, turn: 1, lean: 5, a: 0.7},
+        {t: M.release, p: [-0.175, 0.855, 0.43], h: 6, nose: 2, bank: 0, turn: -4, lean: 8, a: 1},
+        {t: M.follow, p: [-0.215, 0.86, 0.445], h: -12, nose: -2, bank: -2, turn: -6, lean: 8, a: 1},
+        {t: M.settle, p: [-0.22, 0.865, 0.40], h: -6, nose: -4, bank: -1, turn: -4, lean: 4, a: 0.7},
+      ]
+      if (style === 'muck2') return [ // 2枚重ねてやや上からキレよく弾き出すマック投げ
+        {t: 0, p: [-0.17, 0.91, 0.33], h: 40, nose: 5, bank: 2, turn: 0, lean: 0},
+        {t: M.wind, p: [-0.02, 0.955, 0.255], h: 94, nose: 4, bank: 7, turn: 15, lean: -1, a: 0.3},
+        {t: M.pre, p: [-0.06, 0.925, 0.32], h: 74, nose: 6, bank: 4, turn: 3, lean: 7, a: 0.65},
+        {t: M.release, p: [-0.165, 0.895, 0.42], h: 14, nose: 7, bank: -2, turn: -8, lean: 12, a: 1},
+        {t: M.follow, p: [-0.28, 0.885, 0.39], h: -32, nose: -6, bank: -8, turn: -14, lean: 11, a: 1},
+        {t: M.settle, p: [-0.27, 0.88, 0.37], h: -16, nose: -10, bank: -4, turn: -9, lean: 6, a: 0.7},
+      ]
+      return [ // spin(既定): 手首スナップの水平スピン投げ
+        {t: 0, p: [-0.17, 0.90, 0.33], h: 35, nose: 4, bank: 0, turn: 0, lean: 0}, {t: M.wind, p: [-0.035, 0.935, 0.265], h: 88, nose: 2, bank: 4, turn: 13, lean: -2, a: 0.3},
+        {t: M.pre, p: [-0.055, 0.915, 0.315], h: 72, nose: 4, bank: 2, turn: 2, lean: 5, a: 0.6}, {t: M.release, p: [-0.165, 0.905, 0.405], h: 12, nose: 6, bank: 0, turn: -7, lean: 9, a: 1},
+        {t: M.follow, p: [-0.265, 0.905, 0.385], h: -26, nose: -4, bank: -6, turn: -12, lean: 9, a: 1}, {t: M.settle, p: [-0.27, 0.885, 0.37], h: -15, nose: -10, bank: -4, turn: -8, lean: 5, a: 0.7},
+      ]
+    }
+    if (style === 'flick') return [ // 1枚フリック投げ: 手首を鋭く返して軽く弾き上げる
+      {t: 0, p: [-0.17, 0.92, 0.33], h: 10, nose: -6, bank: 0, turn: 0, lean: 0},
+      {t: M.wind, p: [-0.145, 0.945, 0.275], h: 20, nose: -34, bank: 4, turn: 5, lean: -2, a: 0.35},
+      {t: M.pre, p: [-0.16, 0.92, 0.34], h: 12, nose: -26, bank: 2, turn: 0, lean: 3, a: 0.8},
+      {t: M.release, p: [-0.17, 0.96, 0.415], h: 0, nose: 18, bank: -2, turn: -4, lean: 6, a: 1},
+      {t: M.follow, p: [-0.175, 1.005, 0.425], h: -8, nose: 56, bank: -4, turn: -7, lean: 7, a: 1},
+      {t: M.settle, p: [-0.18, 0.94, 0.395], h: -2, nose: 16, bank: 0, turn: -4, lean: 4, a: 0.7},
+    ]
+    if (style === 'drop') return [ // 複数枚の重厚な投げ込み: 高めに構えてしっかり落とす
+      {t: 0, p: [-0.17, 0.94, 0.33], h: 6, nose: 0, bank: 0, turn: 0, lean: 0},
+      {t: M.wind, p: [-0.15, 1.01, 0.26], h: 12, nose: -18, bank: 0, turn: 9, lean: -4, a: 0.4},
+      {t: M.pre, p: [-0.165, 0.975, 0.345], h: 8, nose: -12, bank: 0, turn: 1, lean: 6, a: 0.8},
+      {t: M.release, p: [-0.17, 0.94, 0.42], h: 2, nose: 6, bank: 0, turn: -6, lean: 11, a: 1},
+      {t: M.follow, p: [-0.175, 0.92, 0.435], h: -2, nose: 24, bank: 0, turn: -9, lean: 11, a: 1},
+      {t: M.settle, p: [-0.18, 0.92, 0.40], h: 0, nose: 10, bank: 0, turn: -6, lean: 6, a: 0.7},
+    ]
+    return [ // toss(既定): 自然な指先トス
+      {t: 0, p: [-0.17, 0.935, 0.33], h: 8, nose: 0, bank: 0, turn: 0, lean: 0}, {t: M.wind, p: [-0.155, 0.975, 0.265], h: 14, nose: -26, bank: 0, turn: 7, lean: -3, a: 0.4},
+      {t: M.pre, p: [-0.165, 0.935, 0.335], h: 10, nose: -20, bank: 0, turn: 0, lean: 4, a: 0.8}, {t: M.release, p: [-0.17, 0.95, 0.405], h: 2, nose: 10, bank: 0, turn: -5, lean: 8, a: 1},
+      {t: M.follow, p: [-0.172, 0.975, 0.42], h: -4, nose: 42, bank: 0, turn: -8, lean: 9, a: 1}, {t: M.settle, p: [-0.18, 0.93, 0.40], h: 0, nose: 12, bank: 0, turn: -5, lean: 5, a: 0.7},
+    ]
   }
   rest(t) { for (const n of this.names) this.b[n].quaternion.copy(this.bind[n]); for (const [o, k, f] of this.idle.tracks) o[k].fromArray(f.evaluate(t % this.idle.dur)) }
   still() { if (this.pin) return this.load(this.pin); this.rest(0); this.root.updateMatrixWorld(true) }
@@ -108,15 +145,15 @@ export class Thrower {
     return {turn: mix(p.turn, a.turn, b.turn, n.turn), lean: mix(p.lean, a.lean, b.lean, n.lean), q: a.q.map((q, j) => { const A = [q.x, q.y, q.z, q.w], P = same(p.q[j], q), B = same(b.q[j], q), N = same(n.q[j], q); return new T.Quaternion(...A.map((_, k) => mix(P[k], A[k], B[k], N[k]))).normalize() })}
   }
   // ---- 操作 ----
-  startGrab(item) { if (this.phase !== 'idle' && this.phase !== 'back' || this.held) return false; this.item = item; this.phase = 'reach'; this.t = 0; this.K = this.keys(item.kind, 0); this.layer0 = this.layer || 0; return true }
+  startGrab(item) { if (this.phase !== 'idle' && this.phase !== 'back' || this.held) return false; this.item = item; this.phase = 'reach'; this.t = 0; this.K = this.keys(item.kind, 0, TIMING, this.swing(item.kind, TIMING, item.style)); this.layer0 = this.layer || 0; return true }
   // 狙いを決めて、道すじ(予測線)を計算する。投げる前なら何度でもよい
-  plan(kind, target, seed = 1, floor = 0) {
-    const save = this.save(), R = TIMING.release; let aim = 0, K, a
+  plan(kind, target, seed = 1, floor = 0, style = null) {
+    const save = this.save(), R = TIMING.release, S0 = this.swing(kind, TIMING, style); let aim = 0, K, a
     const at = s => { const k = this.between(K, s); this.still(); this.spine(k.turn, k.lean); RIGHT.forEach((n, j) => this.b[n].quaternion.copy(k.q[j])); this.b.RightArm.updateMatrixWorld(true); return this.socket(kind) }
     // 腕を狙いの向きへ回すと手の場所も動くので、何度か合わせ直す
-    for (let i = 0; i < 6; i++) { K = this.keys(kind, aim); a = at(R); const want = Math.atan2(target[0] - a.p.x * 1000, target[1] - a.p.z * 1000 - this.z0); aim = clamp(aim + (want - aim) * 0.6, -0.7, 0.7) }
-    const b = at(R - 0.004), v = a.p.clone().sub(b.p).multiplyScalar(1000 / 0.004), st = this.split(kind, a.p, a.q), f = aimAt(this.profiles[kind], st, target, [v.x, v.y, v.z], seed, floor); f.start = st; f.handSpeed = v.length() / 1000
-    this.load(save); return {kind, K, flight: f, target, seed}
+    for (let i = 0; i < 6; i++) { K = this.keys(kind, aim, TIMING, S0); a = at(R); const want = Math.atan2(target[0] - a.p.x * 1000, target[1] - a.p.z * 1000 - this.z0); aim = clamp(aim + (want - aim) * 0.6, -0.7, 0.7) }
+    const b = at(R - 0.004), v = a.p.clone().sub(b.p).multiplyScalar(1000 / 0.004), st = this.split(kind, a.p, a.q), f = aimAt(profileOf(this.profiles, kind, style), st, target, [v.x, v.y, v.z], seed, floor); f.start = st; f.handSpeed = v.length() / 1000
+    this.load(save); return {kind, style, K, flight: f, target, seed}
   }
   throwAt(plan) { if (this.phase !== 'hold' || !this.held || plan.kind !== this.held.kind) return false; this.K = plan.K; this.go = plan; this.phase = 'throw'; this.t = 0; return true }
   socket(kind) { const s = this.grip[kind].socket, q = this.wq('RightHand'); return {p: this.wp('RightHand').add(s.p.clone().applyQuaternion(q)), q: q.multiply(s.q)} }

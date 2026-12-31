@@ -37,10 +37,11 @@ export async function resume() { if (busy || !canBuy() || !LS.noirToken) return 
 // 開いている間に届いた購入(保護者の承認が下りた時など)
 export function onBought(f) { try { if (canBuy()) plug('NativePurchases').addListener('transactionUpdated', t => { if (LS.noirToken && t?.jwsRepresentation && !t.revocationDate) hand(t).then(r => r.fresh && !busy && f(), () => {}) }) } catch {} }
 
-export const canApple = () => window.Capacitor?.getPlatform?.() === 'ios' && !!plug('AppleSignIn')?.signIn
-// mode: 'link' 今のアカウントを守る / 'login' 前のアカウントに戻る
+// NOIR_SIGNIN は、アプリを作る時に入る印(pack.cjs)。Apple の許可が入っていない版では、押しても必ず失敗するので出さない
+export const canApple = () => window.Capacitor?.getPlatform?.() === 'ios' && !!window.NOIR_SIGNIN?.apple && !!plug('AppleSignIn')?.signIn
+// mode と、ほかの方法(Google・メール)は account/methods.mjs
 import { authenticate } from '../account/session.mjs'
-export function apple(mode) {
-  return authenticate({ plugin: plug('AppleSignIn'), mode, post })
+export function apple(mode, extra) {
+  return authenticate({ plugin: plug('AppleSignIn'), mode, post, extra })
 }
 export async function leave() { const r = await post('account/delete', { confirm: '退会する' }); if (r.ok) for (const k of ['noirToken', 'noirGear', 'noirTrial']) delete LS[k]; return r }

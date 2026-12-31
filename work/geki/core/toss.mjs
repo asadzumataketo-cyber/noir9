@@ -6,9 +6,9 @@ const t1 = (TOSS.vy0 + Math.sqrt(TOSS.vy0 ** 2 + 2 * G * TOSS.y0)) / G      // �
 const v0 = Math.sqrt(TOSS.vy0 ** 2 + 2 * G * TOSS.y0), v1 = E_FELT * v0, v2 = E_FELT * v1
 const t2 = t1 + 2 * v1 / G, t3 = t2 + 2 * v2 / G                            // 第2着地、第2バウンドの終わり
 export const TOSS_MARKS = {land1: t1, apex1: t1 + v1 / G, land2: t2, apex2: t2 + v2 / G, handoff: t3, end: t3 + TOSS.Ts}
-// 弾むたびに横の速さが落ちる。1回目の着地までに約86%進む
-const KH = [1, 0.35, 0.12], span = t1 * KH[0] + (t2 - t1) * KH[1] + (t3 - t2) * KH[2]
-const FLY_TILT = 0.4                                                        // 飛んでいる間の傾き(alpha0 に対する割合)
+// 弾むたびに横の速さが落ちる。10g クレイの慣性で 1 回目の着地までに約 85% 進み、2 回目で重く収束する
+const KH = [1, 0.40, 0.14], span = t1 * KH[0] + (t2 - t1) * KH[1] + (t3 - t2) * KH[2]
+const FLY_TILT = 0.36                                                       // 飛んでいる間の傾き(alpha0 に対する割合)
 
 // いちばん低い縁の高さ。指示の数値(8cm、12.9mm、1.32mm)はこの高さで合わせる
 export function tossHeight(t) {

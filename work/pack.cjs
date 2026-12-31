@@ -40,8 +40,10 @@ fs.rmSync(dir+'assets',{recursive:true,force:true});fs.cpSync('work/assets/cosme
 const copyAudio=to=>{fs.mkdirSync(to+'audio',{recursive:true});for(const f of fs.readdirSync('work/audio'))if(f.endsWith('.mp3'))fs.copyFileSync('work/audio/'+f,to+'audio/'+f)}
 copyAudio(dir)
 // アプリ版の中身(Capacitor の webDir)
+// 登録の方法のうち、アプリの作り方に印が要る物(codemagic.yaml の NOIR_APPLE_SIGNIN・NOIR_GOOGLE_IOS)。印がなければボタンは出ない
+const SIGNIN={apple:process.env.NOIR_APPLE_SIGNIN==='1',google:!!process.env.NOIR_GOOGLE_IOS}
 if(process.env.NOIR_SERVER){
- const app='outputs/app-web/',cfg='<script>window.NOIR_SERVER='+JSON.stringify(new URL(process.env.NOIR_SERVER).origin)+'</script>'
+ const app='outputs/app-web/',cfg='<script>window.NOIR_SERVER='+JSON.stringify(new URL(process.env.NOIR_SERVER).origin)+(SIGNIN.apple||SIGNIN.google?';window.NOIR_SIGNIN='+JSON.stringify(SIGNIN):'')+'</script>'
  fs.rmSync(app,{recursive:true,force:true});fs.mkdirSync(app,{recursive:true})
  fs.writeFileSync(app+'index.html',built['Lobby.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))
  fs.writeFileSync(app+'lounge.html',built['Lounge.html'].replace('<!--NOIR_CONFIG-->',cfg).replace('<link rel="manifest" href="manifest.webmanifest">',''))

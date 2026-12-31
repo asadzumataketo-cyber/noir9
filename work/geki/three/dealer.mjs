@@ -38,8 +38,11 @@ export class DealerHand {
       const s = now - cur.at, turn = clamp(-Math.atan2(cur.dx, cur.dz) * 0.42, -0.6, 0.6)
       if (s <= 0) { const w = this.way(cur, s); x = cur.dx * SLIDE * w; z = cur.dz * SLIDE * w; y = -0.02 * Math.sin(w * Math.PI); yaw = -turn * w }
       else { const T1 = next ? Math.max(20, next.at - next.lead - cur.at) : 340, u = clamp(s / T1), w = 1 - smooth(u); x = cur.dx * SLIDE * w; z = cur.dz * SLIDE * w; y = Math.sin(u * Math.PI) * (next ? 0.1 : 0.14); yaw = -turn * w }   // 少し浮かせて山へ戻る
+      // 離す瞬間の手首の軽いスナップ (ピッチ方向の返し)
+      const snap = Math.exp(-Math.abs(s) / 55) * 0.11
+      this.pose(x, y, z, yaw, snap); return live
     }
-    this.pose(x, y, z, yaw); return live
+    this.pose(x, y, z, yaw, 0); return live
   }
-  pose(x, y, z, yaw) { this.off.set(x, y, z).applyMatrix3(this.world); this.hand.position.copy(this.home).add(this.off); const q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw); this.hand.quaternion.copy(this.q).invert().multiply(q).multiply(this.q); this.hand.updateMatrixWorld(true) }
+  pose(x, y, z, yaw, pitch = 0) { this.off.set(x, y, z).applyMatrix3(this.world); this.hand.position.copy(this.home).add(this.off); const q = new T.Quaternion().setFromEuler(new T.Euler(pitch, yaw, 0, 'YXZ')); this.hand.quaternion.copy(this.q).invert().multiply(q).multiply(this.q); this.hand.updateMatrixWorld(true) }
 }
