@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
 import {asset,level} from './mobile.mjs'
 import {backArt} from './season/gear.mjs'
-import {sfxAt,dealMode} from './audio.mjs'
+import {sfxAt,clayHit,dealMode} from './audio.mjs'
 // 装備スキンの受け取り口(カード動作)。spin: フォールドの回転 rad/s(通常 6、ブーメラン 22)、curve: カーブ強度(通常 0、ブーメラン 3.5)
 export const cardSkin={spin:6,curve:0}
 import {muckMove} from './geki/moves.mjs'
@@ -222,10 +222,13 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let items=list.map(p=>({p,t:aimOf(p)})).filter(q=>q.t)
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
  items.sort((a,b)=>a.p.id==='board'||b.p.id==='board'?a.p.i-b.p.i:a.p.i-b.p.i||b.a-a.a)
- let base=now+(items.some(q=>q.p.id!=='board')?380:120)
- items.forEach((q,j)=>{let at=base+j*(q.p.id==='board'?110:GAP);q.p.start=at;q.p.at=at;q.p.deal=true;q.p.dx=q.t.x
- q.p.o0=hooks.flick?.(at-now,q.t.x,q.t.z,q.p.id==='board'?110:GAP,at)||null;if(!q.p.o0)hooks.flick?.(at-now-60,q.t.x)   // o0: ディーラーの手から離れる場所
- sfxAt('deal',(at-now)/1000,.55+((j*7)%5)*.03,Math.max(-.6,Math.min(.6,q.t.x/8)),.94+((j*3)%5)*.03)})
+ let base=now+(items.some(q=>q.p.id!=='board')?380:120),boardGap=items.length===3&&items.every(q=>q.p.id==='board')?95:110
+ items.forEach((q,j)=>{let isBoard=q.p.id==='board',gap=isBoard?boardGap:GAP,at=base+j*gap,pan=Math.max(-.7,Math.min(.7,q.t.x/8)),rate=.94+((j*3)%5)*.03
+ q.p.start=at;q.p.at=at;q.p.deal=true;q.p.dx=q.t.x
+ q.p.o0=hooks.flick?.(at-now,q.t.x,q.t.z,gap,at)||null;if(!q.p.o0)hooks.flick?.(at-now-60,q.t.x)   // o0: ディーラーの手から離れる場所
+ sfxAt('deal',(at-now)/1000,.55+((j*7)%5)*.03,pan,rate)
+ // 1.75g プラスチック札が地面効果を抜けてフェルトへ接地・滑走する瞬間の空間音
+ clayHit('card',isBoard?.48:.36,pan,(at-now+FLY*.56)/1000,rate*1.04)})
  request(base-now+items.length*GAP+FLY+1700)
  }
  function request(ms){
@@ -274,9 +277,21 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  else if(hand){let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2;tx=x*1.1;tz=EDGE_Z-.35*i;ty=.01+.004*i;yaw=0;sz=.8}
  if(on||hand){
  if(u1<1||on){
- let u=Math.min(1,u1),a=1-(1-u)**3,dir=i?1:-1
- o.position.set(ox+(tx-ox)*a,ty+(oy-ty)*(1-a)**2+.1*Math.sin(u*Math.PI),oz+(tz-oz)*a)
- o.rotation.set(Math.PI/2+(1-a)*.12,0,yaw+(i?-.08:.08)+(1-a)*Math.PI*1.7*dir,'XYZ');o.scale.set(sz,sz,sz)
+ let u=Math.min(1,u1),dir=i?1:-1,tf=.56,prog,yPos,bank=0,pitchTilt=0,spinLeft
+ if(u<tf){
+  let s=u/tf;prog=.68*(s-.08*s*s)
+  let rawY=ty+(oy-ty)*(1-s)**2+.085*Math.sin(s*Math.PI)
+  // 1.75g プラスチック札の地面効果エアクッション: 着地直前(s>0.68)でふわりと水平化
+  let flare=s>.68?Math.sin((s-.68)/.32*Math.PI)*.032:0
+  yPos=rawY+flare;bank=Math.sin(s*Math.PI)*.085*dir;pitchTilt=(1-s)*.11
+  spinLeft=1-.66*s
+ }else{
+  let s=(u-tf)/(1-tf);prog=.68+.32*(2*s-s*s)
+  yPos=ty;bank=(1-s)*(1-s)*.018*dir;pitchTilt=0
+  spinLeft=.34*(1-s)*(1-s)
+ }
+ o.position.set(ox+(tx-ox)*prog,yPos,oz+(tz-oz)*prog)
+ o.rotation.set(Math.PI/2+pitchTilt,bank,yaw+(i?-.08:.08)+spinLeft*Math.PI*1.75*dir,'XYZ');o.scale.set(sz,sz,sz)
  shadow.visible=true;shadow.position.set(o.position.x+.03+o.position.y*.25,.015,o.position.z+.05+o.position.y*.35);shadow.rotation.set(-Math.PI/2,0,o.rotation.z);shadow.scale.set(sz,sz,1)
  continue}
  // 自分の手札: 手前に滑ってきたカードを、指で持ち上げて手元で表にする
@@ -325,12 +340,13 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let bAt=id==='board'&&hooks.board?hooks.board(i):null
  // 場の札: 卓の中央に一列。低い目線では寝かせると細い線にしか見えないので、手前の辺を卓に付けたまま奥の辺を BOARD_TILT だけ起こす
  if(bAt){let h=size0(bAt)*ASP/2,th=BOARD_TILT;size=bAt.w;target.set(bAt.x,.012+h*Math.sin(th),bAt.z+h-h*Math.cos(th));z=-Math.PI/2+th}
- // 最後の1枚の演出(スクイーズ): 置いてから、ゆっくり端をめくって表にする
- let lift=F?.35:p.deal?.18:1,arc=p.peel?Math.sin(Math.min(1,u/.3)*Math.PI)*.15:Math.sin(u*Math.PI)*lift,turn=p.peel?Math.max(0,(u-.3)/.7):p.deal&&!F?Math.max(0,(u-.55)/.45):u,ease=turn<.7?turn*.35/.7:.35+(turn-.7)/.3*.65
+ // 最後の1枚の演出(スクイーズ): 置いてから、ゆっくり端をめくって表にする。通常ボードは地面効果＋軽い着地収束
+ let lift=F?.35:p.deal?.16:1,arc=p.peel?Math.sin(Math.min(1,u/.3)*Math.PI)*.15:Math.sin(u*Math.PI)*lift,turn=p.peel?Math.max(0,(u-.3)/.7):p.deal&&!F?Math.max(0,(u-.52)/.48):u,ease=turn<.7?turn*.35/.7:.35+(turn-.7)/.3*.65
+ let settle=id==='board'&&p.deal&&u>.84&&u<1?Math.sin((u-.84)/.16*Math.PI)*.014:0
  o.position.copy(target)
  if(F){o.position.x+=(F.x-target.x)*(1-a);o.position.z+=(F.z-target.z)*(1-a);o.position.y+=(.01-target.y)*(1-a)}
  else if(!p.flip){o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);if(p.deal)o.position.y+=(oy-target.y)*(1-a)**2}
- o.position.y+=arc*.79+.018
+ o.position.y+=arc*.79+.018+settle
  let fl=p.peel?ease:p.deal&&!F?turn*turn*(3-2*turn):u
  p.ready=u>=1
  if(id==="board"&&p.ready&&c!=="?")revealed[i]=c
