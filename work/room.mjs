@@ -28,7 +28,7 @@ import {AppleId} from './shop/apple.mjs'
 import {GoogleId} from './account/google.mjs'
 import {Mailer} from './account/mailer.mjs'
 import {Identity} from './account/identity.mjs'
-const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],['/solo',readFileSync(join(__dirname,'NOIR.html'))],
+const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))],['/season',readFileSync(join(__dirname,'Season.html'))]]}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','season')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/season/'+f,readFileSync(join(__dirname,'art','season',f))])}catch{return []}})(),   // シーズンの報酬の絵と、着けた時の柄
  ...(()=>{try{return [['/ticket',readFileSync(join(__dirname,'Ticket.html'))],...readdirSync(join(__dirname,'art','ticket')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/ticket/'+f,readFileSync(join(__dirname,'art','ticket',f))])]}catch{return []}})(),   // くじのチケット。閉じている間は pack.cjs がファイルを作らないので、配る物が無い
@@ -75,6 +75,7 @@ const server=createServer((req,res)=>{
   res.writeHead(200,head);return res.end(JSON.stringify(body))
  }
  if(path==='/healthz'){res.writeHead(200,{'Content-Type':'text/plain','Cache-Control':'no-store'});return res.end('ok')}
+ if(path==='/solo'){res.writeHead(302,{Location:'/?solo=1','Cache-Control':'no-store'});return res.end()}
  let f=files.get(path)
  if(!f||req.method!=='GET'){res.writeHead(404);return res.end()}
  let ext=path.match(/\.[a-z0-9]+$/)?.[0],tag=etags.get(path)

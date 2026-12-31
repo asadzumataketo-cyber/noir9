@@ -13,7 +13,8 @@ function pack(file,html,script){
 }
 let base=fs.readFileSync('work/base.html','utf8').replace("url('CLUB_IMAGE')","var(--art)").replace('<style>',"<style>:root{--art:url('CLUB_IMAGE')}")
 pack('Lobby.html',base.split('<main>')[0]+fs.readFileSync('work/lobby.html','utf8'),'client.js')
-pack('NOIR.html',base.replace('<main>', '<main><canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10" id="dust" width="720" height="1400"></canvas>').replace('id="board"', 'id="board" class="surface"').replace('id="status"', 'id="status" class="titlefx"'),'practice.js')
+built['NOIR.html']='<!doctype html><meta charset="UTF-8"><meta http-equiv="refresh" content="0;url=index.html?solo=1"><script>location.replace("index.html?solo=1")</script>'
+fs.writeFileSync(dir+'NOIR.html','<!doctype html><meta charset="UTF-8"><meta http-equiv="refresh" content="0;url=/?solo=1"><script>location.replace("/?solo=1")</script>')
 // プライベートラウンジ(3Dの着せ替え)。ロビーとは別のページにして、ロビーの読み込みを重くしない
 {const lj=es.buildSync({entryPoints:['work/lounge/main.js'],bundle:true,write:false,minify:true,target:'es2020'}).outputFiles[0].text
  built['Lounge.html']=fs.readFileSync('work/lounge.html','utf8').replace('APP_SCRIPT',()=>lj.replace(/<\/script/gi,'<\\/script'))
