@@ -74,7 +74,7 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: false
+        submit_to_testflight: true
 
   android-test-apk:
     name: Android テスト用APK(ストアを通さず配る用)
