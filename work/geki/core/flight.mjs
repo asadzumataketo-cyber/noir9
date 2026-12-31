@@ -1,16 +1,16 @@
 // 手から離れた札とチップの飛び方。長さ mm、時間 秒。1/240 秒きざみで先に全部計算するので、予測線と本番の道すじは同じになる。
 // ThrowProfile(本人のUnity版)と同じ項目を持つ。数字は、体育館ほど広い所へ投げる値(12m/秒)ではなく、卓の上の 50〜90cm に合わせた値。
-import {CARD, CHIP, DEG, G, TOSS} from './const.mjs'
+import {AIR, CARD, CHIP, DEG, FELT, G, TOSS} from './const.mjs'
 import {clamp, pose, rest, rng, tilt} from './math.mjs'
 import {cardPose, unbend} from './bend.mjs'
 import {lay} from './muck.mjs'
 export const PROFILES = {
-  card: {kind: 'card', throwSpeed: 2.9, speed: [0.3, 5.2], upwardAngleDeg: 4, spinSpeedRad: 42, liftCoefficient: 0.8, bankTorque: 0.08, linearDrag: 0.8, angularDrag: 0.25, gravityScale: 1, attack: 6, friction: 0.48, bounce: 0.12},
-  card_slide: {kind: 'card', throwSpeed: 2.5, speed: [0.3, 4.6], upwardAngleDeg: 1.5, spinSpeedRad: 18, liftCoefficient: 0.35, bankTorque: 0.03, linearDrag: 0.65, angularDrag: 0.3, gravityScale: 1, attack: 3, friction: 0.42, bounce: 0.06},
-  card_muck2: {kind: 'card', throwSpeed: 3.1, speed: [0.3, 5.4], upwardAngleDeg: 5.5, spinSpeedRad: 32, liftCoefficient: 0.55, bankTorque: 0.06, linearDrag: 0.72, angularDrag: 0.22, gravityScale: 1, attack: 5, friction: 0.5, bounce: 0.14},
-  chip: {kind: 'chip', throwSpeed: 1.7, speed: [0.2, 3.4], upwardAngleDeg: 20, spinSpeedRad: 9, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.05, angularDrag: 0.1, gravityScale: 1, attack: 4, friction: 0.42, bounce: 0.32},
-  chip_flick: {kind: 'chip', throwSpeed: 1.9, speed: [0.25, 3.6], upwardAngleDeg: 28, spinSpeedRad: 22, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.05, angularDrag: 0.08, gravityScale: 1, attack: 5, friction: 0.4, bounce: 0.36},
-  chip_drop: {kind: 'chip', throwSpeed: 1.55, speed: [0.2, 3.1], upwardAngleDeg: 14, spinSpeedRad: 6, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.06, angularDrag: 0.12, gravityScale: 1, attack: 3, friction: 0.46, bounce: 0.22},
+  card: {kind: 'card', throwSpeed: 2.9, speed: [0.3, 5.2], upwardAngleDeg: 4, spinSpeedRad: 42, liftCoefficient: 0.82, bankTorque: 0.08, linearDrag: 0.78, angularDrag: 0.24, gravityScale: 1, attack: 6, friction: 0.44, bounce: 0.10},
+  card_slide: {kind: 'card', throwSpeed: 2.5, speed: [0.3, 4.6], upwardAngleDeg: 1.5, spinSpeedRad: 18, liftCoefficient: 0.36, bankTorque: 0.03, linearDrag: 0.62, angularDrag: 0.28, gravityScale: 1, attack: 3, friction: 0.38, bounce: 0.05},
+  card_muck2: {kind: 'card', throwSpeed: 3.1, speed: [0.3, 5.4], upwardAngleDeg: 5.5, spinSpeedRad: 32, liftCoefficient: 0.56, bankTorque: 0.06, linearDrag: 0.70, angularDrag: 0.22, gravityScale: 1, attack: 5, friction: 0.46, bounce: 0.11},
+  chip: {kind: 'chip', throwSpeed: 1.7, speed: [0.2, 3.4], upwardAngleDeg: 20, spinSpeedRad: 9, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.04, angularDrag: 0.09, gravityScale: 1, attack: 4, friction: 0.39, bounce: 0.27},
+  chip_flick: {kind: 'chip', throwSpeed: 1.9, speed: [0.25, 3.6], upwardAngleDeg: 28, spinSpeedRad: 22, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.04, angularDrag: 0.07, gravityScale: 1, attack: 5, friction: 0.38, bounce: 0.31},
+  chip_drop: {kind: 'chip', throwSpeed: 1.55, speed: [0.2, 3.1], upwardAngleDeg: 14, spinSpeedRad: 6, liftCoefficient: 0, bankTorque: 0, linearDrag: 0.05, angularDrag: 0.11, gravityScale: 1, attack: 3, friction: 0.43, bounce: 0.18},
 }
 export const profileOf = (profiles, kind, style) => (style && profiles[kind + '_' + style]) || profiles[kind]
 export const STEP = 1 / 240
@@ -20,37 +20,92 @@ export function fly(p, start, heading, speed, hand = [0, 0, 0], seed = 1, floor 
   const r = rng(seed), up = p.upwardAngleDeg * DEG, s = Math.sin(heading), c = Math.cos(heading), V = speed * 1000
   let x = start.x, y = start.y, z = start.z, yaw = start.yaw || 0, tx = start.tx || 0, tz = start.tz || 0, w = -p.spinSpeedRad
   let vx = V * Math.cos(up) * s + hand[0] * 0.25, vy = V * Math.sin(up) + hand[1] * 0.25, vz = V * Math.cos(up) * c + hand[2] * 0.25
-  const card = p.kind === 'card', P = [], hits = []; let down = false, settle = -1, a0 = 0, phi = heading + Math.PI / 2, still = 0
+  const card = p.kind === 'card', mass = card ? CARD.MASS : CHIP.MASS, area = card ? CARD.AREA : CHIP.AREA
+  const P = [], hits = []
+  let down = false, settle = -1, a0 = 0, tsEff = TOSS.Ts, phi = heading + Math.PI / 2, still = 0
   const push = () => P.push([x, y, z, yaw, tx, tz])
   push()
   for (let n = 1; n < 240 * 4; n++) {
-    const h = STEP, v = Math.hypot(vx, vy, vz)
-    vy -= G * p.gravityScale * h; const k = Math.exp(-p.linearDrag * h); vx *= k; vy *= k; vz *= k
-    if (card && v > 400 && y > floor + 1.5) {
+    const h = STEP, v = Math.hypot(vx, vy, vz), vh = Math.hypot(vx, vz)
+    vy -= G * p.gravityScale * h
+    // 質量と投影面積に基づく空気抵抗 (10g クレイチップは慣性が強く、1.75g プラスチック札は空気の影響を受けやすい)
+    const leanAir = Math.hypot(tx, tz)
+    const cdArea = area * (card ? (0.14 + 0.96 * Math.sin(leanAir)) : (0.26 + 0.74 * Math.sin(leanAir)))
+    const qDrag = v > 1 ? 0.5 * AIR.RHO * cdArea / mass * v : 0
+    const k = Math.exp(-(p.linearDrag * (card ? 0.75 : 0.65) + qDrag) * h)
+    vx *= k; vy *= k; vz *= k
+    if (card && v > 320 && y > floor + 1.0) {
       // 揚力: 札の面に下から当たる風の分だけ、進む向きと直角に持ち上げる
       const N = [-Math.sin(tz), Math.cos(tx) * Math.cos(tz), Math.sin(tx)], dot = (vx * N[0] + vy * N[1] + vz * N[2]) / v, L = [N[0] - vx / v * dot, N[1] - vy / v * dot, N[2] - vz / v * dot], l = Math.hypot(...L) || 1
-      const a = p.liftCoefficient * (v / 1000) ** 2 * clamp(-dot / Math.sin(6 * DEG), -1, 1.7) * 1000 * h; vx += L[0] / l * a; vy += L[1] / l * a; vz += L[2] / l * a
+      const gyro = 1 / (1 + Math.abs(w) * 0.025)
+      const a = p.liftCoefficient * (1.75 / mass) * (v / 1000) ** 2 * clamp(-dot / Math.sin(6 * DEG), -1, 1.7) * 1000 * h
+      vx += L[0] / l * a; vy += L[1] / l * a; vz += L[2] / l * a
+      // 地面効果エアクッション: フェルト直上(14mm 以内)で札の下の空気が圧縮され、着地がふわりと滑らかになる
+      const clearance = y - floor
+      if (clearance < FELT.cushionH && vh > 300) {
+        const cush = (1 - clearance / FELT.cushionH) ** 2
+        const liftCush = cush * (vh / 1000) * 1950 * h
+        vy += liftCush
+        if (vy < 0) vy *= Math.exp(-5.5 * cush * h)
+        const flat = Math.exp(-6.0 * cush * h); tx *= flat; tz *= flat
+      }
       // 回転で姿勢は保たれ、風に押された分だけ、ゆっくり横へ傾く(バンク)
-      const b = p.bankTorque * (v / 1000) * h, f = Math.hypot(vx, vz) || 1, roll = b * Math.sign(-w); tx += roll * vx / f; tz += roll * vz / f
+      const b = p.bankTorque * gyro * (v / 1000) * h, f = vh || 1, roll = b * Math.sign(-w); tx += roll * vx / f; tz += roll * vz / f
+    } else if (!card && !down && leanAir > 0.001) {
+      // 飛行中の 10g クレイチップはジャイロ歳差でわずかに傾き方向が回る
+      const prec = w * (CHIP.IZ / CHIP.IXY - 1) * 0.08 * h
+      const cp = Math.cos(prec), sp = Math.sin(prec), ntx = tx * cp - tz * sp, ntz = tx * sp + tz * cp
+      tx = ntx; tz = ntz
     }
     w *= Math.exp(-p.angularDrag * h); x += vx * h; y += vy * h; z += vz * h; yaw += w * h
     if (card) {
       const lean = Math.hypot(tx, tz), low = CARD.T / 2 + half * Math.sin(lean)
       if (y <= floor + low) {
-        if (vy < -60) hits.push({t: n * h, speed: Math.hypot(vy, Math.hypot(vx, vz) * 0.35) / 1000, x, z})
-        if (vy < 0) { const q = Math.hypot(vx, vz), j = Math.max(0, 1 - p.friction * -vy / (q + 1)); vx *= j; vz *= j }        // 当たった強さの分だけ、こすれて遅くなる
-        y = floor + low; vy = vy < -250 ? -vy * p.bounce : 0
-        const e = Math.exp(-34 * h); tx *= e; tz *= e; y = floor + CARD.T / 2 + half * Math.sin(Math.hypot(tx, tz))
-        const f = Math.hypot(vx, vz), d = Math.min(f, p.friction * G * h); if (f) { vx -= vx / f * d; vz -= vz / f * d } w -= Math.sign(w) * Math.min(Math.abs(w), 95 * h); down = true
+        const vn = -vy
+        if (vn > 55) hits.push({t: n * h, speed: Math.hypot(vn, Math.hypot(vx, vz) * 0.35) / 1000, x, z})
+        if (vn > 0) { const q = Math.hypot(vx, vz), j = Math.max(0, 1 - p.friction * vn / (q + 12)); vx *= j; vz *= j }        // 当たった強さの分だけ、こすれて遅くなる
+        y = floor + low
+        // プラスチック札は低速では跳ねず、フェルトに吸い付くように接地する
+        const eCard = p.bounce * clamp((vn - 180) / 380, 0, 1)
+        vy = vn > 240 ? vn * eCard : 0
+        const e = Math.exp(-38 * h); tx *= e; tz *= e; y = floor + CARD.T / 2 + half * Math.sin(Math.hypot(tx, tz))
+        // スピードクロス上の滑り摩擦: 高速時は薄い空気層でやや伸び、低速でしっかり止まる
+        const f = Math.hypot(vx, vz), muEff = p.friction * (0.86 + 0.24 * Math.exp(-f / 900)), d = Math.min(f, muEff * G * h)
+        if (f) { vx -= vx / f * d; vz -= vz / f * d }
+        w -= Math.sign(w) * Math.min(Math.abs(w), (68 + 42 * muEff) * h); down = true
       }
     } else if (settle < 0) {
       const a = Math.hypot(tx, tz); if (y <= floor + rest(a)) {
-        hits.push({t: n * h, speed: Math.hypot(vy, Math.hypot(vx, vz) * 0.35) / 1000, x, z}); y = floor + rest(a); down = true; vx *= 0.62; vz *= 0.62
-        if (vy < -420) { vy = -vy * p.bounce; const t = 5 * DEG + r() * 4 * DEG; tx = Math.cos(heading) * t; tz = -Math.sin(heading) * t } else { settle = n * h; a0 = Math.max(a, 6 * DEG); phi = Math.atan2(tz, tx); vy = 0 }
+        const vn = -vy, vt = Math.hypot(vx, vz)
+        hits.push({t: n * h, speed: Math.hypot(vn, vt * 0.35) / 1000, x, z}); y = floor + rest(a); down = true
+        // 10g クレイチップのフェルト衝突: 速度依存の反発係数 + クーロン力積摩擦
+        const eEff = p.bounce * clamp((vn - 130) / 420, 0, 1)
+        if (vt > 1e-3) {
+          const jT = Math.min(vt, p.friction * (1 + eEff) * Math.max(vn, 120) * 0.52 + vt * 0.18)
+          vx -= vx / vt * jT; vz -= vz / vt * jT
+        }
+        if (vn > 270 && eEff > 0.04) {
+          vy = vn * eEff
+          // 衝突速度に応じた自然な傾き揺らぎ (固定角スナップではなく衝撃に比例)
+          const tKick = clamp(0.03 + vn / 14000 + r() * 0.045, 2.5 * DEG, 9.5 * DEG)
+          const impactAng = vt > 40 ? Math.atan2(vz, vx) : heading
+          tx = Math.cos(impactAng) * tKick; tz = -Math.sin(impactAng) * tKick
+          w *= 0.82
+        } else {
+          settle = n * h
+          a0 = clamp(Math.max(a, vn / 2800 + vt / 9500), 1.8 * DEG, 10.5 * DEG)
+          tsEff = TOSS.Ts * clamp(a0 / TOSS.alpha0, 0.38, 1.2)
+          phi = a > 1e-4 ? Math.atan2(tz, tx) : heading + Math.PI / 2
+          vy = 0
+        }
       }
-    } else { // 縁で回りながら止まる
-      const u = Math.min(1, (n * h - settle) / TOSS.Ts), a = a0 * (1 - u) ** TOSS.pow; phi += TOSS.omega0 / Math.max(0.25, 1 - u * TOSS.k) * h; tx = Math.cos(phi) * a; tz = Math.sin(phi) * a; y = floor + rest(a)
-      const f = Math.hypot(vx, vz), d = Math.min(f, p.friction * G * h); if (f) { vx -= vx / f * d; vz -= vz / f * d } w *= Math.exp(-9 * h)
+    } else { // 縁で回りながら止まる (10g クレイチップのオイラー円盤収束)
+      const u = Math.min(1, (n * h - settle) / tsEff), a = a0 * (1 - u) ** TOSS.pow
+      phi += TOSS.omega0 / Math.max(0.24, Math.sqrt(1 - u * TOSS.k)) * h
+      tx = Math.cos(phi) * a; tz = Math.sin(phi) * a; y = floor + rest(a)
+      const f = Math.hypot(vx, vz), muSlide = p.friction + FELT.muChipRoll * (a / TOSS.alpha0), d = Math.min(f, muSlide * G * h)
+      if (f) { vx -= vx / f * d; vz -= vz / f * d }
+      w *= Math.exp(-10.5 * h)
     }
     push()
     if (down && Math.hypot(vx, vz) < 1 && Math.abs(w) < 0.05 && Math.hypot(tx, tz) < 0.002 && y < floor + 3) { if (++still > 3) break } else still = 0

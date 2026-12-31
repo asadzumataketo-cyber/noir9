@@ -27,11 +27,11 @@ export function chipMove(kind, from, to, ry, seed, i = 0, high = HIGH) {
     const d = Math.hypot(b.x - a.x, b.z - a.z), T = 0.5 + 0.12 * clamp(d / 500), fx = (b.x - a.x) / (d || 1), fz = (b.z - a.z) / (d || 1), top = Math.min(3.5, d / 60) * clamp(b.y / 26) ** 1.3
     return {kind, dur: T + 0.16, land: T * 0.6, at(t, o) { if (t >= T + 0.16) return rest(o); const w = pushWay(t, T), s = top * smooth((t / T - 0.55) / 0.4) * (1 - smooth((t - T) / 0.16)); tilt(o, 0, 0, ry + 0.25 * (1 - w)); o.x = lerp(a.x, b.x, w) + fx * s; o.z = lerp(a.z, b.z, w) + fz * s; o.y = lerp(a.y, b.y, min5(t / T)) + h; return out(o) }}
   }
-  // 回収: 1枚ずつ弧を描いて、勝った人の前に積まれる
-  const t0 = i * 0.026, F = 0.46 + 0.18 * clamp(Math.hypot(b.x - a.x, b.z - a.z) / 600),   // 遠い席ほど少し長く
-     up = 55 + 24 * (i % 3) + r() * 8, roll = 0.15 + r() * 0.25, dir = r() * 6.28, turn = (r() - 0.5) * 5
-  return {kind: 'collect', dur: t0 + F, land: t0 + F, at(t, o) { const u = clamp((t - t0) / F); if (u >= 1) return rest(o); const f = min5((u - 0.06) / 0.78)
-    tilt(o, dir, roll * Math.sin(Math.PI * clamp(u / 0.86)) ** 2, ry + turn * (min5(u) - 1)); o.x = lerp(a.x, b.x, f); o.z = lerp(a.z, b.z, f); o.y = lerp(a.y, b.y, smooth(u)) + h + up * (u < 0.45 ? smooth(u / 0.45) : 1 - smooth((u - 0.45) / 0.55) ** 1.2); return out(o) }}
+  // 回収: 1枚ずつ弧を描いて、勝った人の前に積まれる (10g クレイの重みを保つため遠距離ほど滑らかに長めに移動)
+  const dist = Math.hypot(b.x - a.x, b.z - a.z), t0 = i * 0.026, F = 0.46 + 0.30 * clamp(dist / 850),
+     up = 52 + 22 * (i % 3) + r() * 8, roll = 0.14 + r() * 0.22, dir = r() * 6.28, turn = (r() - 0.5) * 4.6
+  return {kind: 'collect', dur: t0 + F, land: t0 + F, at(t, o) { const u = clamp((t - t0) / F); if (u >= 1) return rest(o); const f = min5((u - 0.04) / 0.86)
+    tilt(o, dir, roll * Math.sin(Math.PI * clamp(u / 0.88)) ** 2, ry + turn * (min5(u) - 1)); o.x = lerp(a.x, b.x, f); o.z = lerp(a.z, b.z, f); o.y = lerp(a.y, b.y, smooth(u)) + h + up * (u < 0.45 ? smooth(u / 0.45) : 1 - smooth((u - 0.45) / 0.55) ** 1.2); return out(o) }}
 }
 // どの動きにするか。k は置き場所('B3' 賭け、'S3' 持ち、'P' ポット)、n は一度に動く枚数
 export const chipKind = (k, n) => k[0] === 'S' ? 'collect' : k[0] === 'B' && n <= TOSS_MAX ? 'toss' : 'push'

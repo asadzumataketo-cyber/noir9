@@ -130,12 +130,23 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   // k 番目の人が、手で掴む動きを始める。始められないとき(人物がいない・動作中・重い)は null。呼んだ側は今までの動きにする
   function hand(k, o, now = performance.now()) {
     const r = rigs[k]; if (!usable() || !r?.p.root.visible || r.act && (now - r.act.t0) / 1000 < r.act.release + .05) return null
+    const prevName = r.sit?.name ?? r.lastPose ?? null
     const tap = r.knock?.on ? hands.now(rigOf(r)) : null, was = r.sit?.drop(); r.knock?.stop(); put(r); let before = was || (r.act || tap ? hands.now(rigOf(r)) : null), a = null
     if (tap) for (const n in tap) if (/^(Right|Left)/.test(n)) before[n] = tap[n]                 // 叩いている途中なら、その手の形から次の動きへ
     const opt = o.style ? o : { ...o, style: throwStyle(r.name, o.kind, o.from?.length || 1) }
     try { r.act = null; a = hands.start(rigOf(r), opt, now) } catch (e) { console.warn('NOIR hand', e) }
     if (!a) return null
-    a.before = before; r.act = a; wait.delete(k); rest(k, a.dur * 1000 + 1200 + Math.random() * 4500); if (r.p.now !== 'Idle') r.p.play('Idle', .2)
+    a.before = before
+    // 初期ポーズに戻さず、投げ・押しのフォロースルーから直接つぎの座り姿勢へつなぐ
+    if (sits()) {
+      const h = r.habit ??= habit(r.name), next = choose(h, prevName, watch != null && mate(k) === watch)
+      if (next?.name) {
+        const nextShape = shape(r, next.name, next.m)
+        a.after = { name: next.name, m: next.m, shape: nextShape, qMap: Object.fromEntries(BONES.map((n, i) => [n, nextShape.q[i]])) }
+      }
+    }
+    r.act = a; wait.delete(k); clearTimeout(r.later); if (!a.after) rest(k, a.dur * 1000 + 400 + Math.random() * 1200)
+    if (r.p.now !== 'Idle') r.p.play('Idle', .2)
     busyUntil = Math.max(busyUntil, now + a.dur * 1000 + 300); kick(); return a
   }
   // となりの席との境(ひじが当たらないように)。左どなりは k+1、右どなりは k-1。人がいない側は null
@@ -189,18 +200,25 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   const sits = () => !!hands && on && !light() && (typeof localStorage === 'undefined' || localStorage.noirSit !== '0')
   const sitter = r => r.sit?.root === r.p.root ? r.sit : (r.sit = new Sitter(r.p.root, r.p.bones))
   const shape = (r, name, m) => { const key = name + m, c = r.shapes?.at === r.p.root.position.x ? r.shapes : (r.shapes = { at: r.p.root.position.x }); return c[key] ??= solve(hands, r.p.root, name, m) }
-  function pose(k, name, m = 1, sec = 1.5, now = performance.now()) {   // name が null なら、ふつうの座り方へ
+  function pose(k, name, m = 1, sec = 1.5, now = performance.now(), fromMap = null) {   // name が null なら、ふつうの座り方へ
     const r = rigs[k]; if (!r?.p.root.visible || !hands || r.act) return false; const s = sitter(r); if (!name && !s.on) return false
-    s.go(name, name ? shape(r, name, m) : null, lean => shape(r, lean ? 'tuck' : 'lift', 1), sec, now); r.since = lastMove = now; busyUntil = Math.max(busyUntil, now + sec * 1000 + 80); kick(); return true
+    s.go(name, name ? shape(r, name, m) : null, lean => shape(r, lean ? 'tuck' : 'lift', 1), sec, now, fromMap); if (name) r.lastPose = name; r.since = lastMove = now; busyUntil = Math.max(busyUntil, now + sec * 1000 + 80); kick(); return true
   }
-  const sitUp = (k, sec) => { const s = rigs[k]?.sit; clearTimeout(rigs[k]?.later); if (s?.name) pose(k, null, 1, sec) }
+  // 初期ポーズ(null)へは戻さず、後傾姿勢のときだけ前のめりの待機姿勢(prowl / side / clasp)へ滑らかに移す
+  const READY = ['prowl', 'side', 'clasp', 'steeple']
+  const sitUp = (k, sec) => {
+    const r = rigs[k], s = r?.sit; clearTimeout(r?.later)
+    if (!s?.name || !LEAN.has(s.name)) return
+    const h = r.habit ??= habit(r.name), pick = h.like.find(n => !LEAN.has(n)) || READY[k % READY.length]
+    pose(k, pick, h.m, sec)
+  }
   function rest(k, ms) {   // ms ミリ秒たったら楽な姿勢へ。ほかの人と動き始めが重なる時は、少し待つ
     const r = rigs[k]; if (!r) return; clearTimeout(r.later)
     r.later = setTimeout(function go() { const now = performance.now(), gap = lastMove + 700 - now; if (!sits() || !r.p.root.visible || r.act || k === watch) return; if (gap > 0 || now < (r.clip || 0)) return void (r.later = setTimeout(go, Math.max(gap, 200) + Math.random() * 300)); relax(k, now) }, ms)
   }
   // すぐとなりの席(奥の2人組)。となりの番が来たら、ついていたひじを引いて場所をあける
   const mate = k => [k - 1, k + 1].find(j => rigs[j]?.p.root.visible && rigs[k] && rigs[j].p.root.position.distanceTo(rigs[k].p.root.position) < 4.1)
-  function relax(k, now) { const r = rigs[k], h = r.habit ??= habit(r.name), c = choose(h, r.sit?.name ?? null, watch != null && mate(k) === watch); pose(k, c.name, c.m, (r.sit?.name ? 1.9 : 1.5) * h.slow, now) }
+  function relax(k, now) { const r = rigs[k], h = r.habit ??= habit(r.name), c = choose(h, r.sit?.name ?? r.lastPose ?? null, watch != null && mate(k) === watch); pose(k, c.name, c.m, (r.sit?.name ? 1.9 : 1.5) * h.slow, now) }
   function change(k, now) { if (!sits() || now - (rigs[k].since ?? 0) < HOLD || rigs[k].act || now < (rigs[k].clip || 0)) return false; relax(k, now); return true }
   // ---- 視線(首と頭だけ。手・腕・腰は動かさないので、掴む・投げる動きの位置は変わらない) ----
   // 番の人の方を見る。ときどき隣や自分の札、場の札に目をやる。人ごとに始まる時刻・速さ・首のかしげ方を少しずつ変える
@@ -216,7 +234,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     busyUntil = Math.max(busyUntil, g.next.t + 750); kick()
   }
   const gazeOn = () => LOOK && on && !!data && !light()
-  function gaze(k) { const old = watch; watch = k; if (k) { sitUp(k, .7); const j = mate(k), n = rigs[j]?.sit?.name; if (n && !LEAN.has(n) && !rigs[j].act) pose(j, 'back', 1, .95) } if (old && old !== k) rest(old, 2200 + Math.random() * 4500); if (!gazeOn()) return; for (let i = 1; i < 9; i++) if (rigs[i]?.p.root.visible) aim(i, k == null || i === k ? (i === k ? 'own' : 'board') : rnd(i, k) < .72 ? k : 'board', 80 + rnd(i, k + 5) * 520) }
+  function gaze(k) { const old = watch; watch = k; if (k) { sitUp(k, .7); const j = mate(k), n = rigs[j]?.sit?.name; if (n && !LEAN.has(n) && !rigs[j].act) pose(j, 'back', 1, .95) } if (old && old !== k) rest(old, 1400 + Math.random() * 2600); if (!gazeOn()) return; for (let i = 1; i < 9; i++) if (rigs[i]?.p.root.visible) aim(i, k == null || i === k ? (i === k ? 'own' : 'board') : rnd(i, k) < .72 ? k : 'board', 80 + rnd(i, k + 5) * 520) }
   // 待っている間の小さな動き(1〜2人が目線を変え、少しして戻る)。呼ぶ間隔は table.js が決める
   function life(n) {
     if (!gazeOn()) return 0; const list = []; for (let k = 1; k < 9; k++) if (rigs[k]?.p.root.visible && !rigs[k].act && k !== watch) list.push(k)
@@ -238,7 +256,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   function knock(k, onTap) {
     const r = rigs[k]; if (!usable() || !r?.p.root.visible || r.act) return false
     const c = r.knock ??= new CheckMotionController({ isThirdPerson: true }); c.onTap = n => { const b = r.p.bones.mixamorigRightHandMiddle2; b.updateWorldMatrix(true, false); onTap(n, b.getWorldPosition(new T.Vector3())) }
-    shape(r, 'knock', 1); c.play(); sitUp(k, .3); rest(k, 1600 + Math.random() * 4500); busyUntil = Math.max(busyUntil, performance.now() + 750); kick(); return true
+    shape(r, 'knock', 1); c.play(); sitUp(k, .45); rest(k, 900 + Math.random() * 1800); busyUntil = Math.max(busyUntil, performance.now() + 750); kick(); return true
   }
   function tapping(r, dt) {
     const o = r.knock.update(dt), K = shape(r, 'knock', 1), B = r.p.bones; if (!o.reach) return
@@ -285,7 +303,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       const seen = new Set(), looks = spread(s)
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
-        seen.add(k); const r = ensure(k, guests?.[k], looks.get(p.seat)); if (r) { if (!r.p.root.visible || r.name !== p.name) { r.name = p.name; r.habit = null; if (k !== watch) rest(k, 900 + Math.random() * 6000) } r.p.root.visible = true }
+        seen.add(k); const r = ensure(k, guests?.[k], looks.get(p.seat)); if (r) { if (!r.p.root.visible || r.name !== p.name) { r.name = p.name; r.habit = null; if (k !== watch) rest(k, 160 + k * 140) } r.p.root.visible = true }
       }
       for (let k = 1; k < 9; k++) if (rigs[k] && !seen.has(k)) rigs[k].p.root.visible = false
       for (const r of rigs) if (r) r.walls = null
@@ -311,7 +329,14 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       const look = gazeOn()
       for (let k = 1; k < rigs.length; k++) { const r = rigs[k]; if (!r?.p.root.visible) continue
         put(r); r.p.mixer.update(dt)
-        if (r.act) { r.keep = hands.bones(rigOf(r)); if (!hands.step(rigOf(r), r.act, now)) { put(r); r.act = null } }
+        if (r.act) {
+          r.keep = hands.bones(rigOf(r))
+          if (!hands.step(rigOf(r), r.act, now)) {
+            const next = r.act.after
+            put(r); r.act = null
+            if (next?.shape) { sitter(r).hold(next.name, next.shape); r.lastPose = next.name; r.since = now }
+          }
+        }
         const s = r.sit; if (s && (s.on || s.slide)) s.save()
         if (!s?.to || s.moving) { const a = r.act, b = r.p.bones; r.keep ??= []; r.deep = clearRail(b, s => a ? hands.holding(a, s, now) : FREE, o => { if (!r.keep.some(x => x[0] === o)) r.keep.push([o, o.quaternion.clone()]) }, walls(k)) }   // 前腕を木枠の上に通す
         if (s && (s.on || s.slide)) s.write(now, dt)

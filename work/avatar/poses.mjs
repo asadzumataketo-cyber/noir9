@@ -96,9 +96,11 @@ export function habit(name) { let h = 7; for (const c of String(name)) h = (h * 
 // 次の姿勢。よくする姿勢ほど出やすく、同じ姿勢は続けない。null は、ふつうに座って両手をふちに置く形
 // back: もたれる形だけから選ぶ(すぐとなりの人の番で、ひじをつくと手に当たる時)
 export function choose(h, now, back = false, rnd = Math.random) {
-  const list = [[h.like[0], 5], [h.like[1], 3], [h.like[2], 2], [null, 1.5]].filter(x => x[0] !== now && !(back && x[0] && !LEAN.has(x[0]))); let r = rnd() * list.reduce((a, x) => a + x[1], 0)
+  let list = [[h.like[0], 5], [h.like[1], 3], [h.like[2], 2]].filter(x => x[0] !== now && !(back && !LEAN.has(x[0])))
+  if (!list.length) list = (back ? ['back', 'regal', 'lounge'] : h.like).filter(n => n !== now).map(n => [n, 1])
+  let r = rnd() * list.reduce((a, x) => a + x[1], 0)
   for (const [n, w] of list) if ((r -= w) < 0) return {name: n, m: rnd() < 0.8 ? h.m : -h.m}
-  return {name: null, m: 1}
+  return {name: list[0]?.[0] || 'back', m: h.m}
 }
 
 // ---- 1人分の、今の姿勢 ----
@@ -107,9 +109,18 @@ export class Sitter {
   constructor(root, bones) { this.root = root; this.bones = BONES.map(n => bones[PRE + n]); this.hips = bones[PRE + 'Hips']; this.base = BONES.map(() => Q()); this.buf = BONES.map(() => Q()); this.from = BONES.map(() => Q()); this.hip = V(); this.to = null; this.name = null; this.t0 = this.dur = 0; this.live = true; this.slide = this.slide0 = 0; this.look = this.look0 = 1; this.saved = false }
   // 動いているか、姿勢をとっているか(false なら、何も書きかえなくてよい)
   get on() { return !!this.to || this.moving }
-  // to: solve() の結果、または null(ふつうの座り方へ戻る)
-  go(name, to, way, sec, now) {   // way(もたれる形か) → 途中の形。離れる時と着く時で、通り道を分ける
-    if (!to && !this.on) return; this.live = !this.on; if (this.on) (this.moving ? this.buf : this.to.q).forEach((q, i) => this.from[i].copy(q))
+  // アクション終了時すでに次の姿勢へブレンド完了しているとき、初期ポーズに戻さずそのまま保持する
+  hold(name, to) {
+    if (!to) return
+    this.name = name; this.to = to; this.moving = false; this.live = false
+    this.slide = this.slide0 = to.slide; this.look = this.look0 = to.look
+    to.q.forEach((q, i) => { this.buf[i].copy(q); this.from[i].copy(q) })
+  }
+  // to: solve() の結果、または null(ふつうの座り方へ戻る)。fromMap があれば今の骨姿勢から直接つなぐ
+  go(name, to, way, sec, now, fromMap = null) {   // way(もたれる形か) → 途中の形。離れる時と着く時で、通り道を分ける
+    if (!to && !this.on && !fromMap) return
+    if (fromMap) { this.live = false; BONES.forEach((n, i) => { if (fromMap[n]) this.from[i].copy(fromMap[n]); else if (this.bones[i]) this.from[i].copy(this.bones[i].quaternion) }) }
+    else { this.live = !this.on; if (this.on) (this.moving ? this.buf : this.to.q).forEach((q, i) => this.from[i].copy(q)) }
     this.slide0 = this.slide; this.look0 = this.look; this.to = to; const lean = n => LEAN.has(n); this.via = [way(lean(this.name ?? name)), way(lean(name ?? this.name))]; this.late = lean(name) || lean(this.name); this.name = to ? name : null;   // late: もたれる時・戻る時は、手を上げてから体を動かし、体が止まるころに手を下ろす
     this.t0 = now; this.dur = sec * 1000; this.moving = true
   }
