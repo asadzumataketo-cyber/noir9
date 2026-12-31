@@ -115,13 +115,15 @@ main.boardfelt #game #pot.felt{font-size:4.3cqh}
 @media(max-width:740px){#game .key svg{display:none}}
 /* レイズの金額パネル: 後ろの卓が少し透ける */
 #game #sheet{background:linear-gradient(155deg,#28251fc4,#101315c4 45%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-/* 名前の枠: 横の席も1行ぶんの小さい枠にし、文字も一回り小さく(名前と持ちチップは読める大きさを残す) */
-main.club #game .seat:not(.compact){width:auto;min-width:9cqw;white-space:nowrap;padding:.35cqh 1.4cqw;font-size:2.35cqh;line-height:1.15;background:#0b1115d9}
-main.club #game .seat:not(.compact) b{display:inline;font-size:2.7cqh;margin-left:.5em}
-main.club #game .seat:not(.compact) em{font-size:2cqh}
-#game .seat.compact{font-size:2.25cqh;padding:.3cqh 1.2cqw;background:#0b1115d9}
-#game .seat.compact em{font-size:1.95cqh}
-main.club #game .seat.blank{height:4.6cqh;min-width:8cqw;padding:0}
+/* 名前の枠: 横の席も1行ぶんの小さい枠にし、RDR2風に透過・コンパクト化してアバターの衣装や卓の視界を邪魔しない */
+main.club #game .seat:not(.compact){width:auto;min-width:8.2cqw;white-space:nowrap;padding:.28cqh 1.15cqw;font-size:2.25cqh;line-height:1.12;background:rgba(10,14,17,.62);border-color:rgba(193,161,106,.34);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);box-shadow:0 3px 12px rgba(0,0,0,.38)}
+main.club #game .seat:not(.compact) b{display:inline;font-size:2.55cqh;margin-left:.45em}
+main.club #game .seat:not(.compact) em{font-size:1.95cqh}
+#game .seat.compact{font-size:2.15cqh;padding:.24cqh 1cqw;background:rgba(10,14,17,.62);border-color:rgba(193,161,106,.32);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+#game .seat.compact em{font-size:1.9cqh}
+main.club #game .seat.off{opacity:.64}
+main.club #game .seat.on{background:rgba(20,24,22,.78);border-color:rgba(235,200,126,.78);box-shadow:0 0 14px rgba(214,168,84,.22)}
+main.club #game .seat.blank{height:4.2cqh;min-width:7.5cqw;padding:0;background:rgba(10,14,17,.36)}
 /* 横の席(左右の端)の名前の枠: 1行にした分、端へ寄せて上下に詰め、伏せ札とチップに重ならないようにする */
 main.club .seat:nth-child(1){--x:7%;--y:46%}main.club .seat:nth-child(2){--x:7%;--y:34.5%}main.club .seat:nth-child(7){--x:93%;--y:34.5%}main.club .seat:nth-child(8){--x:93%;--y:46%}
 
@@ -161,11 +163,11 @@ dialog.side #qr{max-width:30dvh}
  #game #actions .key,#game #edit .key{--cut:8px;font-size:clamp(12px,1.72vw,20px);gap:.6vw}
  #game #actions .key svg,#game #edit .key svg{width:2.15vw}
  #game #actions .key strong{font-size:1.12em}
- #game #bar{background:linear-gradient(transparent,#080708bd 22%,#060608f7)}
- #game .seat.framed .pf{width:2.45em;height:2.45em;left:.2em}
+ #game #bar{background:linear-gradient(transparent,#0807089e 26%,#060608e8)}
+ #game .seat.framed .pf{width:2.25em;height:2.25em;left:.22em}
  #game .seat.framed .pf i{background-color:#181611;border:1px solid #c1a16a}
- main.club #game .seat.framed:not(.compact){font-size:clamp(10px,2.6cqh,15px);padding:.7cqh 1cqw;border-radius:6px}
- #game #pot.felt{background:#091611de;padding:0 6px;border-radius:4px}
+ main.club #game .seat.framed:not(.compact){font-size:clamp(10px,2.4cqh,14px);padding:.48cqh .88cqw;border-radius:6px}
+ #game #pot.felt{background:rgba(9,22,17,.74);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);padding:0 6px;border-radius:4px}
 }
 @media(max-width:680px){#game #actions,#game #edit{width:60vw;gap:5px}#game .seat.framed .pf{display:none}#game .seat.framed{padding-left:1vw!important}}
 

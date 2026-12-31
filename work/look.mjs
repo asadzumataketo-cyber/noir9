@@ -190,8 +190,8 @@ export const FINISH = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float 
  c.rgb*=sh;
  float lum=dot(c.rgb,vec3(.299,.587,.114));
  vec3 scurve=c.rgb*c.rgb*(3.-2.*clamp(c.rgb,0.,1.));
- c.rgb=mix(c.rgb,scurve,(.14+.08*drama)*smoothstep(1.2,.05,lum));
- c.rgb*=1.-(.34+.14*drama)*smoothstep(.16,.62,r2*1.55);
+ c.rgb=mix(c.rgb,scurve,(.16+.08*drama)*smoothstep(1.2,.05,lum));
+ c.rgb*=1.-(.39+.15*drama)*smoothstep(.15,.64,r2*1.58);
  c.rgb+=c.rgb*(gr(gl_FragCoord.xy)-.5)*.028+(gr(gl_FragCoord.xy+7.)-.5)*.0006;
  gl_FragColor=vec4(c.rgb,1.);}`
 
