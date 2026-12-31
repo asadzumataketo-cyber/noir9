@@ -49,6 +49,29 @@ export const watchMesh = url => once('one ' + url, async () => {
 const plane = new T.PlaneGeometry(1, 1)
 export const pinMesh = id => once('pin ' + id, () => new T.TextureLoader().loadAsync(asset('art/season/' + id + '.webp')).then(map => { map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; return { geometry: plane, material: new T.MeshStandardMaterial({ name: 'Pin', map, alphaTest: .45, metalness: .25, roughness: .38, emissive: '#fff', emissiveMap: map, emissiveIntensity: .12 }) } }))
 
+// スーツ用の豪華装飾: 胸ポケットのシャンパンゴールド・チーフ + ベストの18Kゴールド懐中時計チェーン
+const POCKET_FIT = new T.Matrix4().makeRotationFromEuler(new T.Euler(-.26, .24, -.12, 'YXZ')).setPosition(.086, .042, .118)
+const CHAIN_FIT = new T.Matrix4()
+const suitSquare = once('suit-square', async () => {
+  const P = [
+    -.015, -.002, 0,  .016, -.003, .001,  -.006, .022, .004,
+    -.006, .022, .004, .016, -.003, .001,  .011, .019, .003,
+    -.013, -.001, .002, .005, -.002, .003,  .002, .026, .006,
+  ]
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.computeVertexNormals()
+  return { geometry: g, material: new T.MeshPhysicalMaterial({ name: 'PocketSquare', color: 0xe8c987, roughness: .34, metalness: .16, sheen: .85, sheenRoughness: .4, sheenColor: new T.Color(0xfff1c9), envMapIntensity: 1.15, side: T.DoubleSide }) }
+})
+const suitChain = once('suit-chain', async () => {
+  const curve = new T.CatmullRomCurve3([
+    new T.Vector3(0.002, -0.022, 0.128),
+    new T.Vector3(-0.022, -0.056, 0.127),
+    new T.Vector3(-0.048, -0.072, 0.123),
+    new T.Vector3(-0.072, -0.064, 0.117),
+  ])
+  const g = new T.TubeGeometry(curve, 16, .0028, 5, false)
+  return { geometry: g, material: new T.MeshStandardMaterial({ name: 'WatchChain', color: 0xdcb35c, metalness: .92, roughness: .24, envMapIntensity: 1.4, emissive: 0x4b330d, emissiveIntensity: .25 }) }
+})
+
 // ラウンジ用: 通常版の時計を、材質もガラスもそのままで
 export async function loungeWatch(id) {
   const o = (await glb(asset('avatars/' + id + '.glb'))).clone(true); o.traverse(m => { if (m.isMesh) { m.castShadow = !m.material.transparent; m.receiveShadow = true } })
@@ -67,10 +90,17 @@ export class TableTrinkets {
   constructor(scene, ready = () => {}) { this.scene = scene; this.ready = ready; this.sets = new Map(); this.key = '' }
   // だれが何を着けているかが変わった時だけ作り直す
   wear(seats) {
-    const by = new Map(); for (const s of seats) for (const [kind, id] of [['watch', s.watch], ['pin', s.pin]]) if (id) { const k = kind + ' ' + id; (by.get(k) || by.set(k, []).get(k)).push({ bone: s.bones[kind === 'watch' ? 'mixamorigLeftHand' : 'mixamorigSpine2'], fit: kind === 'watch' ? watchFit() : pinFit(s.cloth) }) }
+    const by = new Map()
+    for (const s of seats) {
+      for (const [kind, id] of [['watch', s.watch], ['pin', s.pin]]) if (id) { const k = kind + ' ' + id; (by.get(k) || by.set(k, []).get(k)).push({ bone: s.bones[kind === 'watch' ? 'mixamorigLeftHand' : 'mixamorigSpine2'], fit: kind === 'watch' ? watchFit() : pinFit(s.cloth) }) }
+      if (s.cloth === 'suit' && s.bones.mixamorigSpine2) {
+        (by.get('square') || by.set('square', []).get('square')).push({ bone: s.bones.mixamorigSpine2, fit: POCKET_FIT })
+        ;(by.get('chain') || by.set('chain', []).get('chain')).push({ bone: s.bones.mixamorigSpine2, fit: CHAIN_FIT })
+      }
+    }
     for (const [k, set] of this.sets) if (!by.has(k)) set.mesh && (set.mesh.visible = false), set.list = []
     for (const [k, list] of by) {
-      let set = this.sets.get(k); if (!set) { this.sets.set(k, set = { mesh: null, list }); const [kind, id] = k.split(' '); (kind === 'watch' ? watchMesh(asset('avatars/' + id + '_lod.glb')) : pinMesh(id)).then(({ geometry, material }) => { set.mesh = this.make(set, geometry, material); this.show(set); this.ready() }, e => console.warn('NOIR 小物', e)) }
+      let set = this.sets.get(k); if (!set) { this.sets.set(k, set = { mesh: null, list }); const [kind, id] = k.split(' '); const loader = kind === 'square' ? suitSquare : kind === 'chain' ? suitChain : kind === 'watch' ? watchMesh(asset('avatars/' + id + '_lod.glb')) : pinMesh(id); loader.then(({ geometry, material }) => { set.mesh = this.make(set, geometry, material); this.show(set); this.ready() }, e => console.warn('NOIR 小物', e)) }
       set.list = list; this.show(set)
     }
   }

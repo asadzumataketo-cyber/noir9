@@ -125,14 +125,15 @@ vec3 lkb=${B};float lkSh=1.,lkAO=1.;
  lkAO*=mix(.5,1.,smoothstep(.735,.9,lkb.y));
  lkAO*=1.-.42*smoothstep(.05,.0,abs(abs(lkb.x)-.195))*smoothstep(1.06,.94,lkb.y)*smoothstep(.29,.2,lkb.z);}
 float lkHead=${at ? '0.' : 'smoothstep(1.13,1.19,lkb.y)'};
+float lkLapel=${at ? '0.' : 'smoothstep(.92,.98,lkb.y)*smoothstep(1.13,1.08,lkb.y)*smoothstep(.125,.055,abs(lkb.x))*smoothstep(.035,.075,lkb.z)'};
 float lkLum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
 float lkSkin=(1.-lkHead)*smoothstep(1.04,1.12,diffuseColor.r/max(diffuseColor.g,.001))*smoothstep(1.02,1.08,diffuseColor.g/max(diffuseColor.b,.001))*smoothstep(.12,.22,lkLum)*smoothstep(.78,.62,lkLum);
-float lkClothBase=${cloth.toFixed(2)}*(1.-lkHead)*(1.-lkSkin);
+float lkClothBase=${cloth.toFixed(2)}*(1.-lkHead)*(1.-lkSkin)*(1.-lkLapel*.65);
 ${cloth ? `if(lkClothBase>.01){float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix(.5,lkNo(lkb*420.),weave)*.72+lkNo(lkb*vec3(95.,130.,95.))*.28;diffuseColor.rgb*=1.+(w-.5)*(lkClothBase*.82);}` : ''}`)
     frag(s, '#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 lkSkin*=step(metalnessFactor,.12);
 float lkCloth=lkClothBase*(1.-metalnessFactor);
-${rough != null ? `roughnessFactor=${rough.toFixed(2)};` : `roughnessFactor=mix(roughnessFactor,.88,lkCloth);roughnessFactor=mix(roughnessFactor,.56,lkSkin*.7);roughnessFactor=mix(roughnessFactor,mix(.42,.24,metalnessFactor),lkHead*.65);`}`)
+${rough != null ? `roughnessFactor=${rough.toFixed(2)};` : `roughnessFactor=mix(roughnessFactor,.88,lkCloth);roughnessFactor=mix(roughnessFactor,.34,lkLapel*(1.-metalnessFactor)*.8);roughnessFactor=mix(roughnessFactor,.56,lkSkin*.7);roughnessFactor=mix(roughnessFactor,mix(.42,.22,metalnessFactor),lkHead*.72);`}`)
     if (fold || cloth || leather || !at) frag(s, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 ${fold ? `{vec3 q=lkb*vec3(9.,17.,9.)+vec3(lkNo(lkb*7.)*1.6);float h=lkNo(q)*.65+lkNo(q*2.1)*.35;float el=smoothstep(.13,.3,abs(lkb.x))*.8+.35;normal=lkBump(normal,-vViewPosition,h*el,${fold.toFixed(3)});}` : ''}
 ${cloth ? `if(lkCloth>.01){float wf=1.-smoothstep(.0015,.007,length(fwidth(lkb)));float wh=lkNo(lkb*vec3(190.,210.,190.))*.65+lkNo(lkb*vec3(410.,410.,410.))*.35;normal=lkBump(normal,-vViewPosition,wh*wf,lkCloth*.0022);}` : ''}

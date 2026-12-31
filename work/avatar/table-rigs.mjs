@@ -321,7 +321,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       }
       for (let k = 1; k < 9; k++) if (rigs[k] && !seen.has(k)) rigs[k].p.root.visible = false
       for (const r of rigs) if (r) r.walls = null
-      trinkets.wear(s.seats.flatMap(p => { const r = rigs[((p.seat - s.me) % 9 + 9) % 9], l = p.seat !== s.me && p.rig; return r && l && (l.watch || l.pin) ? [{ bones: r.p.bones, watch: l.watch, pin: l.pin, cloth: l.cloth }] : [] }))
+      trinkets.wear(s.seats.flatMap(p => { const r = rigs[((p.seat - s.me) % 9 + 9) % 9], l = p.seat !== s.me && p.rig, c = l?.cloth || r?.p.current?.cloth; return r && r.p.root.visible && (l?.watch || l?.pin || c === 'suit') ? [{ bones: r.p.bones, watch: l?.watch, pin: l?.pin, cloth: c }] : [] }))
       const fresh = s.no !== prev.no
       for (const p of s.seats) {
         const k = ((p.seat - s.me) % 9 + 9) % 9; if (!k) continue
