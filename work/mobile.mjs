@@ -41,7 +41,7 @@ export function frameSample(ms) {
   sum += Math.min(ms, 1000); count++
   if (sum < 1000) return
   fps = Math.round(count * 1000 / sum); sum = count = 0
-  bad = fps < 30 ? bad + 1 : 0
+  bad = fps < 24 ? bad + 2 : fps < 30 ? bad + 1 : 0
   const cur = level()
   if (quality === 'auto' && bad >= 2 && cur !== 'low') {
     cap = ORDER[ORDER.indexOf(cur) - 1]; LS.noirAutoCap = cap; bad = 0
@@ -55,10 +55,12 @@ export const level = () => {
 }
 
 // 描画の解像度(CSSピクセルに対する倍率)。高画質では最大3倍・8K(7680px)まで解放し、自動fps監視で保護する
+const touch = () => typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches
 export function renderScale(simple) {
   const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 2
-  const cap = {high: 3, mid: 1.85, low: 1.25}[level()]
-  return Math.min(simple ? 1.4 : 3, cap, Math.max(1, dpr))
+  const hi = quality === 'auto' && touch() ? 2.25 : 3
+  const cap = {high: hi, mid: 1.85, low: 1.25}[level()]
+  return Math.min(simple ? 1.4 : hi, cap, Math.max(1, dpr))
 }
 export const useShadows = simple => !simple && level() !== 'low'
 

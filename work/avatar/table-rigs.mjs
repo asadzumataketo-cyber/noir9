@@ -146,6 +146,8 @@ export function tableRigs({ scene, base, K, light = () => false }) {
       }
     }
     r.act = a; wait.delete(k); clearTimeout(r.later); if (!a.after) rest(k, a.dur * 1000 + 400 + Math.random() * 1200)
+    if (o.kind === 'push') r.tension = 1
+    if (gazeOn()) aim(k, o.kind === 'push' ? 'board' : o.kind === 'fold' ? 'own' : Math.random() < .55 ? 'board' : 'own', 0)
     if (r.p.now !== 'Idle') r.p.play('Idle', .2)
     busyUntil = Math.max(busyUntil, now + a.dur * 1000 + 300); kick(); return a
   }
@@ -272,21 +274,22 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     gq.copy(bRoot).multiply(q).multiply(bRoot.invert()); b.quaternion.premultiply(tmpQ.copy(gp).invert().multiply(gq).multiply(gp))
   }
   function breathe(r, k, dt, now) {
-    const pace = r.habit?.slow || 1
-    r.bt = (r.bt ?? rnd(k, 12) * 9) + Math.min(dt, .1) / pace; const calm = !r.act && now > (r.clip || 0); r.bw = (r.bw ?? 0) + ((calm ? 1 : 0) - (r.bw ?? 0)) * (1 - Math.exp(-Math.min(dt, .1) / (calm ? .5 : .12))); if (r.bw < .01) return
+    const step = Math.min(dt, .1), ten = r.tension = r.tension ? (r.tension *= Math.exp(-step / 7)) < .01 ? 0 : r.tension : 0
+    const pace = (r.habit?.slow || 1) / (1 + ten * .22)
+    r.bt = (r.bt ?? rnd(k, 12) * 9) + step / pace; const calm = !r.act && now > (r.clip || 0); r.bw = (r.bw ?? 0) + ((calm ? 1 : 0) - (r.bw ?? 0)) * (1 - Math.exp(-step / (calm ? .5 : .12))); if (r.bw < .01) return
     const t = r.bt, u = (t / (3.3 + rnd(k, 11) * 1.5)) % 1, br = u < .4 ? sm(u / .4) : 1 - sm((u - .4) / .6)
     const s1 = Math.sin(t * 6.2832 / (7.5 + 4 * rnd(k, 13)) + k * 2.1)
     const s2 = Math.sin(t * 6.2832 / (11.7 + 3.2 * rnd(k, 14)) + k * 1.3)
-    const S = r.p.bones, w = r.bw, lk = r.sit ? r.sit.look : 1
+    const S = r.p.bones, w = r.bw, brW = w * (1 + ten * .55), lk = r.sit ? r.sit.look : 1
     // 胸の呼吸 + 腕を戻して手先を卓に固定
-    bq.setFromEuler(ge.set(-(.017 + .008 * rnd(k, 16)) * br * w, .007 * s1 * w, -.003 * s1 * w, 'YXZ')); turnBone(r, S.mixamorigSpine2, bq); bAll.copy(bq).invert()
+    bq.setFromEuler(ge.set(-(.017 + .008 * rnd(k, 16)) * br * brW, .007 * s1 * w, -.003 * s1 * w, 'YXZ')); turnBone(r, S.mixamorigSpine2, bq); bAll.copy(bq).invert()
     for (const n of ['mixamorigLeftArm', 'mixamorigRightArm']) turnBone(r, S[n], bAll)
     // 肩のわずかな呼吸連動
-    if (S.mixamorigLeftShoulder) { bq.setFromEuler(ge.set(0, 0, .011 * br * w, 'YXZ')); turnBone(r, S.mixamorigLeftShoulder, bq) }
-    if (S.mixamorigRightShoulder) { bq.setFromEuler(ge.set(0, 0, -.011 * br * w, 'YXZ')); turnBone(r, S.mixamorigRightShoulder, bq) }
+    if (S.mixamorigLeftShoulder) { bq.setFromEuler(ge.set(0, 0, .011 * br * brW, 'YXZ')); turnBone(r, S.mixamorigLeftShoulder, bq) }
+    if (S.mixamorigRightShoulder) { bq.setFromEuler(ge.set(0, 0, -.011 * br * brW, 'YXZ')); turnBone(r, S.mixamorigRightShoulder, bq) }
     // 腰の低周波な重心揺れ + 頭の微細な生体ゆらぎ
     if (S.mixamorigSpine) { bq.setFromEuler(ge.set(.006 * s2 * w, .008 * s1 * w, .005 * s2 * w, 'YXZ')); turnBone(r, S.mixamorigSpine, bq) }
-    if (S.mixamorigHead && lk > .05) { bq.setFromEuler(ge.set(.008 * br * w * lk, .011 * s2 * w * lk, .006 * s1 * w * lk, 'YXZ')); turnBone(r, S.mixamorigHead, bq) }
+    if (S.mixamorigHead && lk > .05) { bq.setFromEuler(ge.set(.008 * br * brW * lk, .011 * s2 * w * lk, .006 * s1 * w * lk, 'YXZ')); turnBone(r, S.mixamorigHead, bq) }
   }
   let kick = () => {}
   return {
