@@ -560,7 +560,7 @@ def build_eye(side, segs_u, segs_v, rim_segs):
     return (eye_pos, eye_idx), (sock_pos, sock_idx), (m_pos, m_idx)
 
 
-def build_metal_trims(lod=False):
+def build_metal_trims(tier='full'):
     """
     Build the raised metallic Art-Deco trims that define the jackal mask:
       - Center nasal & forehead crest ridge
@@ -570,10 +570,12 @@ def build_metal_trims(lod=False):
       - Sculpted metallic nose cap at the snout tip
     Returns (metal_chunks, nose_chunks).
     """
-    rim_segs = 4 if lod else 6
-    n_ridge = 10 if lod else 24
-    n_cheek = 9 if lod else 20
-    n_perim = 18 if lod else 34
+    cfg = {
+        'full': (6, 24, 20, 34, 18, 9),
+        'seat': (5, 16, 14, 24, 14, 6),
+        'lod':  (4, 10,  9, 18, 10, 5),
+    }[tier]
+    rim_segs, n_ridge, n_cheek, n_perim, nu_nose, nv_nose = cfg
 
     metal_chunks = []
 
@@ -658,8 +660,6 @@ def build_metal_trims(lod=False):
     metal_chunks.append(build_tube(perim_pts, perim_rad, radial_segs=rim_segs, closed=True))
 
     # 4) Sculpted brushed-metal nose cap at the snout tip
-    nu_nose = 10 if lod else 18
-    nv_nose = 5 if lod else 9
     def nose_fn(u, v):
         # Covers the very tip v in [0, 0.095] with a crisp beveled step
         vv = v * 0.095
@@ -673,27 +673,32 @@ def build_metal_trims(lod=False):
     return metal_chunks, [nose_mesh]
 
 
-def generate_jackal_mask(lod=False):
+def generate_jackal_mask(lod=False, tier=None):
     """
     Generate the complete jackal mask in canonical coordinates.
     Returns dict of role -> SubMesh:
       'lacquer', 'velvet', 'metal', 'eye', 'nose'
     Target triangle counts:
-      Full (lod=False): ~10,000 triangles
-      LOD  (lod=True):  ~2,700 triangles
+      full: ~10,200 triangles (dealer & dressing room)
+      seat:  ~5,200 triangles (seated table high-detail)
+      lod:   ~2,760 triangles (table LOD)
     """
+    if tier is None:
+        tier = 'lod' if lod else 'full'
     meshes = {r: SubMesh(r) for r in ('lacquer', 'velvet', 'metal', 'eye', 'nose')}
 
+    cfg = {
+        'full': (68, 34, 14, 16, 6, 16, 4),
+        'seat': (48, 24, 10, 12, 5, 12, 3),
+        'lod':  (32, 16,  6,  8, 4,  8, 2),
+    }[tier]
+    nu_head, nv_head, nu_ear, nv_ear, rim_segs, eye_u, eye_v = cfg
+
     # 1. Main Lacquer Head Shell
-    nu_head = 32 if lod else 68
-    nv_head = 16 if lod else 34
     h_pos, h_idx = build_grid_mesh(eval_head_surface, nu_head, nv_head, wrap_u=True, close_poles=True)
     meshes['lacquer'].add_mesh(h_pos, h_idx)
 
     # 2. Sculpted Anubis Ears (left & right)
-    nu_ear = 6 if lod else 14
-    nv_ear = 8 if lod else 16
-    rim_segs = 4 if lod else 6
     for side in (-1, 1):
         (o_p, o_i), (i_p, i_i), (r_p, r_i) = build_ear(side, nu_ear, nv_ear, rim_segs)
         meshes['lacquer'].add_mesh(o_p, o_i)
@@ -701,8 +706,6 @@ def generate_jackal_mask(lod=False):
         meshes['metal'].add_mesh(r_p, r_i)
 
     # 3. Eyes (left & right)
-    eye_u = 8 if lod else 16
-    eye_v = 2 if lod else 4
     for side in (-1, 1):
         (e_p, e_i), (s_p, s_i), (m_p, m_i) = build_eye(side, eye_u, eye_v, rim_segs)
         meshes['eye'].add_mesh(e_p, e_i)
@@ -710,7 +713,7 @@ def generate_jackal_mask(lod=False):
         meshes['metal'].add_mesh(m_p, m_i)
 
     # 4. Raised Metallic Art-Deco Trims & Nose Cap
-    metal_chunks, nose_chunks = build_metal_trims(lod=lod)
+    metal_chunks, nose_chunks = build_metal_trims(tier=tier)
     for mp, mi in metal_chunks:
         meshes['metal'].add_mesh(mp, mi)
     for np_, ni_ in nose_chunks:
@@ -957,16 +960,23 @@ def update_noir_dealer(src_path, dst_path, canon_meshes):
         new_prims.append(build_primitive(gltf, bin_data, sm, role_to_mat[role], include_uv=False, head_joint=None))
         tot_tris += sm.tri_count()
 
-    # Replace mesh[1] ('Sphere.020', used by node 'Mask shell')
-    gltf['meshes'][1]['primitives'] = new_prims
-    gltf['meshes'][1]['name'] = 'JackalMask_HiRes'
+    # Replace the mesh used by node 'Mask shell'
+    mask_mesh_idx = 1
+    for n in gltf.get('nodes', []):
+        if n.get('name') == 'Mask shell' and 'mesh' in n:
+            mask_mesh_idx = n['mesh']
+            break
+    gltf['meshes'][mask_mesh_idx]['primitives'] = new_prims
+    gltf['meshes'][mask_mesh_idx]['name'] = 'JackalMask_HiRes'
 
+    from optimize_glb import compact_glb
+    gltf, bin_data = compact_glb(gltf, bin_data)
     save_glb(dst_path, gltf, bin_data)
     return tot_tris
 
 
 # ---------------------------------------------------------------------------
-# 2) Update work/avatars/mask_jackal.glb and mask_jackal_lod.glb
+# 2) Update work/avatars/mask_jackal.glb, mask_jackal_seat.glb, mask_jackal_lod.glb
 # ---------------------------------------------------------------------------
 
 # Existing NOIR_Atlas UV tiles observed from original mask_jackal.glb:
@@ -1065,34 +1075,35 @@ def update_avatar_mask(src_path, dst_path, canon_meshes, is_lod=False):
         tot_tris += sm.tri_count()
 
     gltf['meshes'][0]['primitives'] = new_prims
+    from optimize_glb import compact_glb
+    gltf, bin_data = compact_glb(gltf, bin_data)
     save_glb(dst_path, gltf, bin_data)
     return tot_tris
 
 
 def main():
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    tools_dir = os.path.dirname(os.path.abspath(__file__))
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    root = os.path.dirname(os.path.dirname(tools_dir))
     os.chdir(root)
 
-    hi_meshes = generate_jackal_mask(lod=False)
-    lod_meshes = generate_jackal_mask(lod=True)
+    hi_meshes = generate_jackal_mask(tier='full')
+    seat_meshes = generate_jackal_mask(tier='seat')
+    lod_meshes = generate_jackal_mask(tier='lod')
 
-    print('Generated canonical high-res jackal mask:')
-    for r, sm in hi_meshes.items():
-        print(f'  {r:8s}: {sm.tri_count():5d} tris ({len(sm.positions):5d} verts)')
-    print(f'  TOTAL   : {sum(sm.tri_count() for sm in hi_meshes.values()):5d} tris')
-
-    print('Generated canonical LOD jackal mask:')
-    for r, sm in lod_meshes.items():
-        print(f'  {r:8s}: {sm.tri_count():5d} tris ({len(sm.positions):5d} verts)')
-    print(f'  TOTAL   : {sum(sm.tri_count() for sm in lod_meshes.values()):5d} tris')
+    for label, ms in [('full', hi_meshes), ('seat', seat_meshes), ('lod', lod_meshes)]:
+        print(f'Generated canonical {label} jackal mask: {sum(sm.tri_count() for sm in ms.values())} tris')
 
     dealer_tris = update_noir_dealer('work/noir-dealer.glb', 'work/noir-dealer.glb', hi_meshes)
     avatar_hi_tris = update_avatar_mask('work/avatars/mask_jackal.glb', 'work/avatars/mask_jackal.glb', hi_meshes, is_lod=False)
+    avatar_seat_tris = update_avatar_mask('work/avatars/mask_jackal_seat.glb', 'work/avatars/mask_jackal_seat.glb', seat_meshes, is_lod=True)
     avatar_lod_tris = update_avatar_mask('work/avatars/mask_jackal_lod.glb', 'work/avatars/mask_jackal_lod.glb', lod_meshes, is_lod=True)
 
-    print(f'\nUpdated GLB files:')
+    print(f'\nUpdated & compacted GLB files:')
     print(f'  work/noir-dealer.glb            (Mask): {dealer_tris} tris')
     print(f'  work/avatars/mask_jackal.glb          : {avatar_hi_tris} tris')
+    print(f'  work/avatars/mask_jackal_seat.glb     : {avatar_seat_tris} tris')
     print(f'  work/avatars/mask_jackal_lod.glb      : {avatar_lod_tris} tris')
 
 

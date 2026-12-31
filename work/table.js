@@ -376,7 +376,7 @@ export function setup(el){
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&o.material.name!=='Brushed brass'&&o.material.name!=='Gilt'&&o.material.name!=='Alabaster')o.material=new T.MeshLambertMaterial({color:o.material.color})}})
  s.scale.setScalar(K);s.position.set(0,-1.103*K,0);if(LOOK)dealerLight(s,mask);s.userData={mask,base:mask.rotation.clone(),club:1}   // NOIR-Nine の NoirDealer(卓の奥 z=-2.31 は中に入っている)
  {let a=s.getObjectByName('DealArm');dealArm=a?{o:a,q:a.quaternion.clone()}:null;dealHand=null;if(a)try{s.updateMatrixWorld(true);dealHand=new DealerHand(a)}catch(e){console.warn('NOIR dealer',e)}}
- if(dealer)scene.remove(dealer);dealer=s;toRoom(s);scene.add(s);r.shadowMap.needsUpdate=true;redraw()},undefined,()=>{})
+ if(dealer)scene.remove(dealer);dealer=s;toRoom(s);scene.add(s);r.shadowMap.needsUpdate=true;warmLater();redraw()},undefined,()=>{})
  // 本人の NOIR-Nine の対戦相手8人(Guest 01〜08)。NOIR-Host と同じ置き方で、席が埋まっている所だけ出す。
  // Guest 01 は右手前、番号順に右奥→左奥→左手前。名前の枠の k 番目(左手前が1)は Guest (9-k)
  new GLTFLoader().load(asset('noir-guests.glb'),d=>{let s=d.scene;guests=[]
@@ -384,7 +384,7 @@ export function setup(el){
  if(g){moveGuest(g,n);guests[9-n]=g}}
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
  s.scale.setScalar(K);s.position.set(0,-1.103*K,0);guestRoot=s;scene.add(s);alignGuests();showGuests(last);lowSwap();redraw()
- if(rigWanted())rigsT.load().then(()=>{if(!rigWanted())return;rigsT.enable(true);hideGuestMeshes(true);rigsT.update(last,guests,handAt,MUCK);redraw()},e=>console.warn('NOIR rig',e))},undefined,()=>{})
+ if(rigWanted())rigsT.load().then(()=>{if(!rigWanted())return;rigsT.enable(true);hideGuestMeshes(true);rigsT.update(last,guests,handAt,MUCK);warmLater();redraw()},e=>console.warn('NOIR rig',e))},undefined,()=>{})
  // 自分の腕と手袋(NOIR-Nine の Hero Left / Right)。卓の手前の縁に置いたまま
  const heroOld=()=>new GLTFLoader().load(asset('noir-hero.glb'),d=>{let s=d.scene
  s.traverse(o=>{if(o.isMesh){o.castShadow=hi;if(!hi&&!/brass|Gilt|Silver|Alabaster/i.test(o.material.name))o.material=new T.MeshLambertMaterial({color:o.material.color})}})
@@ -409,8 +409,8 @@ m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n
 // 手首が動いても織り目が滑らないよう、変形前の頂点座標を使う。
 person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,gain:1.26}:{gain:.62,at:[99,4.71]})}o.userData.lk={hi:m,mid:m.userData.mid};o.material=level()==='high'?m:m.userData.mid})
  {let w=watchGlb();if(w)watchMesh(w).then(({geometry,material})=>A.wearWatch(geometry,material,watchFit(ARM_SIZE)),()=>{}).then(redraw)}   // 自分の左の手首の腕時計(着けている時だけ、描く回数が1回増える)
- let s=heroRoot=A.root;my=A;syncSleeves(last?.seats?.find(p=>p.seat===last.me)?.rig);arms={L:[s],R:[s]};scene.add(s);lowSwap();redraw()},undefined,heroOld);else heroOld()
- main.classList.add('venue');lowSwap();size()},undefined,()=>{clubLoading=false;oldVenue()})}
+ let s=heroRoot=A.root;my=A;syncSleeves(last?.seats?.find(p=>p.seat===last.me)?.rig);arms={L:[s],R:[s]};scene.add(s);lowSwap();warmLater();redraw()},undefined,heroOld);else heroOld()
+ main.classList.add('venue');lowSwap();size();warmLater()},undefined,()=>{clubLoading=false;oldVenue()})}
  if(level()!=='low')loadClub()
  // 画質「低」(自動で下がった時も)は会場を隠し、自前の軽い卓だけにする。戻したら会場を出す(まだなら読む)
  const lowSwap=()=>{let low=level()==='low';if(!clubOn){if(!low)loadClub();return}
@@ -986,6 +986,8 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  main.addEventListener('pointerup',up);main.addEventListener('pointercancel',up)}
  // 材質の用意は、実際に描く先(ぼかし用の下描き)に合わせて行う。画面あてに用意すると別物になり、初めて使う瞬間にもう一度作られて動きが止まる
  function warm(){let old=r.getRenderTarget();r.setRenderTarget(useDof()||!AA?composer.readBuffer:null);try{if(!r.extensions.has('KHR_parallel_shader_compile')){r.compile(scene,cam);return Promise.resolve(scene)}return r.compileAsync(scene,cam)}finally{r.setRenderTarget(old)}}
+ let warmT=0
+ function warmLater(){clearTimeout(warmT);warmT=setTimeout(()=>{warmT=0;warm().then(()=>redraw(),()=>{})},60)}
  // シェーダーを先にまとめて用意する(初めてALL-IN印などが出た瞬間に止まらないように)
  {let m=marker(0),keep=[puck.visible,m.visible];puck.visible=m.visible=true;key.castShadow=true;inst.forEach(o=>o.count=1);casters.count=1;blobs.count=1
  let done=()=>{write(performance.now());draw()}
