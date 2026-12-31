@@ -89,6 +89,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  }
 
  const edge=new T.MeshPhysicalMaterial({color:0xf3efe4,roughness:.36,metalness:0,specularIntensity:.55,clearcoat:.28,clearcoatRoughness:.32,envMapIntensity:.45})
+ const getLinen=()=>{const l=mats._linen||(mats._linen=tex(128,g=>{g.fillStyle='#808080';g.fillRect(0,0,128,128);for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){const v=((x+y)%8===0?148:112)+((Math.random()-.5)*18)|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(x,y,2,2)}},128));if(!l._ready){l._ready=true;l.colorSpace=T.NoColorSpace;l.wrapS=l.wrapT=T.RepeatWrapping;l.repeat.set(9,13);l.anisotropy=hooks.aniso||8}return l}
  // Large corner indices for public cards. Keep the original back and
  // player cards untouched, including every face-down and peek state.
  const publicFaces=new Map()
@@ -99,12 +100,13 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
      const paper=g.createLinearGradient(0,0,120,268)
      paper.addColorStop(0,'#fffdf6');paper.addColorStop(1,'#e6dfce')
      g.fillStyle=paper;g.fillRect(0,0,192,268)
+     g.strokeStyle='rgba(175,162,138,.32)';g.lineWidth=2;g.strokeRect(3,3,186,262)
      g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
      g.textAlign='center';g.font='bold 152px Arial,sans-serif'
      g.fillText(c[0]==='T'?'10':c[0],96,123,164)
      g.font='bold 139px Georgia,serif';g.fillText(c[1],96,242,135)
    },268)
-   const m=new T.MeshBasicMaterial({map,toneMapped:false})
+   const m=new T.MeshPhysicalMaterial({map,bumpMap:getLinen(),bumpScale:.0065,roughness:.40,metalness:0,specularIntensity:.45,clearcoat:.28,clearcoatRoughness:.34,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.56,envMapIntensity:.30})
    publicFaces.set(c,m)
    return m
  }

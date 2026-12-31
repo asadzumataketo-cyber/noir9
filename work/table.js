@@ -470,7 +470,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  let top=tex(256,c=>face(c,false)),bump=data(256,c=>face(c,true))
  let rim=tex(256,c=>{c.fillStyle=body;c.fillRect(0,0,256,16);clay(c,256,16,.08);c.fillStyle=ins;for(let j=0;j<8;j++){let x=(j+.5)*32;c.fillRect(x-8,0,16,16)}},16)
  let faceMat=new T.MeshStandardMaterial({map:top,bumpMap:bump,bumpScale:.9,roughness:.58,envMapIntensity:.55})
- return [new T.MeshStandardMaterial({map:rim,bumpMap:clayMicroBump,bumpScale:.12,vertexColors:true,roughness:.70,envMapIntensity:.42}),faceMat,faceMat]
+ return [new T.MeshStandardMaterial({map:rim,bumpMap:clayMicroBump,bumpScale:.15,vertexColors:true,roughness:.66,envMapIntensity:.55}),faceMat,faceMat]
  })
  // 本人が選んだチップのデザイン(noir9/design の画像)を読み込んで、上のCanvasの仮の絵と差し替える。読めない時は仮の絵のまま
  {const L=new T.TextureLoader(),put=(m,key,url,color)=>L.load(url,t0=>chipEdge(t0,'rim',t=>{if(color)t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let old=m[key];m[key]=t;old?.dispose();m.needsUpdate=true;redraw()}),undefined,()=>{})
@@ -501,7 +501,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  const casterGeo=new T.CylinderGeometry(R*.96,R*.96,1,14);casterGeo.translate(0,.5,0)
  const casters=new T.InstancedMesh(casterGeo,new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),CAP);casters.count=0;casters.castShadow=true;casters.frustumCulled=false;scene.add(casters)
  // 接地影(コンタクトAO): チップ縁の直下を濃く締め、外周へ柔らかく抜ける2段グラデーション(256px)
- const blob=tex(256,c=>{let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(0,0,0,.92)');g.addColorStop(.28,'rgba(0,0,0,.78)');g.addColorStop(.55,'rgba(0,0,0,.38)');g.addColorStop(.82,'rgba(0,0,0,.10)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,256,256)})
+ const blob=tex(256,c=>{let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(0,0,0,.95)');g.addColorStop(.26,'rgba(0,0,0,.82)');g.addColorStop(.52,'rgba(0,0,0,.40)');g.addColorStop(.80,'rgba(0,0,0,.10)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,256,256)})
  const shadowGeo=new T.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2)
  const blobs=new T.InstancedMesh(shadowGeo,new T.MeshBasicMaterial({map:blob,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),CAP);blobs.count=0;blobs.frustumCulled=false;blobs.renderOrder=1;scene.add(blobs)
 
