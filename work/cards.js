@@ -197,7 +197,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
- const BOARD_TILT=+(localStorage.noirBoardTilt??1.16),size0=b=>b.w
+ const BOARD_TILT=+(localStorage.noirBoardTilt??.62),size0=b=>b.w
  const MUCK=hooks.muck?new T.Vector3(hooks.muck.x,.012,hooks.muck.z):new T.Vector3(-.5,.012,-3.3)   // 捨て札置き場(spots.mjs と同じ)
  // 札を捨てる(本人が選んだ Claude 版): はじいて低く飛び、フェルトをすべって止まる。フォールドした札は次のハンドまで置いておく
  const mk={},qf=new T.Quaternion(0,1,0,0),qm=new T.Quaternion(),vm=new T.Vector3()

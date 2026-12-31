@@ -34,7 +34,7 @@ const SX=1.52
 export const A=6.1*SX*.86*TABLE_W,B=6.1*.86            // 卓のふちの楕円(半径)
 export const R=.255,GAP=.54                      // チップの半径と、山どうしの間隔
 export const CARD={w:.78,d:.78*88/63,gap:.5}    // 相手の手札1枚の幅・奥行き、2枚の中心の間隔
-export const BOARD={w:.95,d:.95*88/63,gap:1.0,z:1.0}   // 少し手前に置き、奥のポットが札の上に見えるようにする
+export const BOARD={w:.76,d:.76*88/63,gap:.82,z:1.0}   // 実物大(手札と同寸)に揃え、奥のポットが札の上に見えるようにする
 export const PUCK=.4,MARK=.5
 export const MUCK={x:0,z:-2.95}   // ディーラーの前、ポットの奥
 // 置き場所の比率(楕円のふちを1とした、中央からの距離)
