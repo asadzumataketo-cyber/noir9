@@ -87,9 +87,13 @@ function dress(root) {
   lift(root); if (!LOOK) return
   root.traverse(o => {
     if (!o.isMesh || !o.material) return
-    const m0 = o.material, dye = m0.name.startsWith('Dye'); let m = dye ? null : lookOf.get(m0.uuid)
-    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: 1, gain: .58 } : { gain: .82 }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(m0.uuid, m) }
-    o.userData.lk = { hi: m, mid: m0, base: dye ? m0.color.clone() : null }; if (level() === 'high') o.material = m
+    const dye = o.material.name.startsWith('Dye')
+    // 卓の衣装だけに適用し、共有の素体や着せ替え用の材質には書き込まない。
+    const m0 = dye ? o.material.clone() : o.material
+    if (dye) { m0.metalness = 0; m0.roughness = .88; m0.envMapIntensity = .52 }
+    let m = dye ? null : lookOf.get(m0.uuid)
+    if (!m) { m = m0.clone(); m.name = m0.name; if (!dye) m.color.setScalar(1); person(m, dye ? { cloth: .9, gain: .72 } : { gain: .82 }); m.envMapIntensity = dye ? .5 : 1.25; if (!dye) lookOf.set(m0.uuid, m) }
+    o.userData.lk = { hi: m, mid: m0, base: dye ? m0.color.clone() : null }; o.material = level() === 'high' ? m : m0
   })
 }
 // 正面に見える4席(k=3〜6)だけは、しわとカフスの形が残っている細かい版(_seat、本人の Rig を tools/mid.mjs で軽くしたもの)にする。画質「高」だけ。
