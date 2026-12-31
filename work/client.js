@@ -647,6 +647,11 @@ function draw(v){
  let role=winner?.rank
  $('banner').innerHTML='<b>'+(v.runout?(v.squeeze?'RIVER…':'ALL IN'):end?((role==='ロイヤルフラッシュ'?'♛ ':'')+(role?(wins[0].tie?'引き分け　':'')+role:'フォールド決着')):t?.over?'TOURNAMENT OVER':t?.onBreak?'BREAK':v.phase==='wait'?(t&&!t.started?'TOURNAMENT':'WAITING FOR PLAYERS'):turn?turn.name+' の番':'')+'</b><span id="time"></span>'
  $('banner').classList.toggle('mine',!!mine&&!end&&!v.runout)   // 自分の番は下の帯に出すので、ここには出さない
+ // プロ中継風ライブ・アクション履歴 HUD (最新 3 手 + ストリート表示。シンプルモードでは非表示)
+ {let feed=$('noir-feed');if(!feed){feed=document.createElement('div');feed.id='noir-feed';feed.style.cssText='position:absolute;z-index:18;left:12px;top:52px;max-width:min(220px,42vw);pointer-events:none;font:500 11px/1.45 var(--n-ja,sans-serif);color:rgba(255,248,232,.86);background:rgba(10,12,15,.52);backdrop-filter:blur(6px);border:1px solid rgba(212,175,98,.24);border-radius:8px;padding:6px 9px;transition:opacity .25s';$('game').append(feed)}
+ let logs=v.logs?.slice(-3)||[],st=end?'SHOWDOWN':v.board?.length===5?'RIVER':v.board?.length===4?'TURN':v.board?.length===3?'FLOP':'PREFLOP'
+ feed.hidden=simple||!logs.length||v.phase==='wait'
+ if(!feed.hidden)feed.innerHTML='<div style="font:700 10px/1.2 Georgia,serif;letter-spacing:.12em;color:#e6c273;margin-bottom:3px">'+st+' · HAND #'+v.no+'</div>'+logs.map((l,i)=>'<div style="opacity:'+(i===logs.length-1?1:.62)+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(l)+'</div>').join('')}
  // 練習モードの目安(AIが同じ場面でどうするか)。対人戦ではサーバーが送らない
  if(mine&&t?.guide&&opts.guide!==false){let g=t.guide,pc=x=>Math.round(x*100)+'%';txt('street','目安: '+g.action+'　勝率 約'+pc(g.eq)+(g.need?'　必要 '+pc(g.need)+(g.bf>1.05?'(チップだけなら '+pc(g.chip)+'、BF '+g.bf.toFixed(2)+')':''):''))}
  if(end&&wins.length)txt('street',winnersText(wins))

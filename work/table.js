@@ -115,13 +115,14 @@ export function setup(el){
  dealArm.o.quaternion.copy(dealArm.q).multiply(qa.setFromEuler(ea.set(rx,ry,0)))}
  // ドラッグで見回す(座ったまま首を回す)。指を離すと正面へ戻る
  const camL=cam.clone(),UP=new T.Vector3(0,1,0),look={yaw:0,pitch:0,gy:0,gp:0,drag:null}
- let pitch=PITCHES[0],goal=pitch,frame,tickAt=0,inTick=false,last=null,foc=new T.Vector3(),focGoal=new T.Vector3(),focusSeat=null
+ let pitch=PITCHES[0],goal=pitch,frame,tickAt=0,inTick=false,last=null,foc=new T.Vector3(),focGoal=new T.Vector3(),focusSeat=null,camCue=null
+ function pulseCam(x,z,pitchOff=-.02,ms=1100){if(reducedCamera()||localStorage.noirMotion==='off'||simple)return;camCue={x,z,pitchOff,until:performance.now()+ms};aimGoal()}
  function aim(neutral){
  const seated=clubOn&&level()!=='low'
  const focusTable=seated&&!customWidth&&cam.aspect>1
  const side=seated&&view.corner
  const lean=seated?view.lean:0
- const f=neutral||reducedCamera()||localStorage.noirMotion==="off"?0:1,tx=foc.x*f,tz=EYE.z+foc.z*f,d=EYE.d*(1-.05*f*Math.min(1,foc.length()/.6))
+ const f=neutral||reducedCamera()||localStorage.noirMotion==="off"?0:1,tx=foc.x*f,tz=EYE.z+foc.z*f,d=EYE.d*(1-.05*f*Math.min(1,foc.length()/.6)-.035*f*dramaVal)
  if(side){
    // Move the eye in front of the near shoulder. Keep all three height
    // settings relative to the same resting pitch and retain the zoom cue.
@@ -280,8 +281,9 @@ export function setup(el){
  // 視点は動かさない(本人 Dec 25「ターン変わると画面ズレたり…が嫌」)。番の人へ寄せる・ハンドの終わりに中央へ寄る・場札で寄るのはやめた。
  // オールインの低い視点だけ残す。前の動きに戻すときは localStorage.noirCamMove='1'
  const CAM_MOVE=localStorage.noirCamMove==='1'
- function aimGoal(){let a=focusSeat==null||!CAM_MOVE?null:prevAn['S'+focusSeat];focGoal.set(0,0,0);goal=pitchBase+(cineMode==='low'?-.07:CAM_MOVE&&cineMode==='board'?-.03:0)
- if(CAM_MOVE&&cineMode==='board')focGoal.set(0,0,-.85);else if(cineMode==='low')focGoal.set(0,0,-.3);else if(CAM_MOVE&&leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
+ function aimGoal(){let a=focusSeat==null||!CAM_MOVE?null:prevAn['S'+focusSeat],cue=camCue&&performance.now()<camCue.until?camCue:null
+ focGoal.set(0,0,0);goal=pitchBase+(cineMode==='low'?-.07:CAM_MOVE&&cineMode==='board'?-.03:0)+(cue?cue.pitchOff:0)
+ if(CAM_MOVE&&cineMode==='board')focGoal.set(0,0,-.85);else if(cineMode==='low')focGoal.set(0,0,-.3);else if(cue)focGoal.set(cue.x,0,cue.z);else if(CAM_MOVE&&leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  // Use the same account dye as the seated avatar, including reconnects.
  function syncSleeves(look){
    if(!my)return
@@ -771,6 +773,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  if(!f)continue
  let ids=new Map();for(let [i,c] of own.entries())ids.set(B+':'+c.d+':'+had[c.d]++,i);for(let [i,c] of laid.entries())ids.set(c.id,own.length+i)
  mix[B]={n:amt[B],c:n};falls[B]={f,t0:now,ids}
+ pulseCam(q.bet.x*.14,q.bet.z*.10-.35,-.024,1350)
  let k=((p.seat-s.me)%9+9)%9;if(!k)myHands()?.push(own.map(at),q.bet,now+(GATHER-PUSH_AT)*1000,f.reach,f.end);else rigsT.hand(k,{kind:'push',from:own.map(at),to:f.end,run:f.reach},now+(GATHER-PUSH_AT)*1000)}
  }
  const fallMove=(F,i)=>({fall:F,dur:Infinity,at:(t,o)=>F.f.pose(i,o)})
@@ -811,7 +814,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
   let s0='S'+k.slice(1),sa=an[s0]||was[s0],toP=at?{x:at.reduce((a,p)=>a+p.x,0)/at.length,z:at.reduce((a,p)=>a+p.z,0)/at.length}:f.pos
   if(sa?.pos&&Math.hypot(toP.x-sa.pos.x,toP.z-sa.pos.z)>.8){
    let pp=planPush({from:{x:sa.pos.x/MM,z:sa.pos.z/MM},to:{x:toP.x/MM,z:toP.z/MM},n:Math.min(fresh3,24),seed:1+Math.floor(hash((s.no||0)+':'+k+':'+fresh3+':spill')*1e6),collapse:'auto'})
-   if(pp.collapsed){pushSpill=pp;playClayHits(pp.hits,act?PUSH_AT:0,fxOpts.soft?.55:1)}
+   if(pp.collapsed){pushSpill=pp;playClayHits(pp.hits,act?PUSH_AT:0,fxOpts.soft?.55:1);pulseCam(toP.x*.10,toP.z*.08-.20,-.014,950)}
   }
  }
  cols.forEach((col,ci)=>{
@@ -976,6 +979,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  let dt=Math.min(.5,Math.max(0,(now-(tickAt||now))/1000));if(tickAt&&dt>0)frameSample(dt*1000);tickAt=now
  if(grip.hold){gripStep(now);motion=true}
  if(reducedCamera()||localStorage.noirMotion==='off')goal=pitchBase;cancelAnimationFrame(frame);let more=Math.abs(goal-pitch)>.001;pitch+=(goal-pitch)*.14
+ if(camCue&&now>=camCue.until){camCue=null;aimGoal()}else if(camCue)more=true
  if(foc.distanceToSquared(focGoal)>4e-5){foc.lerp(focGoal,simple?1:1-Math.exp(-dt/.16));more=true}else foc.copy(focGoal)
  if(rigsT.step(dt,now))more=true   // 手に持ったチップと札は人物の手に付いていくので、先に人物を動かす
  if(motion){write(now,false);more=true}
