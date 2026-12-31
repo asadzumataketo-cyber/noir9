@@ -2,108 +2,153 @@
 // 所有と装備の確定はサーバー(/api)が決める。ここでの試着は画面の中だけで、保存されない。
 import * as T from 'three'
 import { LoungeScene, STATIONS } from './scene.js'
-import { Avatar, EMOTE_OWN, SKIN, HAIR } from './avatar.js'
-import { GuestAvatar, MASK } from './guest.js'
+import { Extras } from './avatar.js'
 import { RigAvatar } from './rig-avatar.js'
-import { loadRig, maskOf, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
+import { lookKey, plain, stock, savePortrait, readPortrait } from '../mine.mjs'
+import { takePortrait, SHOT } from './portrait.js'
+import { loadRig, maskOf, MASKS, MASK_NAMES, DYES } from '../avatar/noir-rig.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { chipStack, cardPair, pokerTable, frameModel, plate, trophy, FxPreview } from './props.js'
-import { initMobile, server, renderScale, useShadows, level } from '../mobile.mjs'
+import { StillLife, FxPreview } from './props.js'
+import { chairStyle } from './fabric.js'
+import { initMobile, server, renderScale, level } from '../mobile.mjs'
+import { keepGear } from '../season/link.mjs'
+import { changeSession } from '../account/session.mjs'
+import { friendHome } from '../account/return.mjs'
+import { bindAccount, bindWays, DONE } from '../account/entry.mjs'
+import { wayButtons, card, page, link } from '../account/gate.mjs'
+import { ways, googleReturn } from '../account/methods.mjs'
+import { stopHTML } from '../stopnote.mjs'
+import { chips } from '../money.mjs'
+import { leave } from '../shop/client.mjs'
 
 initMobile()
 const $ = id => document.getElementById(id)
 const esc = x => String(x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
 const LS = localStorage, srv = server(), base = srv.app ? '' : '/'
 const RAR = { COMMON: '#8d8f94', RARE: '#4f86d9', EPIC: '#9a63d6', LEGENDARY: '#d4ad62', MYTHIC: '#c9413e' }
-const OBTAIN = { starter: '初期配布', free: 'ラウンジで受け取り', pass_free: 'シーズンパス(無料)', pass_premium: 'シーズンパス(プレミアム)', ranking: 'ランキング報酬', achievement: '実績', event: 'イベント' }
 
-// 展示エリアごとに出す一覧(カテゴリー)
+// 展示エリアごとに出す一覧(カテゴリー)。絵や形がまだ仮の物は並べない(本人の決定 2026-12-26。持ち物の記録はそのまま残る)。
+// 並べられる物が1つもない欄は、欄ごと出さない。物ができて real() が真になれば、欄も自動で出る。
+// 並べて確かめたいときは、住所に ?temp=1 を付けるか localStorage.noirTemp='1'
+const TEMP = new URLSearchParams(location.search).get('temp') === '1' || LS.noirTemp === '1'
 const PANELS = {
-  avatar: [['avatars', '体']],
-  closet: [['outfits', '衣装'], ['shoes', '靴'], ['hats', '帽子'], ['eyewear', 'サングラス'], ['watches', '時計'], ['rings', '指輪']],
-  face: [['hairstyles', '髪型'], ['_custom', '顔・肌・体型']],
-  frames: [['frames', 'フレーム'], ['nameplates', 'ネームプレート'], ['backgrounds', '背景']],
-  vault: [['chips', 'チップ']],
-  cards: [['cards', 'カード']],
-  table: [['tables', 'テーブル']],
-  trophies: [['titles', '称号']],
-  stage: [['emotes', 'エモート'], ['winfx', '勝利演出'], ['allinfx', 'オールイン演出']],
+  avatar: [['avatars', '仮面']],
+  closet: [['outfits', '衣装'], ['_custom', '布の色'], ['gloves,cuffs', '手袋と袖口'], ['eyewear', 'サングラス'], ['watches', '時計'], ['pins', 'ピン'], ['rings', '指輪']],
+  crown: [['hats', '王冠']],
+  table: [['cards,chips,tables', 'カードとチップ'], ['frames', 'フレーム'], ['nameplates', '名札'], ['backgrounds', '背景'], ['titles', '称号']],
+  stage: [['emotes', 'エモート'], ['winfx', '勝利の光'], ['allinfx', 'オールイン']],
 }
-// Rig の仮面の見本の色(一覧の色の帯)と、Rig の席の位置(会場の席の基準から前後に)
-const MASK_SW = { horse: 'linear-gradient(135deg,#5a3a22,#d8c08a)', jackal: 'linear-gradient(135deg,#151518,#d8c08a)', owl: 'linear-gradient(135deg,#efe9dc,#d8c08a)', fox: 'linear-gradient(135deg,#b3202a,#efe9dc)' }
-const RIG_SEAT_DZ = .2
+// 並べてよい物か: 本物の形と質感で見せられるもの。衣装は、いまの3つの型(タキシード・立ち襟・タンク)で名前どおりに見えるものだけ
+const OUTFIT_OK = new Set(['suit', 'tux', 'jacket']), OUTFIT_NG = new Set(['outfits.knit-blazer', 'outfits.marble-suit'])
+const real = it => it.look?.pic || it.id === 'titles.founder' ? !!me?.inventory.includes(it.id) :   // シーズンと古参の報酬は、持っている人にだけ並べる
+   it.id === 'cards.classic-4' || it.starter && (it.slot === 'winfx' || it.slot === 'allinfx') ? false : it.category === 'avatars' ? true :   // 4色の札は卓でまだ使えないので出さない。元からの光は「付けない」で戻せる
+   it.category === 'outfits' ? OUTFIT_OK.has(it.look.cut) && !OUTFIT_NG.has(it.id) : it.art === 'game'
+// 仮の物でも、いま着けている物は、外したり替えたりできるように本人にだけ並べる。替えて装備すると一覧から消える
+const worn = it => !it.starter && saved[it.slot] === it.id
+const shown = c => {
+  const cs = c.split(','), all = catalog.items.filter(i => cs.includes(i.category)), l = all.filter(i => TEMP || real(i) || worn(i))
+  return l.length && l.every(worn) && !OPTIONAL.has(l[0].slot) ? all.filter(i => worn(i) || i.starter) : l   // 外せない部位は、元の物に戻せるように最初の物も出す
+}
+// 実物を撮った小さな画像(作り方は noir9/home/tools/thumbs.cjs)
+const pic = n => base + 'art/home/lg-' + n + '.webp'
+const thumb = it => it.look?.pic ? base + 'art/season/' + it.look.pic + '.webp' : it.category === 'avatars' ? pic('mask-' + maskOf(it.look)) : it.category === 'emotes' ? base + it.thumbnail : real(it) ? pic(it.id.split('.')[1]) : null
 const DYE_NAMES = ['そのまま', '黒', '炭', '紺', '深緑', '焦茶', 'ワイン', '生成り', '金茶']
-const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring'])
+const RAR_JA = { COMMON: 'コモン', RARE: 'レア', EPIC: 'エピック', LEGENDARY: 'レジェンド', MYTHIC: 'ミシック' }
+const OPTIONAL = new Set(['hat', 'eyewear', 'watch', 'ring', 'gloves', 'cuffs', 'winfx', 'allinfx', 'background', 'title', 'pin', 'frame'])
 
 let catalog = null, byId = new Map(), me = null, offline = false, token = LS.noirToken || null
 let saved = {}, trial = {}, tab = null, avatarSettings = null
 
 const q = level()
-const scene = new LoungeScene($('view'), { quality: q, scale: renderScale(false), shadows: useShadows(false) })
-let avatar = new Avatar(); scene.podium.add(avatar.root)
-// 画質「中」「高」: 本人の NOIR-Club を部屋に、本人の NOIR9-Rig(骨格つき・着席)を中央のアバターにする。
-// Rig を読めないときは NOIR-Nine のキャラ(Guest 01)。画質「高」は更衣室用、「中」は卓用(_lod)の形を使う。
-// 読めないとき(古い端末・通信の失敗)はコードで作った仮の部屋と人物のまま
-if (q !== 'low') {
-  const load = url => new Promise((ok, ng) => new GLTFLoader().load(url, g => ok(g.scene), undefined, ng))
-  const rigData = loadRig('avatars/', q !== 'high').catch(e => { console.warn('Rig を読めませんでした', e); return null })
-  Promise.all([load('noir-club.glb'), load('noir-guests.glb'), rigData]).then(([club, guests, rig]) => {
-    scene.useClub(club)
-    const glbCache = new Map(), loadGlb = url => { if (!glbCache.has(url)) glbCache.set(url, load(url)); return glbCache.get(url) }
-    const ga = rig ? new RigAvatar(rig, { pos: [0, 0, scene.seatZ + RIG_SEAT_DZ], rotY: Math.PI }, loadGlb) : new GuestAvatar(guests, { pos: [0, 0, scene.seatZ], rotY: Math.PI }, loadGlb)
-    scene.rigMode = !!rig
-    // トロフィーの棚の真ん中に本人の Regalia のトロフィー(Open)を飾る
-    loadGlb('regalia/Open.glb').then(o => {
-      const g = new T.Group(), ped = new T.Mesh(new T.CylinderGeometry(.2, .24, .95, 40), new T.MeshStandardMaterial({ color: '#0d0c0e', roughness: .25, metalness: .3 }))
-      ped.position.y = .475; ped.castShadow = ped.receiveShadow = true; const t = o.clone(true); t.position.y = .95; t.traverse(m => { if (m.isMesh) m.castShadow = true })
-      g.add(ped, t); g.position.set(0, 0, .8); scene.furn.trophies.add(g)
-    }).catch(() => {})
-    avatar.root.removeFromParent(); scene.scene.add(ga.root); avatar = ga
-    // 仮面の下の髪と顔は見えないので、「仮面と小物」の展示では帽子・サングラス・仮面の色を選ぶ
-    PANELS.face = [['hats', '帽子'], ['eyewear', 'サングラス'], ['_custom', rig ? '衣装の色' : '仮面の色']]
-    if (rig) {
-      STATIONS.face.label = '帽子と色'; PANELS.avatar = [['avatars', '仮面']]
-      // Rig は席が少し奥で、座ると頭が低い。仮面を選びやすいよう、腰から王冠の上までが入る距離まで寄せる
-      const z = scene.seatZ + RIG_SEAT_DZ
-      STATIONS.avatar.eye = [-.32, 2.2, z - 2.15]; STATIONS.avatar.at = [-.32, 1.8, z]
-      if (scene.station === 'avatar') scene.go('avatar')
-    }
-    $('stations').querySelector('[data-k="face"]').textContent = STATIONS.face.label
-    if (scene.station === 'face') openStation('face')
-    if (me) wear(current())
-  }).catch(e => console.warn('会場を読めませんでした', e))
+const scene = new LoungeScene($('view'), { quality: q, scale: Math.max(1.5, renderScale(false)) })
+let avatar = new Extras()   // 人物が届くまでは誰も座らせない
+// 人物の代わりの絵: 仮面と衣装ごとに用意した、ホームと同じ絵。3Dの人物が届くまでの間と、3Dを描けない機械で使う
+const flat = $('flat'), stand = eq => { const it = STATIONS[scene.station].item, on = scene.flat || !avatar.rig; flat.hidden = !on || !!it && !scene.flat; flat.className = it ? 'item' : ''; if (on) { const u = it ? pic((eq.cards || '').split('.')[1] || 'noir-club') : base + stock(maskOf(L(eq.avatar)), eq.outfit); if (flat.getAttribute('src') !== u) flat.src = u } }
+// 人物はどの画質でも、本人の NOIR9-Rig の細かい形(1人だけなので軽い)。部屋は絵なので、読み込むのは人物と椅子だけ。
+// 読めないときは「もう一度読み込む」を出す。代わりの人形は出さない
+const load = url => new Promise((ok, ng) => new GLTFLoader().load(url, g => ok(g.scene), undefined, ng))
+const glbCache = new Map(), loadGlb = url => { if (!glbCache.has(url)) { const p = load(url); glbCache.set(url, p); p.catch(() => glbCache.delete(url)) } return glbCache.get(url) }
+const again = (f, n) => f().catch(e => { if (!n) throw e; return new Promise(r => setTimeout(r, 1500)).then(() => again(f, n - 1)) })
+async function seat() {
+  if (scene.flat) return
+  const w = $('wait'); w.hidden = false; w.disabled = true; w.textContent = '席を用意しています'
+  try {
+    const [rig, chair, suit, jacket] = await Promise.all([again(() => loadRig('avatars/', false), 2), ...['armchair', 'lounge_suit', 'lounge_jacket'].map(n => again(() => load('avatars/' + n + (q === 'high' || n === 'armchair' ? '' : '_lite') + '.glb'), 2))])
+    chairStyle(chair)
+    const ga = new RigAvatar(rig, { pos: [0, 0, 0], rotY: 0, scale: 1 }, loadGlb, { suit, jacket })
+    scene.turn.add(chair, ga.root); avatar = ga; stand({}); scene.gleam(); ga.onReady = () => kick()   // 時計とピンが届いたら描き直す
+    wear(me ? current() : saved)
+    w.hidden = true
+    if (scene.turn.visible) scene.yaw = SHOT.yaw; kick(1500)   // 代わりの絵と同じ向きから始めるので、絵が立体に入れ替わって動き出したように見える
+  } catch (e) { console.warn('人物を読めませんでした', e); w.disabled = false; w.textContent = 'もう一度読み込む' }
 }
-const fx = new FxPreview(scene.scene, new T.Vector3(0, 1.2, 0))
+$('wait').onclick = seat; seat()
+{ const r = $('room'), bl = $('blur'); scene.onView = (c, k, b) => { r.style.transform = 'translate3d(' + (-c.x * k).toFixed(1) + 'px,' + (-c.y * k).toFixed(1) + 'px,0) scale(' + k.toFixed(4) + ')'; bl.style.opacity = b.toFixed(3) } }   // 部屋の絵を、人物と同じ寄り方で動かす。寄るほど奥をぼかす
+const still = scene.flat ? { show() {} } : new StillLife(scene.items, base)
+if (new URLSearchParams(location.search).has('shoot')) window.__shoot = { T, STATIONS, scene, still, loadGlb, takePortrait, get avatar() { return avatar }, get byId() { return byId } }   // 一覧の小さな画像を撮るとき用
+const fx = new FxPreview(scene.scene, new T.Vector3(0, 1.25, .1))
 scene.anims.add(dt => { avatar.update(dt); fx.update(dt) })
-const fit = () => scene.resize(innerWidth, innerHeight); addEventListener('resize', fit); fit()
+const fit = () => { const a = document.querySelector('aside').getBoundingClientRect(); scene.free = a.left / innerWidth; document.documentElement.style.setProperty('--mid', a.left / 2 + 'px'); scene.resize(innerWidth, innerHeight) }; addEventListener('resize', () => { fit(); kick() }); fit()
 
-// 描画: 画面が裏に回ったら止める
-let last = performance.now(), running = true
-function frame(now) { if (!running) return; const d = (now - last) / 1000; scene.render(Math.min(.05, d), Math.min(.3, d)); last = now; requestAnimationFrame(frame) }
-document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running) { last = performance.now(); requestAnimationFrame(frame) } })
-requestAnimationFrame(frame)
+// 描画: 動いている間(試着、回転、ズーム、寄り、エモート)は画面と同じ速さで描く。止まったら、人物は呼吸の分だけゆっくり描き、
+// 品物だけの画面は描くのをやめる。次に描く予約はいつも1つだけで、裏に回ったら予約ごと消す(消さないと、戻るたびに二重に描く)
+const REST = 80   // 止まっている間の間隔(ミリ秒)
+let last = performance.now(), raf = 0, timer = 0, awake = 0, calm = 0
+const busy = () => performance.now() < awake || scene.moving || (!STATIONS[scene.station].item && avatar.moving) || fx.parts.length > 0
+const covered = () => $('modal').open && $('modal').className === 'gate'   // 会員証の画面が上をおおっている間は、見えない人物の呼吸を描かない
+const cancel = () => { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0 }
+function frame(now) {
+  raf = 0
+  const d = Math.max(0, now - last) / 1000, quick = busy(); last = now; calm = quick ? 0 : calm + 1
+  scene.render(Math.min(.12, d), Math.min(.3, d), calm % 4 > 0)   // 止まっている間は、影の描き直しも4回に1回
+  if (document.hidden || raf) return
+  if (busy()) raf = requestAnimationFrame(frame)
+  else if (!covered() && !STATIONS[scene.station].item && avatar.rig) timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(frame) }, REST)
+}
+// 何かが変わったとき: すぐ描き、しばらく速いままにする
+function kick(ms = 400) {
+  awake = Math.max(awake, performance.now() + ms); if (document.hidden || raf) return
+  if (!timer) last = Math.max(last, performance.now() - 50)
+  cancel(); raf = requestAnimationFrame(frame)
+}
+const wake = () => { cancel(); if (!document.hidden) { last = performance.now(); kick() } }
+document.addEventListener('visibilitychange', wake); addEventListener('pageshow', e => { if (e.persisted) wake() }); $('modal').addEventListener('close', wake)
+for (const t of ['pointerdown', 'click', 'keydown']) document.addEventListener(t, () => kick(), true)
+{ const m = T.DefaultLoadingManager; m.onProgress = m.onLoad = () => kick() }   // 絵や形が届いたら描き直す
+still.changed = kick
+kick()
+// ホームに出す自分の姿: 装備が決まって人物が落ち着いたら、1枚だけ撮って端末に残す。試着中の姿は撮らない
+let shotFor = '', shotTimer = 0
+async function portrait(wait = 1200) {
+  clearTimeout(shotTimer); if (offline || !me || !LS.noirToken || plain(saved, me.avatar)) return
+  const key = lookKey(saved, me.avatar); if (shotFor === key) return
+  if ((await readPortrait())?.key === key) return void (shotFor = key)
+  shotTimer = setTimeout(async () => {
+    if (document.hidden || !avatar?.rig || busy() || Object.keys(trial).length || key !== lookKey(saved, me.avatar)) return portrait()
+    try { const b = await takePortrait(scene); if (b) { await savePortrait(key, b); shotFor = key } } catch (e) { console.warn('姿を撮れませんでした', e); shotFor = key }
+  }, wait)
+}
 
-// 操作: ドラッグで視点(アバターの前ではアバターを回す)、ピンチ・ホイールで拡大縮小
+// 操作: ドラッグで視点(部屋は絵なので、人物と品物が回る)、ピンチ・ホイールで拡大縮小
 {
   const el = $('view'), pts = new Map(); let pinch = 0
   el.addEventListener('pointerdown', e => { pts.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId) })
   el.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...pts.values()]; const d1 = Math.hypot(c[0] - d[0], c[1] - d[1]); if (pinch) scene.zoom(d0 / d1); pinch = 1; return }
-    const dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY])
-    if (STATIONS[scene.station].spin && Math.abs(dx) > Math.abs(dy)) avatar.root.rotation.y += dx * .012
-    else scene.drag(dx, dy)
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); pts.set(e.pointerId, [e.clientX, e.clientY]); const [c, d] = [...pts.values()]; const d1 = Math.hypot(c[0] - d[0], c[1] - d[1]); if (pinch) scene.zoom(d0 / d1); pinch = 1; return kick() }
+    const dx = e.clientX - p[0]; pts.set(e.pointerId, [e.clientX, e.clientY])
+    scene.drag(dx); kick(150)
   })
   const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0 }
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
-  el.addEventListener('wheel', e => { e.preventDefault(); scene.zoom(e.deltaY > 0 ? 1.08 : .93) }, { passive: false })
+  el.addEventListener('wheel', e => { e.preventDefault(); scene.zoom(e.deltaY > 0 ? 1.08 : .93); kick() }, { passive: false })
 }
 
 // --- 通信 ---
 async function api(path, body) {
   const r = await fetch(srv.http + '/api/' + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) { const e = new Error(j.error || '通信できませんでした'); e.status = r.status; e.offline = j.offline; throw e }
+  if (!r.ok) { const e = new Error(j.error || '通信できませんでした'); e.status = r.status; e.offline = j.offline; e.stopped = j.stopped; throw e }
   return j
 }
 // エモートを選んだら、卓で相手に見えるのと同じスタンプをキャラの上に出す
@@ -113,129 +158,106 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = fals
 // --- 装備を3Dに反映する ---
 const L = id => byId.get(id)?.look || {}
 function wear(eq) {
+  stand(eq); if (scene.flat) return showcase(eq), kick()
+  if (avatar.root) avatar.root.visible = !!eq.outfit   // 装備が届くまでは、いすだけを見せる
   const av = L(eq.avatar)
   avatar.setBody(avatarSettings || {}, av)
-  avatar.setOutfit(L(eq.outfit)); avatar.setHair(L(eq.hair)); avatar.setShoes(eq.shoes ? L(eq.shoes) : null)
+  avatar.setOutfit(L(eq.outfit), eq.outfit)
   avatar.setHat(eq.hat ? L(eq.hat) : null); avatar.setEyewear(eq.eyewear ? L(eq.eyewear) : null)
-  avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null)
-  showcase(eq)
+  avatar.setGear({ gloves: eq.gloves, cuffs: eq.cuffs }); avatar.setWatch(eq.watch ? L(eq.watch) : null); avatar.setRing(eq.ring ? L(eq.ring) : null); avatar.setPin(eq.pin ? L(eq.pin) : null)
+  showcase(eq); kick()
 }
-// 展示エリアの中身(初めて開いたときに作る。チップ・カード・テーブルは選んだスキン)
-const built = {}
-function showcase(eq) {
-  const put = (slot, key, make) => {
-    const holder = scene.slots[slot]; if (!holder) return
-    if (built[slot]?.key === key) return
-    if (built[slot]) built[slot].obj.removeFromParent()
-    const obj = make(); holder.add(obj); built[slot] = { key, obj }
-  }
-  if (visited.has('vault')) put('vault', eq.chips, () => { const g = chipStack(byId.get(eq.chips), base); g.scale.setScalar(2.2); return g })
-  if (visited.has('cards')) put('cards', eq.cards, () => { const g = cardPair(byId.get(eq.cards), base); g.rotation.x = -.2; g.scale.setScalar(2.6); return g })
-  if (scene.clubMode) scene.tableSkin(byId.get(eq.table)?.look)
-  else if (visited.has('table')) put('table', eq.table, () => pokerTable(byId.get(eq.table)))
-  if (visited.has('frames')) put('frames', eq.frame + eq.nameplate + eq.background, () => shelfOf(['frames', 'nameplates', 'backgrounds'], eq))
-  if (visited.has('trophies')) put('trophies', eq.title + (me?.inventory.length || 0), () => trophyShelf(eq))
-}
-function shelfOf(cats, eq) {
-  const g = new T.Group(), owned = new Set(me?.inventory || [])
-  const frames = catalog.items.filter(i => i.category === 'frames')
-  frames.forEach((it, i) => { const f = frameModel(it); f.position.set((i % 6) * .27 - .68, 1.86 - Math.floor(i / 6) * .5 + .07, 0); f.scale.setScalar(it.id === eq.frame ? 1.25 : 1); if (!owned.has(it.id)) f.traverse(o => o.material && (o.material = o.material.clone(), o.material.color.multiplyScalar(.25))); g.add(f); if (f.userData.anim) scene.anims.add(dt => f.rotation.z += dt * (f.userData.anim === 'orbit' ? .8 : 0)) })
-  const np = byId.get(eq.nameplate), bg = byId.get(eq.background)
-  const a = plate(me?.name || 'GUEST', np?.look || {}, .5, .12, np?.name); a.position.set(-.35, .9, .05); g.add(a)
-  const b = plate(bg?.name || '', bg?.look || {}, .5, .3); b.position.set(.35, .97, .04); g.add(b)
-  return g
-}
-function trophyShelf(eq) {
-  const g = new T.Group(), owned = new Set(me?.inventory || [])
-  const list = catalog.items.filter(i => i.category === 'titles' && ['achievement', 'ranking'].includes(i.obtain.type)).slice(0, 15)
-  list.forEach((it, i) => { const t = trophy(owned.has(it.id), RAR[it.rarity]); t.position.set((i % 5) * .32 - .64, .77 + Math.floor(i / 5) * .5, 0); g.add(t) })
-  const tl = byId.get(eq.title); const p = plate('称号　' + (tl?.name || ''), { base: '#0d0d0f', text: '#d8c08a' }, .7, .1); p.position.set(0, 2.2, -.1); g.add(p)
-  return g
+// カードとチップと卓の布(開いたときに作る)
+function showcase(eq) { stand(eq); if (STATIONS[scene.station].item) still.show(eq); ringShow(eq) }
+// 枠の試着: 卓の名札に出るのと同じ、丸い絵と枠を大きく見せる
+function ringShow(eq) {
+  const on = tab === 'frames', r = L(eq.frame).ring; $('ring').hidden = !on; scene.items.visible = !!STATIONS[scene.station].item && !on; if (!on) return
+  $('ring').innerHTML = '<img src="' + esc(pic('mask-' + maskOf(L(eq.avatar)))) + '" alt="">' + (r ? '<img class="r" src="' + base + 'art/season/' + esc(r) + '.webp" alt="">' : '')
 }
 
 // --- 一覧 ---
-const visited = new Set(['avatar'])
 function openStation(key) {
-  scene.go(key); visited.add(key)
+  if (!catalog) return
+  scene.go(key); kick()
   for (const b of $('stations').children) b.classList.toggle('on', b.dataset.k === key)
-  const tabs = PANELS[key]; tab = tabs[0][0]
+  tab = null; picked.id = null; list(); showcase(current())
+}
+// 欄: 並べられる物がある欄だけ
+function tabBar() {
+  const tabs = PANELS[scene.station].filter(([c]) => c === '_custom' || shown(c).length); if (!tabs.some(([c]) => c === tab)) tab = tabs[0][0]
+  $('tabs').hidden = tabs.length < 2
   $('tabs').innerHTML = tabs.map(([c, n]) => '<button data-c="' + c + '"' + (c === tab ? ' class="on"' : '') + '>' + n + '</button>').join('')
-  list(); showcase(current())
 }
 const current = () => ({ ...saved, ...trial })
+const LOCK = '<svg class="lk" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9.5h-13z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+const tile = (cls, attr, img, name, extra = '') => '<button class="item' + cls + '" ' + attr + '><span class="ph">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" decoding="async">' : extra) + '</span><b>' + esc(name) + '</b></button>'
 function list() {
-  const box = $('items'); box.onclick = null   // 「顔・肌・体型」の操作を外してから一覧を出す
+  const box = $('items'); box.onclick = null   // 「布の色」の操作を外してから一覧を出す
+  tabBar()
   if (tab === '_custom') return custom(box)
-  const items = catalog.items.filter(i => i.category === tab), owned = new Set(me?.inventory || []), eq = current()
-  box.innerHTML = items.map(it => {
-    const on = it.slot === 'emote' ? (eq.emotes || []).includes(it.id) : eq[it.slot] === it.id
-    return '<button class="item' + (on ? ' on' : '') + (owned.has(it.id) ? '' : ' locked') + '" data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '">' +
-      (it.slot === 'emote' && it.thumbnail ? '<img class="sw" src="' + esc(it.thumbnail) + '" alt="" loading="lazy" decoding="async">' : '<span class="sw" style="background:' + swatch(it) + '"></span>') + '<b>' + esc(it.name) + (scene.rigMode && it.category === 'avatars' ? '<i class="mk">' + MASK_NAMES[maskOf(it.look)] + '</i>' : '') + '</b><small>' + it.rarity + (owned.has(it.id) ? '' : '　🔒 ' + OBTAIN[it.obtain.type]) + '</small>' +
-      (it.art === 'placeholder' ? '<i class="tmp">仮</i>' : '') + '</button>'
+  const owned = new Set(me?.inventory || []), eq = current(), isOn = it => it.slot === 'emote' ? (eq.emotes || []).includes(it.id) : eq[it.slot] === it.id
+  let items = shown(tab)
+  // 仮面は4種。名前が違っても見た目が同じものは1つにまとめ、着けているもの、持っているものの順で代表にする
+  if (tab === 'avatars' && !TEMP) items = MASKS.map(m => { const l = items.filter(i => maskOf(i.look) === m); return l.find(isOn) || l.find(i => owned.has(i.id)) || l[0] }).filter(Boolean)
+  box.className = tab === 'avatars' && !TEMP ? 'big' : ''
+  const none = s => OPTIONAL.has(s) ? tile(eq[s] && items.some(i => eq[s] === i.id) ? '' : ' on', 'data-none="' + s + '"', null, s === 'gloves' ? '元の手袋' : s === 'cuffs' ? '元の袖口' : '付けない', '<i class="none"></i>') : ''
+  box.innerHTML = items.map((it, n) => {
+    const own = owned.has(it.id), t = thumb(it)
+    return (items[n - 1]?.slot === it.slot ? '' : none(it.slot)) + tile((isOn(it) ? ' on' : '') + (own ? '' : ' locked'), 'data-id="' + esc(it.id) + '" style="--r:' + RAR[it.rarity] + '"', t, tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, it.slot === 'title' ? '<i class="ttl">' + esc(it.name) + '</i>' : '<i class="sw" style="background:' + swatch(it) + '"></i>').replace('</span><b>', (own ? '' : LOCK) + '</span><b>')
   }).join('')
-  if (OPTIONAL.has(items[0]?.slot)) box.insertAdjacentHTML('afterbegin', '<button class="item" data-none="' + items[0].slot + '"><span class="sw"></span><b>付けない</b><small>　</small></button>')
-  updateBar()
+  updateBar(); ringShow(eq); title(items.filter(i => i.slot !== 'emote' && isOn(i)))
 }
-function swatch(it) {
-  const l = it.look || {}, c = l.base || l.color || l.metal || l.body || l.back || l.felt || l.a || l.lens || l.case || l.tint
-  if (it.category === 'avatars') return scene.rigMode ? MASK_SW[maskOf(l)] : SKIN[l.skin] || '#888'
-  if (c && c !== 'current') return 'linear-gradient(135deg,' + c + ',' + (l.accent || l.edge || l.rim || l.b || l.text || c) + ')'
-  return 'linear-gradient(135deg,#1f5a45,#d8c08a)'
+// 左上に、いま着けている物の名前を大きく出す
+function title(on) {
+  const it = on.length > 1 ? on.find(i => i.id === picked.id) : on[0], n = tab === '_custom' ? DYE_NAMES[avatarSettings?.dye || 0] : !it ? '' : tab === 'avatars' && !TEMP ? MASK_NAMES[maskOf(it.look)] : it.name, b = $('now')
+  if (b.textContent === n) return; b.textContent = n; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''
 }
+function swatch(it) { const l = it.look || {}, c = l.base || l.color || l.metal || l.body || l.back || l.felt || l.a || l.lens || l.case || l.tint; return c && c !== 'current' ? 'linear-gradient(135deg,' + c + ',' + (l.accent || l.edge || l.rim || l.b || l.text || c) + ')' : 'linear-gradient(135deg,#1f5a45,#d8c08a)' }
 $('items').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return
-  if (b.dataset.none) { trial[b.dataset.none] = null; wear(current()); return list() }
+  if (b.dataset.none) { const s = b.dataset.none; trial[s] = s === 'frame' ? catalog.starters.frame[0] : null; wear(current()); return picked() }   // 枠は外す代わりに、最初の物へ戻す
   const it = byId.get(b.dataset.id); if (!it) return
-  if (it.slot === 'emote') { avatar.play(it.look.anim); stickerPop(it); if (!scene.rigMode && !EMOTE_OWN.has(it.look.anim)) toast('体の動きは仮の動きです(スタンプの絵は完成)'); return toggleEmote(it) }
-  if (it.slot === 'winfx' || it.slot === 'allinfx') { scene.go('stage'); fx.play(it.look, RAR[it.rarity]); toast(it.art === 'game' ? '今の演出の簡易プレビューです' : '仮の演出プレビューです') }
-  trial[it.slot] = it.id; wear(current()); list()
-  if (it.slot === 'cards' && built.cards) shuffle()
+  if (it.slot === 'emote') { avatar.play(it.look.anim); stickerPop(it); return toggleEmote(it) }
+  if ((it.slot === 'winfx' || it.slot === 'allinfx') && !it.look.pic) fx.play(it.look, RAR[it.rarity])
+  trial[it.slot] = picked.id = it.id; wear(current()); picked()
 })
+// 選んだ時: 一覧の位置はそのままで、選んだ物に光を走らせ、人物の映り込みもひと回りさせる
+function picked() { const y = $('items').scrollTop; list(); $('items').scrollTop = y; $('items').querySelector('.on')?.classList.add('hit'); scene.gleam(); kick(1200) }
 function toggleEmote(it) {
   const owned = new Set(me?.inventory || []); if (!owned.has(it.id)) return
   const cur = [...(current().emotes || [])], i = cur.indexOf(it.id)
   if (i >= 0) cur.splice(i, 1); else { if (cur.length >= 4) cur.shift(); cur.push(it.id) }
   trial.emotes = cur; list()
 }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.c; for (const x of $('tabs').children) x.classList.toggle('on', x === b); list() })
-$('stations').innerHTML = Object.entries(STATIONS).map(([k, s]) => '<button data-k="' + k + '"' + (k === 'avatar' ? ' class="on"' : '') + '>' + s.label + '</button>').join('')
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const near = NEAR[tab]; tab = b.dataset.c; list(); if (near || NEAR[tab]) { scene.focus(NEAR[tab]); kick() } })
+const NEAR = { watches: { top: .93, bot: .66, yaw: -.95 }, pins: { top: 1.19, bot: .87, yaw: -.3 } }   // 手首と胸へ寄る
+const ICON = {
+  avatar: '<path d="M2.5 8.2c3-1.6 6.2-1.7 9.5.2 3.3-1.9 6.5-1.8 9.5-.2.2 5-2 8.500-5.400 8.500-2 0-3-1.700-4.100-1.700s-2.100 1.700-4.100 1.700C4.500 16.700 2.300 13.200 2.500 8.200z"/><path d="M6 11.200c1.300-.9 2.700-.8 3.800.4-1.300.8-2.700.7-3.800-.4zM18 11.200c-1.300-.9-2.700-.8-3.800.4 1.300.8 2.700.7 3.800-.4z"/>',
+  closet: '<path d="M8.300 3.500 4 6v14.500h16V6l-4.300-2.500L12 13z"/><path d="M8.300 3.500 7 8.200l2.200.9M15.700 3.500 17 8.200l-2.200.9M12 13v7.500M10.200 5l1.8 1.300L13.800 5"/>',
+  crown: '<path d="M4 18 2.800 7.500l5 4L12 5l4.200 6.5 5-4L20 18zM4.500 21h15"/>',
+  table: '<path d="m3 6.800 5.800-1.700 3.700 12.700-5.800 1.700zM11 4.500h8.500v14h-5.800"/><path d="m15.700 8.500 1.9 2.900-1.9 2.900-1.9-2.900z"/>',
+  stage: '<path d="M4 4.500h16v12h-8.500L7 20.500v-4H4z"/><path d="M9 9.200v.9M15 9.200v.9M8.800 12.300c1.9 1.9 4.500 1.9 6.400 0"/>',
+}
+$('stations').innerHTML = Object.entries(STATIONS).map(([k, s]) => '<button data-k="' + k + '"' + (k === 'avatar' ? ' class="on"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg><span>' + s.label + '</span></button>').join('')
 $('stations').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openStation(b.dataset.k) })
 
-// 顔・肌・髪色・体型・表情・ひげ(サーバーに範囲の確認あり)
-const CUSTOM = [['face', '顔', 6], ['skin', '肌の色', 6], ['hairColor', '髪の色', 8], ['build', '体型', 3], ['mood', '表情', 5], ['beard', 'ひげ', 5]]
-const NAMES = { build: ['細身', '標準', 'がっしり'], mood: ['ふつう', '笑顔', '自信', '真剣', '驚き'], beard: ['なし', '口ひげ', '短いひげ', '口ひげ+ひげ', '長いひげ'] }
+// 衣装の色(サーバーに範囲の確認あり)
 function custom(box) {
-  const s = avatarSettings
-  if (scene.rigMode) {
-    const d = s.dye || 0
-    box.innerHTML = '<div class="dyes">' + DYES.map((c, i) => '<button data-dye="' + i + '" aria-label="' + DYE_NAMES[i] + '"' + (i === d ? ' class="on"' : '') + '><i class="dot" style="background:' + (c || 'linear-gradient(135deg,#333,#d8c08a)') + '"></i>' + DYE_NAMES[i] + '</button>').join('') + '</div><p class="note">衣装の布の色を変えます。金具や襟の色は変わりません。</p>'
-    box.onclick = e => { const b = e.target.closest('button[data-dye]'); if (!b) return; s.dye = Number(b.dataset.dye); trial._avatar = true; wear(current()); custom(box); updateBar() }
-    return updateBar()
-  }
-  if (scene.clubMode) {
-    box.innerHTML = '<div class="step"><span>仮面の色</span><button data-k="skin" data-d="-1">‹</button><b><i class="dot" style="background:' + MASK[s.skin % MASK.length] + '"></i></b><button data-k="skin" data-d="1">›</button></div><p class="note">仮面の縁の金属は、選んだアバターで変わります。</p>'
-    box.onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; s.skin = (s.skin + Number(b.dataset.d) + MASK.length) % MASK.length; trial._avatar = true; wear(current()); custom(box); updateBar() }
-    return updateBar()
-  }
-  box.innerHTML = CUSTOM.map(([k, n, max]) => '<div class="step"><span>' + n + '</span><button data-k="' + k + '" data-d="-1">‹</button><b>' +
-    (k === 'skin' ? '<i class="dot" style="background:' + SKIN[s[k]] + '"></i>' : k === 'hairColor' ? '<i class="dot" style="background:' + HAIR[s[k]] + '"></i>' : NAMES[k]?.[s[k]] || (s[k] + 1)) +
-    '</b><button data-k="' + k + '" data-d="1">›</button></div>').join('') + '<p class="note">体型と肌の色は、選んだアバターの設定より優先されます。</p>'
-  box.onclick = e => {
-    const b = e.target.closest('button[data-k]'); if (!b) return
-    const [, , max] = CUSTOM.find(c => c[0] === b.dataset.k); s[b.dataset.k] = (s[b.dataset.k] + Number(b.dataset.d) + max) % max
-    trial._avatar = true; wear(current()); custom(box); updateBar()
-  }
-  updateBar()
+  const s = avatarSettings, d = s.dye || 0
+  box.className = ''; box.innerHTML = DYES.map((c, i) => tile(i === d ? ' on' : '', 'data-dye="' + i + '"', pic('dye-' + i), DYE_NAMES[i])).join('')
+  box.onclick = e => { const b = e.target.closest('button[data-dye]'); if (!b) return; s.dye = Number(b.dataset.dye); trial._avatar = true; wear(current()); custom(box); box.querySelector('.on')?.classList.add('hit'); scene.gleam(); updateBar() }
+  updateBar(); title([])
 }
 
 // 装備の確定・取り消し・初期装備
 function updateBar() {
   const owned = new Set(me?.inventory || []), changes = Object.entries(trial).filter(([k]) => k !== '_avatar')
   const notOwned = changes.filter(([k, v]) => v && k !== 'emotes' && !owned.has(v))
-  $('save').disabled = !changes.length && !trial._avatar
-  $('save').textContent = notOwned.length ? '持ち物を装備' : '装備する'
+  $('save').disabled = changes.length === notOwned.length && !trial._avatar
+  $('save').textContent = '装備する'
   $('cancel').disabled = !changes.length && !trial._avatar
-  $('status').textContent = notOwned.length ? '試着中: ' + notOwned.map(([, v]) => byId.get(v)?.name).join('・') + '(持っていないので装備できません)' : changes.length || trial._avatar ? '試着中' : ''
+  const pick = byId.get(notOwned.at(-1)?.[1])
+  $('status').innerHTML = pick ? '<i style="color:' + RAR[pick.rarity] + '">' + RAR_JA[pick.rarity] + '</i><span>まだ手に入りません</span>' : changes.length || trial._avatar ? '<span class="try">試着中</span>' : ''
 }
 $('cancel').onclick = () => { trial = {}; avatarSettings = { ...me.avatar }; wear(saved); list() }
 $('save').onclick = async () => {
@@ -245,59 +267,133 @@ $('save').onclick = async () => {
     if (offline) throw Object.assign(new Error('お試しモードなので保存できません'), { offline: true })
     if (Object.keys(change).length) me = await api('equip', { change })
     if (trial._avatar) me = await api('avatar', { settings: avatarSettings })
-    saved = me.equipment; avatarSettings = { ...me.avatar }; trial = {}; wear(saved); list(); toast('装備しました')
+    keepGear(me.equipment); saved = me.equipment; avatarSettings = { ...me.avatar }; trial = {}; wear(saved); list(); toast('装備しました'); portrait()
   } catch (e) { toast(e.message) }
 }
 $('reset').onclick = () => {
   // 初期装備: 初期配布のアイテムに戻す(試着の状態になるので、装備するで確定)
   const st = catalog.starters
-  trial = { avatar: saved.avatar, outfit: st.outfit[0], hair: st.hair[0], hat: null, eyewear: null, watch: null, ring: null }
+  trial = { avatar: saved.avatar, outfit: st.outfit[0], hair: st.hair[0], hat: null, eyewear: null, watch: null, ring: null, pin: null, gloves: null, cuffs: null }
   for (const it of catalog.items) if (it.starter && ['frame', 'chips', 'cards', 'table', 'nameplate', 'title', 'background', 'winfx', 'allinfx', 'shoes'].includes(it.slot) && !trial[it.slot]) trial[it.slot] = it.id
   wear(current()); list()
 }
-$('camreset').onclick = () => { scene.reset(); avatar.root.rotation.y = 0 }
+$('camreset').onclick = () => { scene.reset() }
 $('play').onclick = () => { location.href = srv.app ? 'index.html' : '/' }
 $('account').onclick = accountDialog
 
-// カードのシャッフル(展示用の簡単な動き)
-function shuffle() {
-  const cards = built.cards?.obj.userData.cards; if (!cards) return
-  let t = 0; const f = dt => { t += dt; cards.forEach((c, i) => { c.position.y = Math.sin(Math.min(1, t / .8) * Math.PI) * .05 * (i ? 1 : -1); c.rotation.y = Math.min(1, t / .8) * Math.PI * 2 * (i ? 1 : -1) }); if (t > .8) scene.anims.delete(f) }
-  scene.anims.add(f)
-}
-// 回転プレビュー(チップとカード)
-scene.anims.add(dt => { if (built.vault) built.vault.obj.rotation.y += dt * .4; if (built.cards && scene.station === 'cards') built.cards.obj.rotation.y = Math.sin(performance.now() / 1600) * .5 })
-
 // --- アカウント ---
-function dialog(html) { const d = $('modal'); d.innerHTML = html; if (!d.open) d.showModal(); return d }
+// gate: 画面いっぱいの登録の画面(account/gate.mjs)。なければ、ふつうの窓
+function dialog(html, gate) { const d = $('modal'); d.className = gate ? 'gate' : ''; d.dataset.page = gate || ''; d.onclick = null; d.innerHTML = html; if (!d.open) d.showModal(); return d }
+function accountNotice(message) {
+  const d = $('modal')
+  if (!d.open) return toast(message)
+  let note = d.querySelector('#account-note')
+  if (!note) {
+    note = document.createElement('p')
+    note.id = 'account-note'
+    note.setAttribute('role','status')
+    const form = d.querySelector('.g-r form')
+    form ? form.before(note) : (d.querySelector('.g-r') || d).append(note)   // 字を打つ画面では、キーボードに隠れない上の方に出す
+  }
+  note.className = /完了|送りました/.test(message) ? 'ok' : ''
+  note.textContent = message
+  note.scrollIntoView({block:'nearest'})
+}
 function accountDialog() {
-  if (offline) return dialog('<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x">閉じる</button>').querySelector('#x').onclick = () => $('modal').close()
-  const d = dialog('<h2>アカウント</h2><p>名前: <b>' + esc(me.name) + '</b>　所持アイテム ' + me.inventory.length + ' 種</p>' +
-    '<p>別の端末で同じアカウントを使うときは、引き継ぎコードを作って、もう一方の端末のラウンジで入力します(10分間・1回だけ有効)。</p>' +
-    '<button id="mk">引き継ぎコードを作る</button><p id="code"></p><div class="row"><input id="in" maxlength="8" placeholder="コードを入力" autocomplete="off"><button id="go">この端末で使う</button></div><button id="x">閉じる</button>')
+  if (offline) return dialog(page(memberCard(), '<h2>お試しモード</h2><p>アカウントの保存先につながらないため、ここでの装備は保存されません。卓での対戦は今まで通りできます。</p><button id="x" class="cta">閉じる</button>'), 'note').querySelector('#x').onclick = () => $('modal').close()
+  const d = dialog(page(memberCard() + '<dl id="facts"></dl>',
+    '<div class="top"><h2>アカウント</h2><button id="x">閉じる</button></div>' +
+    '<div class="rows" id="ways" hidden></div><p id="account-state" role="status">登録の状態を確認中…</p>' +
+    '<div class="move"><button id="mk">コードを作る</button><input id="in" maxlength="8" placeholder="引き継ぎコード" aria-label="引き継ぎコード" autocomplete="off"><button id="go">使う</button></div><p id="code"></p>' +
+    '<div class="links">' + link('swap', '前のデータに切り替える', ' hidden') + link('signout', 'ログアウト', ' hidden') + link('bye', '退会する') + '</div>'), 'account')
+  const ready = bindAccount(d, api, ui, { reopen: accountDialog, arrive })
+  d.querySelector('#bye').onclick = byeDialog
   d.querySelector('#x').onclick = () => d.close()
-  d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '引き継ぎコード: <b class="big">' + esc(r.code) + '</b>' } catch (e) { toast(e.message) } }
+  d.querySelector('#mk').onclick = async () => { try { const r = await api('transfer', {}); d.querySelector('#code').innerHTML = '<b class="big">' + esc(r.code) + '</b>' } catch (e) { accountNotice(e.message) } }
   d.querySelector('#go').onclick = () => redeem(d.querySelector('#in').value.trim())
+  return ready
+}
+// 会員証。me がまだない時は、最初の画面で選んでいる仮面と衣装
+let picking = {}
+function memberCard(name = me ? me.name : '登録すると入ります') {
+  const g = me ? saved : picking, suit = byId.get(g.outfit)
+  return card({ face: pic('mask-' + maskOf(L(g.avatar))), suit: suit && thumb(suit), label: me || halted ? '会員' : 'お名前', name })
+}
+const ui = { dialog, notice: accountNotice, facts: showFacts, left: () => memberCard() }
+// 登録した、または前のデータに戻ったあと。この端末の合言葉は、もう新しい物に替わっている
+async function arrive(r) {
+  token = LS.noirToken || null
+  if (returnToFriend()) return
+  try { const m = await api('me'); $('modal').close(); start(m); toast(r.fresh ? DONE : '前のデータに戻りました') }
+  catch (e) { if (e.stopped) return stopped(e.stopped); throw e }
+}
+// 退会: 何が消えるかを見せてから
+function byeDialog() {
+  const d = dialog(page(memberCard(), '<h2>退会する</h2><p>名前、持ち物、シーズンの進み、保有チップ、会員番号、フレンドや招待などの交流データが消えます。元には戻せません。</p><p>買った物の記録だけは、返金の対応のために残ります。</p><button id="x" class="cta">やめる</button><button id="yes" class="danger">すべて消して退会する</button>'), 'note')
+  d.querySelector('#x').onclick = () => halted ? stopped(halted) : d.close()
+  d.querySelector('#yes').onclick = async b => { b.target.disabled = true; try { const r = await leave(); if (r.error) throw Error(r.error); sessionStorage.removeItem('seat'); location.href = srv.app ? 'index.html' : '/' } catch (e) { accountNotice(e.message); b.target.disabled = false } }
+}
+// 運営が止めたアカウント: 理由と問い合わせ先を見せる。できるのは退会だけ
+let halted = null
+function stopped(st) {
+  halted = st; $('who').textContent = '停止中'
+  const d = dialog(page(memberCard(me ? me.name : '停止中'), stopHTML(st) + '<button id="x" class="cta">ホームへ</button><div class="links">' + link('bye', '退会する') + '</div>'), 'note')
+  d.oncancel = e => e.preventDefault()
+  d.querySelector('#bye').onclick = byeDialog; d.querySelector('#x').onclick = () => { location.href = srv.app ? 'index.html' : '/' }
+}
+function returnToFriend() {
+  const home = friendHome(location.hash, srv.app)
+  if (!home) return false
+  location.replace(home)
+  return true
 }
 async function redeem(code) {
+  const previous = token || ''
+  if (previous && !confirm('今のデータから切り替えます。登録していなくて引き継ぎコードもない場合、今のデータに戻れません。続けますか？')) return
   try {
     const r = await fetch(srv.http + '/api/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error); return j })
-    token = r.token; LS.noirToken = token; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
-  } catch (e) { toast(e.message) }
+    changeSession(r.token, previous); token = r.token; if (r.stopped) return stopped(r.stopped); if (returnToFriend()) return; start(r.me); $('modal').close(); toast('この端末でアカウントを使えるようになりました')
+  } catch (e) { accountNotice(e.message) }
 }
-// 初回: 3つの候補からアバター・衣装・髪型を選ぶ(全員が同じ見た目にならないように)
-function onboarding() {
-  const ch = catalog.starters, sel = { avatar: ch.avatar[0], outfit: ch.outfit[0], hair: ch.hair[0] }
-  const row = (slot, n) => '<p>' + n + '</p><div class="pick" data-s="' + slot + '">' + ch[slot].map(id => '<button data-id="' + id + '"' + (sel[slot] === id ? ' class="on"' : '') + '><span class="sw" style="background:' + swatch(byId.get(id)) + '"></span>' + esc(byId.get(id).name) + '</button>').join('') + '</div>'
-  const d = dialog('<h2>ようこそ、NOIR 9 のラウンジへ</h2>' + row('avatar', 'アバター') + row('outfit', '衣装') + row('hair', '髪型') + '<button id="ok" class="gold">この見た目で始める</button><button id="have">引き継ぎコードを持っている</button>')
+// 初回: 仮面と衣装を選ぶ(全員が同じ見た目にならないように)。髪型は仮面で見えないので聞かず、最初の1つを持ち物に入れておく
+function onboarding(prev) {   // prev: メールの画面などから戻った時の、選んでいた見た目
+  // 仮面は同じ見た目のものを1つにまとめて4種から選ぶ
+  const ch = { ...catalog.starters }, sel = { avatar: ch.avatar[0], outfit: ch.outfit[0], hair: ch.hair[0], ...prev }
+  ch.avatar = MASKS.map(m => ch.avatar.find(id => maskOf(L(id)) === m)).filter(Boolean)
+  picking = sel
+  const name = (id, slot) => slot === 'avatar' ? MASK_NAMES[maskOf(L(id))] : byId.get(id).name
+  const face = (id, slot) => '<button type="button" class="' + (sel[slot] === id ? 'on' : '') + '" data-s="' + slot + '" data-id="' + id + '" aria-label="' + esc(name(id, slot)) + '"><img src="' + esc(thumb(byId.get(id))) + '" alt=""></button>'
+  const d = dialog(page(memberCard() + '<div class="faces">' + ch.avatar.map(id => face(id, 'avatar')).join('') + ch.outfit.map(id => face(id, 'outfit')).join('') + '</div>',
+    '<h2>会員証を作る</h2><p id="why">仮面と衣装を選んで、始めましょう。</p><div id="signup" class="ways" hidden></div><button id="ok" class="cta">ゲストで始める</button><div class="links">' + link('guest', 'ゲストで始める', ' hidden') + link('have', '引き継ぎコードで続ける') + '</div>'), 'enter')
+  const right = d.querySelector('.g-r'), show = () => right.classList.remove('wait')
+  right.classList.add('wait'); setTimeout(show, 1500)
   const preview = () => { saved = { ...saved, ...sel }; wear(saved) }
-  d.onclick = e => { const b = e.target.closest('.pick button'); if (!b) return; sel[b.parentElement.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); preview() }
+  d.onclick = e => { const b = e.target.closest('.faces button'); if (!b) return; sel[b.dataset.s] = b.dataset.id; for (const x of b.parentElement.children) x.classList.toggle('on', sel[x.dataset.s] === x.dataset.id); d.querySelector(b.dataset.s === 'avatar' ? '.card .face' : '.card .suit').src = thumb(byId.get(b.dataset.id)); preview() }
+  const lock = value => d.querySelectorAll('button').forEach(b => b.disabled = value)
+  // 使える登録の方法が届いたら、ボタンを出す。1つもなければ、ゲストだけの今までの画面
+  ways().then(l => {
+    show()
+    const box = d.querySelector('#signup'); if (!l.length || !box) return
+    box.hidden = false; box.innerHTML = wayButtons(l, 'で続ける'); d.querySelector('#ok').hidden = true; d.querySelector('#guest').hidden = false
+    d.querySelector('#why').innerHTML = '機種を変えても、続きから遊べます。<br>前に登録した人も、同じボタンで戻れます。'
+    bindWays(d, box, ui, { mode: 'enter', picks: () => sel, done: arrive, back: () => onboarding(sel) })
+  })
   d.querySelector('#ok').onclick = async () => {
-    try { const r = await api('register', { picks: sel }); token = r.token; LS.noirToken = token; d.close(); start(r.me); toast('アカウントを作りました') }
-    catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else toast(e.message) }
+    lock(true)
+    try { const r = await api('register', { picks: sel }); changeSession(r.token, ""); token = r.token; if (returnToFriend()) return; d.close(); start(r.me); toast('アカウントを作りました') }
+    catch (e) { if (e.offline || e.status === 503) { d.close(); goOffline(sel) } else accountNotice(e.message) } finally { lock(false) }
   }
-  d.querySelector('#have').onclick = () => { const x = dialog('<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード"><button id="go" class="gold">この端末で使う</button><button id="back">戻る</button>'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = onboarding }
+  d.querySelector('#guest').onclick = () => d.querySelector('#ok').onclick()
+  d.querySelector('#have').onclick = () => { const x = dialog(page(ui.left(), '<h2>引き継ぎコード</h2><input id="in" maxlength="8" placeholder="8文字のコード" aria-label="引き継ぎコード" autocomplete="off"><button id="go" class="cta">この端末で使う</button><div class="links">' + link('back', '‹　戻る') + '</div>'), 'mail'); x.querySelector('#go').onclick = () => redeem(x.querySelector('#in').value.trim()); x.querySelector('#back').onclick = () => onboarding(sel) }
   preview()
+}
+// アカウントの左側: チップ、持ち物、パスの進みに数えた対戦(全部の対戦の数は、まだ記録がない)、始めた日。どれもサーバーの記録をそのまま出し、届かない物は出さない
+async function showFacts(d, p) {
+  if (!me.wallet) me.wallet = await api('wallet').catch(() => null)
+  const box = d.querySelector('#facts'), n = me.wallet?.chips, row = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>'
+  if (!box) return
+  box.innerHTML = (n >= 0 ? row('チップ', chips(n - n % (n >= 1e10 ? 1e8 : n >= 1e8 ? 1e4 : 1))) : '') + row('持ち物', me.inventory.length) + (p.joined ? row('パスの対戦', p.counted + '回') + row('始めた日', new Date(p.joined).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })) : '')
+  if (p.tag) d.querySelector('.card .n span').textContent = '会員　#' + p.tag
 }
 function goOffline(picks = {}) {
   offline = true
@@ -308,20 +404,36 @@ function goOffline(picks = {}) {
   $('offline').hidden = false
 }
 function start(m) {
-  me = m; saved = m.equipment; avatarSettings = { ...m.avatar }; trial = {}
+  me = { wallet: me?.id === m.id ? me.wallet : undefined, ...m }; saved = m.equipment; if (!offline) keepGear(saved)   // 卓が使う控え
+  avatarSettings = { ...m.avatar }; trial = {}
   $('who').textContent = m.name + (offline ? '(お試し)' : '')
-  wear(saved); openStation(scene.station || 'avatar')
+  wear(saved); openStation(scene.station || 'avatar'); portrait(2500)
 }
 
 // 起動
 ;(async () => {
-  try { catalog = await api('catalog') } catch { $('who').textContent = 'サーバーにつながりません'; return }
+  for (let n = 0; !catalog; n++) try { catalog = await api('catalog') } catch {   // 電波の弱い所でも、空の欄のままにしない
+    if (n < 2) { await new Promise(r => setTimeout(r, 1200)); continue }
+    $('who').textContent = 'サーバーにつながりません'; $('items').className = 'lost'; $('items').innerHTML = '<p>つながりませんでした。<br>電波のよい所で、もう一度試してください。</p><button class="gold">もう一度読み込む</button>'; $('items').onclick = () => location.reload(); return
+  }
+  document.body.classList.remove('load')
   byId = new Map(catalog.items.map(i => [i.id, i]))
-  $('count').textContent = catalog.items.length + ' 種(仮素材 ' + catalog.items.filter(i => i.art === 'placeholder').length + ')'
-  if (!token) return onboarding()
-  try { start(await api('me')) }
+  const back = await googleReturn()   // Google の画面から戻ってきた所なら、続きをする
+  token = LS.noirToken || null
+  if (back?.token) try { return await arrive(back) } catch { }
+  if (!token) {
+    onboarding()
+    if (back?.error) accountNotice(back.error)
+    return
+  }
+  try {
+    const current = await api('me'); if (returnToFriend()) return
+    start(current)
+    if (back) { await accountDialog(); accountNotice(back.linked ? DONE + '。' : back.other ? 'このGoogleは、前に作った別のデータとつながっています。そちらを使うときは「前のデータに切り替える」を押してください。' : back.error || 'Googleの画面を閉じました。') }
+  }
   catch (e) {
-    if (e.status === 401) { token = null; delete LS.noirToken; return onboarding() }
+    if (e.status === 401) { changeSession('', token); token = null; return onboarding() }
+    if (e.stopped) return stopped(e.stopped)
     if (e.status === 503) return goOffline()
     toast(e.message); goOffline()
   }

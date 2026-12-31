@@ -27,8 +27,8 @@ let ctx,gain,frame,active=[],pool=Array.from({length:320},(_,i)=>({a:Math.random
 export let simple=localStorage.noirLite==='1',sound=localStorage.noirMute!=='1'
 export function lite(){simple=!simple;localStorage.noirLite=simple?'1':'0';if(simple)stop()}
 // 演出ごとのオン・オフ(設計書 4.4)。シンプルモードのときはすべてオフ扱い。
-export const optNames={cutin:'役の演出',allin:'オールインの演出',peel:'最後の1枚の演出',chips:'チップの動き'}
-export const opts={cutin:true,allin:true,peel:true,chips:true,guide:true}
+export const optNames={cutin:'役の演出',allin:'オールインの演出',peel:'最後の1枚の演出',chips:'チップの動き',soft:'演出ひかえめ'}
+export const opts={cutin:true,allin:true,peel:true,chips:true,guide:true,soft:false}
 try{Object.assign(opts,JSON.parse(localStorage.noirFx||'{}'))}catch{}
 export const on=k=>!simple&&opts[k]!==false
 export function toggle(k){opts[k]=!opts[k];localStorage.noirFx=JSON.stringify(opts);if(k==='cutin'&&!opts[k])stop()}

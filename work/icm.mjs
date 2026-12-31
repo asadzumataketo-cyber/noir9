@@ -12,25 +12,21 @@ export function ladder(entries){
 
 // 各人の期待値(価値の合計に対する割合ではなく、pay と同じ単位)。stacks は0を含んでよい。12人まで。
 export function icm(stacks,pay){
- let n=stacks.length,memo=new Map(),full=(1<<n)-1
+ let n=stacks.length
  if(n>12)throw new Error('icm: too many players')
- function rec(mask,k){
-  if(k>=pay.length||!mask)return null
-  let key=mask*16+k;if(memo.has(key))return memo.get(key)
-  let total=0;for(let i=0;i<n;i++)if(mask>>i&1)total+=stacks[i]
-  let res=new Float64Array(n)
-  if(total<=0){memo.set(key,res);return res}
-  for(let i=0;i<n;i++){
-   if(!(mask>>i&1)||stacks[i]<=0)continue
-   let p=stacks[i]/total;res[i]+=p*pay[k]
-   let sub=rec(mask&~(1<<i),k+1);if(sub)for(let j=0;j<n;j++)res[j]+=p*sub[j]
-  }
-  memo.set(key,res);return res
- }
  // 持ち点0の人は残りの順位の下から(敗退済み)なので、計算から除く
  let alive=[],idx=[];stacks.forEach((s,i)=>{if(s>0){alive.push(s);idx.push(i)}})
  if(alive.length!==n){let sub=icm(alive,pay),out=Array(n).fill(0);idx.forEach((i,k)=>out[i]=sub[k]);return out}
- return Array.from(rec(full,0)||new Float64Array(n))
+ // 上から順に抜けた人の組(ビット)ごとに確率を足していく。順番によらず同じ組を1回だけ計算するので、12人でも速い
+ let full=1<<n,prob=new Float64Array(full),sum=new Float64Array(full),res=Array(n).fill(0),total=stacks.reduce((t,x)=>t+x,0);prob[0]=1
+ for(let m=0;m<full;m++){
+  let k=0;for(let x=m;x;x&=x-1)k++
+  if(m){let low=31-Math.clz32(m&-m);sum[m]=sum[m&m-1]+stacks[low]}
+  if(k>=pay.length||!prob[m]||k===n)continue
+  let rest=total-sum[m]
+  for(let i=0;i<n;i++)if(!(m>>i&1)){let p=prob[m]*stacks[i]/rest;res[i]+=p*pay[k];prob[m|1<<i]+=p}
+ }
+ return res
 }
 
 // hero と villain の全額勝負(効果的な額 R = 小さい方の持ち点)。バブルファクターと必要勝率(設計書 5.1)。

@@ -18,9 +18,19 @@ export function breakdown(amount){
 export const value=counts=>counts.reduce((t,c,i)=>t+c*DENOMS[i],0)
 // 額面ごとの山を高さ max 枚までに分ける。低い山から並べる(手前から置くため)。
 export function columns(amount,max){
- let {counts}=breakdown(amount),cols=[]
+ return columnsOf(breakdown(amount).counts,max)
+}
+// 額面ごとの枚数を決めて並べる(自分で置いたチップは、両替せずに置いたまま見せる)
+export function columnsOf(counts,max,order){
+ let cols=[]
  counts.forEach((n,d)=>{for(let k=0;n>0;k++){let h=Math.min(max,n);cols.push({d,h,first:k*max});n-=h}})
+ if(order){let at=d=>{let i=order.indexOf(d);return i<0?99-d:i};return cols.sort((a,b)=>at(a.d)-at(b.d)||a.first-b.first)}   // 並び順を渡すと、減っても山の場所が入れ替わらない
  return cols.sort((a,b)=>a.h-b.h||b.d-a.d)
+}
+// 手元の枚数 counts から、amount ちょうどを両替なしで取り出す。取り出せない時は null
+export function take(counts,amount){
+ let out=DENOMS.map(()=>0),go=(d,rem)=>{if(!rem)return true;if(d<0)return false;let m=Math.min(counts[d],Math.floor(rem/DENOMS[d]));for(let n=m;n>=Math.max(0,m-9);n--){out[d]=n;if(go(d-1,rem-n*DENOMS[d]))return true}out[d]=0;return false}
+ return go(DENOMS.length-1,amount)?out:null
 }
 // 卓の状態から、置き場所ごとの金額を出す。S=席の手元、B=今回の拠出、P=中央。
 // サーバーの pot はハンド全体の拠出合計(今回の拠出を含む)なので、中央は pot から今回の拠出を引いて二重計上を避ける。

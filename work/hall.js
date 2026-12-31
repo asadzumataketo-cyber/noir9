@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {simple} from './fx.mjs'
-import {renderScale,onQuality,asset} from './mobile.mjs'
+import {renderScale,onQuality,asset,level} from './mobile.mjs'
 let room,mask,suit,look=0,renderer,angle=0,wake=0
 export function react(x=0){look=x;wake=performance.now()}
 export function pose(){return {look,wake}}
@@ -65,9 +65,12 @@ export function hall(){
  if(!room||document.hidden)return
  let playing=!lobby||lobby.hidden&&gallery.hidden,wide=camera.aspect>1,mode=playing?1:0
  if(playing&&main.classList.contains('venue'))return   // 対戦中は卓の側で会場とディーラーを描く
+ if(!playing&&lobby?.classList.contains('studio')&&!lobby.hidden)return   // 新しいホームは会場の絵を背景にするので、ロビーの3Dは描かない
+ // 画質「低」で遊んでいる間: 誰かが動いてディーラーが顔を向ける約2.6秒だけ描く。あとは止めた絵のまま(卓のほかに毎秒20回描き続けていた)
+ let still=playing&&level()==='low';if(still&&oldMode===mode&&camera.aspect===oldAspect&&now-wake>2700)return
  if(oldMode===mode&&(simple&&now-last<500||now-last<(playing?50:34)))return
  last=now
- let t=simple?0:now*.001,dt=Math.max(0,(now-wake)/1000)
+ let t=simple||still?0:now*.001,dt=Math.max(0,(now-wake)/1000)
  if(mode!==oldMode||camera.aspect!==oldAspect){
  camera.clearViewOffset()
  let h=playing?(wide?24:19):wide?7.35:19.5

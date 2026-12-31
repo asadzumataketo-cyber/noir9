@@ -16,6 +16,8 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.asazumataketo.noir9
       vars:
+        NOIR_APPLE_SIGNIN: ""
+        NOIR_GOOGLE_IOS: ""
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         NOIR_SERVER: https://noir9.onrender.com
     scripts:
@@ -42,6 +44,19 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $PLIST || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName NOIR 9" $PLIST
           sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" mobile/ios/App/App.xcodeproj/project.pbxproj
+      # 登録の方法の印(vars の NOIR_APPLE_SIGNIN・NOIR_GOOGLE_IOS)。空の間は何もしない。
+      # NOIR_APPLE_SIGNIN を "1" にするのは、Apple の画面で「Sign in with Apple」を入れて、プロファイルを取り直したあと(先に変えると署名で止まる)
+      - name: 登録の方法の印
+        script: |
+          PLIST=mobile/ios/App/App/Info.plist
+          if [ "$NOIR_APPLE_SIGNIN" = "1" ]; then
+            /usr/libexec/PlistBuddy -c "Add :com.apple.developer.applesignin array" -c "Add :com.apple.developer.applesignin:0 string Default" mobile/ios/App/App/App.entitlements
+            sed -i '' "s|CODE_SIGN_STYLE = Automatic;|CODE_SIGN_STYLE = Automatic; CODE_SIGN_ENTITLEMENTS = App/App.entitlements;|g" mobile/ios/App/App.xcodeproj/project.pbxproj
+            grep -q "CODE_SIGN_ENTITLEMENTS = App/App.entitlements" mobile/ios/App/App.xcodeproj/project.pbxproj
+          fi
+          if [ -n "$NOIR_GOOGLE_IOS" ]; then
+            /usr/libexec/PlistBuddy -c "Add :GIDClientID string $NOIR_GOOGLE_IOS" -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.googleusercontent.apps.${NOIR_GOOGLE_IOS%.apps.googleusercontent.com}" $PLIST
+          fi
       - name: 署名の設定
         script: |
           xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'

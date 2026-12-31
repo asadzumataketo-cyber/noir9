@@ -6,6 +6,9 @@
 #game #bar .me{display:flex;align-items:center;gap:1vw;flex:1;min-width:0;height:100%}
 #game #bar .avatar{position:relative;height:calc(var(--bar) - 14px);aspect-ratio:1;flex-shrink:0;border-radius:50%;border:1px solid #967649;background:linear-gradient(#342d20,#1d1914);display:grid;place-items:center}
 #game #bar .avatar img{width:96%;height:96%;border-radius:50%;object-fit:cover}
+/* 枠(シーズンの報酬): 絵の丸い穴(全体の74.2%)が、丸い絵にちょうど重なる大きさ */
+#game #bar .avatar .ring{position:absolute;left:50%;top:50%;translate:-50% -50%;width:134.8%;height:134.8%;max-width:none;border-radius:0;object-fit:contain;pointer-events:none}#game #bar .avatar:has(.ring){border-color:#0000;margin:0 7px}
+#game .seat.framed{padding-left:3.1em!important}#game .seat .pf{position:absolute;left:.6em;top:50%;translate:0 -50%;width:2em;height:2em}#game .seat .pf i{position:absolute;inset:0;border-radius:50%;background:50% 32%/145% no-repeat}#game .seat .pf img{position:absolute;inset:-17.4%;width:134.8%;height:134.8%}
 #game #dealer{position:absolute;bottom:-3px;right:-4px;font:800 12px/18px Georgia;font-style:normal;text-align:center;background:#f8e2ae;color:#221a11;border:1px solid #100d07;border-radius:50%;width:18px;height:18px}
 #game #bar .who{display:grid;gap:4px;min-width:0;margin-left:3px}
 #game #myname{color:#d7c8ae;font-size:clamp(10px,1.42vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -68,6 +71,7 @@
 #game #mywho .eq.lead{color:#fff6d8}
 /* 手札を上げた分、場札の下の「PRE-FLOP」などはポットと場札のあいだへ */
 #game #hand{--w:min(9.2cqw,11.4cqh)}
+@media (orientation:landscape){main.club #game #hand{--w:min(9.5cqw,15.4cqh);left:calc(50% + 1cqh)}}
 
 /* 場の札を卓の上に置くとき(NOIR-Club)は、画面の空き枠は3Dの札の場所と合わないので出さない */
 .boardfelt #board .slot{visibility:hidden}
@@ -77,13 +81,102 @@
 #game #now small{display:block;font-size:.82em;color:#cfc3a9;margin-top:2px}
 /* 「○○の番」は左の席のチップに重ならないよう、左上の NOIR の下へ(NOIR-Club の卓) */
 main.club #game #banner{top:11.5%;left:max(2.5cqw,env(safe-area-inset-left));translate:0 0;width:auto;min-width:15%;height:auto;padding:.4cqh 1.2cqw;z-index:6;align-items:flex-start}
-/* POT の文字は場の札のすぐ下へ(位置は table.js が決める) */
-#game #pot.felt{translate:-50% 0}
+/* POT と場の名前は、自分の手札の右に横に並べる(位置は table.js が決める) */
+#game #pot.felt{translate:0 0;text-align:left}
 
 /* 奥の席の名前の枠: 頭の上に収まるよう、名前とチップを1行にした小さい枠(table.js が compact を付ける) */
 #game .seat.compact{width:auto;min-width:9cqw;padding:.35cqh 1.4cqw;white-space:nowrap;font-size:2.5cqh;line-height:1.15}
 #game .seat.compact b{display:inline;font-size:1.12em;margin-left:.5em}
 #game .seat.compact em{font-size:2.1cqh}
 /* POT を場の札のすぐ下に置くとき、場の名前(RIVER など)は自分の手札の右へ(重ならないように) */
-main.boardfelt #game #street{left:62.5%;top:68%;translate:0 -50%;max-width:20%;white-space:normal;text-align:left;line-height:1.25}
+main.boardfelt #game #street{left:62.5%;top:68%;translate:0 0;max-width:20%;white-space:nowrap;text-align:left;line-height:1.25}
 main.boardfelt #game #pot.felt{font-size:4.3cqh}
+
+/* ディーラーの札(比べる案2・3): 名前の枠とは色を変え、金の地に黒い字 */
+#dealerTag{position:absolute;translate:-50% -50%;padding:.35cqh 1.4cqw;border-radius:2cqh;background:linear-gradient(#e8c983,#b98d43);color:#1a1209;font:700 2.5cqh/1.15 system-ui,sans-serif;letter-spacing:.12em;box-shadow:0 2px 6px #0008;pointer-events:none;white-space:nowrap}
+
+/* 本人 Dec 25「したの部分透過させたいな」「チェックとかのボタンがデカすぎる」「各プレイヤーの表示もでかい」
+   下の帯: 黒い帯をやめ、下へ向けて少しだけ暗くするだけにする(卓が帯の下まで見える)。文字は影で読めるようにする */
+#game #bar{background:linear-gradient(180deg,transparent,#05070a59 45%,#05070aa6);border-top:0;box-shadow:none}
+#game #bar .avatar{height:min(calc(var(--bar) - 22px),46px);background:#1d1914cc}
+#game #myname,#game #mycash,#game #now{text-shadow:0 1px 2px #000,0 0 8px #000c}
+#game #myname{font-size:clamp(10px,1.25vw,14px)}
+#game #mycash{font-size:clamp(15px,2vw,23px)}
+/* 操作ボタン: 幅を詰めて右下(親指の位置)へ。見た目は小さく、押せる高さは44px、ボタンの間も空ける。
+   「ハンド履歴」「再参加」などの1つだけのボタンも同じ大きさで右下に置く(手札にかぶらないように) */
+#game #actions,#game #edit{width:min(36%,300px);height:34px;margin-left:auto;gap:8px}
+#game #next{position:relative;inset:auto;width:auto;min-width:min(19%,150px);max-width:min(34%,280px);height:34px;margin-left:auto;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,1.45vw,15px)}
+#game #actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 見た目の板は34px。押せる広さは上下に5pxずつ広げて44pxにする(:after を見えない当たりにする) */
+#game .key{--cut:6px;gap:4px;min-width:0;padding:0 3px;clip-path:none;font-size:clamp(11px,1.45vw,14px);overflow:visible}
+#game .key span,#game .key strong{font-size:inherit;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game #actions .key:after,#game #edit .key:after,#game #next:after{content:'';position:absolute;inset:-5px 0;height:auto;background:none;box-shadow:none;clip-path:none}
+#game .key svg{width:clamp(11px,1.35vw,15px)}
+@media(max-width:740px){#game .key svg{display:none}}
+/* レイズの金額パネル: 後ろの卓が少し透ける */
+#game #sheet{background:linear-gradient(155deg,#28251fc4,#101315c4 45%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+/* 名前の枠: 横の席も1行ぶんの小さい枠にし、文字も一回り小さく(名前と持ちチップは読める大きさを残す) */
+main.club #game .seat:not(.compact){width:auto;min-width:9cqw;white-space:nowrap;padding:.35cqh 1.4cqw;font-size:2.35cqh;line-height:1.15;background:#0b1115d9}
+main.club #game .seat:not(.compact) b{display:inline;font-size:2.7cqh;margin-left:.5em}
+main.club #game .seat:not(.compact) em{font-size:2cqh}
+#game .seat.compact{font-size:2.25cqh;padding:.3cqh 1.2cqw;background:#0b1115d9}
+#game .seat.compact em{font-size:1.95cqh}
+main.club #game .seat.blank{height:4.6cqh;min-width:8cqw;padding:0}
+/* 横の席(左右の端)の名前の枠: 1行にした分、端へ寄せて上下に詰め、伏せ札とチップに重ならないようにする */
+main.club .seat:nth-child(1){--x:7%;--y:46%}main.club .seat:nth-child(2){--x:7%;--y:34.5%}main.club .seat:nth-child(7){--x:93%;--y:34.5%}main.club .seat:nth-child(8){--x:93%;--y:46%}
+
+#game #sheet.placed{right:1.5vw}
+/* 指で掴んでいるチップの金額と、そろえた時のひとこと */
+#lift{position:absolute;z-index:22;translate:-50% -100%;padding:2px 10px;border-radius:12px;background:#0c0f0ee0;border:1px solid #ac925999;color:#f1dcae;font:800 clamp(14px,2vw,22px)/1.3 Arial;pointer-events:none;white-space:nowrap}
+#lift.on{background:#eed095;border-color:#fff0c3;color:#201708}#lift[hidden]{display:none}
+#say{position:absolute;z-index:22;translate:-25% -100%;padding:5px 14px;border-radius:14px;background:#0c0f0ee6;border:1px solid #ac925977;color:#f6e8c8;font:600 clamp(12px,1.6vw,18px)/1.4 system-ui,sans-serif;pointer-events:none;white-space:nowrap}
+#game{touch-action:none}
+/* 端の席の枠(table.js が beside を付ける): 「CALL」などを枠の横に出す */
+#game .seat.beside em{position:absolute!important;left:100%!important;right:auto!important;top:50%!important;bottom:auto!important;margin:0 0 0 .35em!important;transform:translateY(-50%)!important;translate:none!important;white-space:nowrap}
+#game .seat.beside.r em{left:auto!important;right:100%!important;margin:0 .35em 0 0!important}
+/* 卓の右上は ☰ と ☺ だけ(本人 Dec 26)。卓情報・履歴・視点は ☰ の中へ。元のボタンは動きを残すために隠すだけ */
+#game #top #invite,#game #top #history,#game #top #cam{display:none!important}
+/* ☰ から開く窓は、卓の右側の板にする。下の操作バーの上で止めるので、自分の番・残り時間・操作ボタンは見えたまま押せる */
+dialog.side{position:fixed;inset:auto;margin:0;top:calc(max(1.6dvh,env(safe-area-inset-top)) + 11.5dvh);bottom:calc(clamp(54px,18dvh,92px) + max(0px,env(safe-area-inset-bottom)) + 6px);right:max(2vw,env(safe-area-inset-right));width:min(48vw,460px);height:fit-content;max-height:calc(100dvh - max(1.6dvh,env(safe-area-inset-top)) - 11.5dvh - clamp(54px,18dvh,92px) - max(0px,env(safe-area-inset-bottom)) - 6px);padding:0 0 10px;font-size:max(13px,3.4dvh);overflow:auto;overscroll-behavior:contain;z-index:30;box-shadow:inset 0 1px 0 #fff3,0 12px 34px #000c}
+dialog.side>*{margin-left:12px!important;margin-right:12px!important}
+dialog.side h2{height:44px;padding:0 150px 0 12px;white-space:nowrap;font-size:15px;margin-bottom:4px!important}
+dialog.side h2[data-en]:before{display:none}
+dialog.side #close{height:44px;padding:0 12px;font-size:14px;white-space:nowrap}
+dialog.side .sturn{position:sticky;bottom:-10px;z-index:3;margin:8px 0 -10px!important;padding:8px 12px;text-align:center;font-weight:700;color:#1a1206;background:linear-gradient(#f3d58f,#d6a95a);border-radius:0 0 8px 8px;letter-spacing:.04em}
+dialog.side .mback{position:sticky;top:0;z-index:4;grid-area:1/5/2/10;justify-self:end;height:44px;min-height:44px;margin:0!important;padding:0 10px;font-size:14px;color:#ecca82;background:none;border:0;box-shadow:none}
+dialog.side .sets{grid-template-columns:1fr}
+dialog.side #log{max-height:none;font-size:13px}
+dialog.side #qr{max-width:30dvh}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mgrid button{margin:0;min-height:max(64px,19dvh);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:8px 12px;text-align:left}
+.mgrid b{font-size:1.05em;color:#f3dcaa;font-weight:700}.mgrid small{font-size:.8em;line-height:1.3}
+/* AIのプレイヤーは、通常のBOTも練習のAIも、名前の横にいつも「AI」と出す(本人 Dec 26)。手番・離席・勝ちの表示は下の行に出るので重ならない */
+.seat .aitag,#seat .aitag{display:inline-block;margin-left:.35em;padding:0 .35em;border:1px solid #9fd6ff99;border-radius:4px;font:700 .72em/1.35 system-ui,sans-serif;font-style:normal;letter-spacing:.04em;color:#bfe6ff;background:#0d1c26cc;vertical-align:.12em}
+/* 長い名前は省いて「…」にし、AIの印が隣の席の名札に重ならないようにする */
+.seat .nm{display:inline-block;max-width:6.2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+
+/* 横持ちの親指で押す領域と座席の識別 */
+@media(orientation:landscape){
+ #game #actions,#game #edit{width:clamp(300px,52vw,620px);height:clamp(38px,11.8dvh,58px);gap:1vw}
+ #game #actions .key,#game #edit .key{--cut:8px;font-size:clamp(12px,1.72vw,20px);gap:.6vw}
+ #game #actions .key svg,#game #edit .key svg{width:2.15vw}
+ #game #actions .key strong{font-size:1.12em}
+ #game #bar{background:linear-gradient(transparent,#080708bd 22%,#060608f7)}
+ #game .seat.framed .pf{width:2.45em;height:2.45em;left:.2em}
+ #game .seat.framed .pf i{background-color:#181611;border:1px solid #c1a16a}
+ main.club #game .seat.framed:not(.compact){font-size:clamp(10px,2.6cqh,15px);padding:.7cqh 1cqw;border-radius:6px}
+ #game #pot.felt{background:#091611de;padding:0 6px;border-radius:4px}
+}
+@media(max-width:680px){#game #actions,#game #edit{width:60vw;gap:5px}#game .seat.framed .pf{display:none}#game .seat.framed{padding-left:1vw!important}}
+
+main.boardfelt #game #pot.felt{font-size:clamp(12px,3.8cqh,20px);line-height:1.12;border:1px solid #96754588;border-radius:6px;padding:2px 7px}
+main.boardfelt #game #pot.felt::after{display:none}
+@media(orientation:landscape) and (min-height:750px){
+ #game{--bar:12dvh}
+ #game #actions,#game #edit{width:min(47vw,86dvh);height:8.5dvh;gap:.9vw}
+ #game #actions .key,#game #edit .key{font-size:min(1.5vw,2.55dvh);--cut:1.1dvh}
+ #game #actions .key svg,#game #edit .key svg{width:3.6dvh}
+ #game #myname,#game #now{font-size:2dvh}
+ #game #mycash{font-size:2.75dvh}
+ dialog.side{bottom:calc(12dvh + env(safe-area-inset-bottom))}
+}

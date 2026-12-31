@@ -8,17 +8,17 @@ const view=(ps,pots)=>({pots,seats:ps.map(p=>({seat:p.seat,name:p.name,rank:p.ra
 const board='A♠ K♦ 8♣ 4♥ 2♠'.split(' ')
 { // 1人勝ち
  let ps=[P('A',0,'A♥ K♥',100),P('B',3,'Q♥ Q♣',100)],g=potResults(view(ps,settle(ps,board,0)))
- assert.equal(g.length,1);assert.equal(winnersText(g),'A　獲得');assert.deepEqual(winnersTelop(g),['ツーペア'])
+ assert.equal(g.length,1);assert.equal(winnersText(g),'A　獲得');assert.deepEqual(winnersTelop(g),[{pot:'',who:'',text:'TWO PAIR'}])
 }
 { // 引き分け: 2人とも出る
  let ps=[P('A',0,'A♥ Q♥',100),P('B',3,'A♦ Q♣',100),P('C',5,'9♥ 9♣',100)],g=potResults(view(ps,settle(ps,board,0)))
  assert.deepEqual(g[0].seats.map(s=>s.name).sort(),['A','B']);assert(g[0].tie)
- assert.equal([...winnersText(g).replace('　引き分け','').split('・')].sort().join(),'A,B');assert.match(winnersTelop(g)[0],/^引き分け　ワンペア$/)
+ assert.equal([...winnersText(g).replace('　引き分け','').split('・')].sort().join(),'A,B');assert.deepEqual(winnersTelop(g),[{pot:'SPLIT POT',who:'',text:'ONE PAIR'}])
 }
 { // メインは短いオールインの A、サイドは B。C の余りは返却で、勝者に数えない
  let ps=[P('A',0,'A♥ K♥',50),P('B',3,'K♣ Q♥',200),P('C',5,'9♥ 9♣',500)],g=potResults(view(ps,settle(ps,board,0)))
  assert.deepEqual(g.map(x=>[x.size,x.names.join()]),[[150,'A'],[300,'B']])
- assert.equal(winnersText(g),'メイン A　サイド B');assert.deepEqual(winnersTelop(g),['メイン　A　ツーペア','サイド　B　ワンペア'])
+ assert.equal(winnersText(g),'メイン A　サイド B');assert.deepEqual(winnersTelop(g),[{pot:'MAIN POT',who:'A',text:'TWO PAIR'},{pot:'SIDE POT',who:'B',text:'ONE PAIR'}])
 }
 { // 同じ勝者が続くポットは1つにまとめる
  let ps=[P('A',0,'9♥ 9♣',50),P('B',3,'A♥ K♥',200),P('C',5,'Q♣ Q♥',200)],g=potResults(view(ps,settle(ps,board,0)))

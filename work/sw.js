@@ -13,7 +13,7 @@ async function model(e){
 }
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url)
- if(e.request.method!=='GET'||u.origin!==location.origin)return
+ if(e.request.method!=='GET'||u.origin!==location.origin||u.searchParams.has('state'))return   // Google から戻った住所(1回限りのコード入り)は残さない
  if(u.pathname.endsWith('.glb')&&!e.request.headers.has('range'))return e.respondWith(model(e))
  if(u.pathname.startsWith('/icon-'))return e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))
  e.respondWith(fetch(e.request).then(r=>{if(r.ok){let c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request)))

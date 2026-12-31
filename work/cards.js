@@ -1,8 +1,16 @@
+import {made,results} from './hand-mark.mjs'
+import {settledPots} from './runout.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {simple} from './fx.mjs'
 import {asset,level} from './mobile.mjs'
+import {backArt} from './season/gear.mjs'
 import {sfxAt,dealMode} from './audio.mjs'
+// 装備スキンの受け取り口(カード動作)。spin: フォールドの回転 rad/s(通常 6、ブーメラン 22)、curve: カーブ強度(通常 0、ブーメラン 3.5)
+export const cardSkin={spin:6,curve:0}
+import {muckMove} from './geki/moves.mjs'
+import {foldHold} from './geki/three/hands.mjs'
+import {handPeek} from './geki/peekhand.mjs'
 // spot(k): 名前の枠 k 番目の人の伏せた手札を置く卓の上の位置(NOIR-Club で対戦相手が座っている時だけ。なければ名前の枠の所に浮かべる)
 export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // 実物のカード(63×88mm、角の丸み3mm)の比: 幅1に対して高さ1.397、角の丸み0.048。表・裏・側面を別のマテリアルにする
@@ -17,12 +25,69 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  for(let k of ['position','normal','uv']){let at=ex.attributes[k],n=at.itemSize;side.setAttribute(k,new T.BufferAttribute(at.array.slice(sg.start*n,(sg.start+sg.count)*n),n))}
  return mergeGeometries([side,front.toNonIndexed(),back.toNonIndexed()],true)})()
  // まとめ画像(13列×5行、行は♠♥♦♣と裏面、列は A23456789TJQK)を1枚読み、カードごとに切り出す
- const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}draw()},undefined,()=>{})
+ const atlas=new T.TextureLoader().load(asset('art/cards.webp'),()=>{for(let m of mats.values()){let t=m.userData.art;if(!t)continue;t.needsUpdate=true;m.map=m.emissiveMap=t;m.needsUpdate=true}hooks.upload?.(atlas);draw()},undefined,()=>{})
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8
  function cut(t,c){let col,row;if(c==='?'){col=0;row=4}else{col='A23456789TJQK'.indexOf(c[0]);row='♠♥♦♣'.indexOf(c[1])}if(col<0||row<0)return false
  t.repeat.set(1/13,1/5);t.offset.set(col/13,1-(row+1)/5);return true}
+ const fresh=[]   // 読み込めた札の絵。1コマに1枚ずつ差し替える(ショーダウンで何枚も一度に届いても、動きが止まらないように)
  let mats=new Map(),pieces=new Map(),main=document.querySelector('main')
- const edge=new T.MeshStandardMaterial({color:0xf3e6cc,roughness:.6})
+ const result=document.createElement('div')
+ result.setAttribute('role','status')
+ result.style.cssText='position:absolute;z-index:30;left:50%;transform:translateX(-50%);top:2%;max-width:66%;max-height:17%;overflow:auto;background:#100f0aed;color:#fff7df;border-block:1px solid #ceae69;padding:1cqh 2cqw;text-align:center;font:500 clamp(12px,3.6cqh,23px)/1.35 var(--n-ja,sans-serif)'
+ result.hidden=true
+ document.getElementById('game').append(result)
+ let previous,signature,mark
+ function markCards(state,board,hand,club){
+  const me=state?.seats?.find(p=>p.seat===state.me)
+  const end=state?.phase==='end',live=me?.active&&!me.fold&&state.phase==='play'
+  const key=board.join('')+'/'+hand.join('')
+  if(previous!==state||signature!==key){
+   previous=state;signature=key
+   const groups=end?settledPots(state.seats):[]
+   const won=board.length===5&&groups.some(g=>g.rank&&g.seats.includes(me))
+   mark=(live||won)&&board.length>=3&&hand.length===2?made([...board,...hand]):null
+   const rows=end&&(board.length===5||groups.every(g=>!g.rank))?results(groups,board,state.me):[]
+   result.hidden=!rows.length
+   result.replaceChildren()
+   result.scrollTop=0
+   for(const row of rows){
+    const line=document.createElement('div'),role=document.createElement('strong')
+    role.style.cssText='color:#ffdc85;font-size:1.32em;margin:0 1em;white-space:nowrap'
+    role.textContent=row.role
+    line.append(row.who,role,row.cards)
+    result.append(line)
+   }
+  }
+  if(!mark?.marked.size)return
+  for(const p of pieces.values()){
+   if(p.id!=='board'&&(p.id!=='hand'||club&&!simple&&peek.amt<.999))continue
+   if(p.ready&&mark.marked.has(p.c)){
+    p.halo.visible=true
+    p.halo.material.opacity=.98
+   }
+  }
+ }
+
+ const edge=new T.MeshStandardMaterial({color:0xc5bca7,roughness:.8})
+ // Large corner indices for public cards. Keep the original back and
+ // player cards untouched, including every face-down and peek state.
+ const publicFaces=new Map()
+ function boardFace(c){
+   if(c==='?'||!/^([2-9TJQKA])[♠♥♦♣]$/.test(c))return face(c)
+   if(publicFaces.has(c))return publicFaces.get(c)
+   const map=tex(192,g=>{
+     const paper=g.createLinearGradient(0,0,120,268)
+     paper.addColorStop(0,'#fffdf6');paper.addColorStop(1,'#e6dfce')
+     g.fillStyle=paper;g.fillRect(0,0,192,268)
+     g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
+     g.textAlign='center';g.font='bold 152px Arial,sans-serif'
+     g.fillText(c[0]==='T'?'10':c[0],96,123,164)
+     g.font='bold 139px Georgia,serif';g.fillText(c[1],96,242,135)
+   },268)
+   const m=new T.MeshBasicMaterial({map,toneMapped:false})
+   publicFaces.set(c,m)
+   return m
+ }
  function face(c){
  if(mats.has(c))return mats.get(c)
  let map=tex(256,g=>{
@@ -42,16 +107,17 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  }
  })
  map.anisotropy=4
+ // まとめ画像は最初に1回だけ端末へ送り、写し(clone)では送り直さない(ショーダウンで約10MBを送り直して止まっていた)
  // デザインの画像があればそちらを使う(読み込み前は下のCanvasの絵、読み込み後に差し替え)
- let art=atlas.clone(),ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
+ let ver=atlas.source.version,art=atlas.clone();atlas.source.version=ver;let ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
  // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
- if(!simple){let f=c==='?'?'back':c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(asset('art/cards/'+f+'.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;draw()},undefined,()=>{})}
+ if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(c==='?'&&backArt()||asset('art/cards/'+f+'.webp'),t=>{let put=()=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;};(t.image.decode?.()??Promise.resolve()).catch(()=>{}).then(()=>{fresh.push(put);draw()})},undefined,()=>{})}
  let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,roughness:.55,metalness:0,specularIntensity:.22,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.48,envMapIntensity:.12});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
- const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(0,0,0,.06)';let m=4+i*2.6,r=18-i*.9;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
- const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.2,1.2*ASP+.06)
+ const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(18,11,5,.085)';let m=3+i*.82,r=10-i*.34;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
+ const shadowMat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,opacity:.95}),shadowGeo=new T.PlaneGeometry(1.16,1.16*ASP)
  let raf,until=0
  function sync(){
  let live=new Set(),now=performance.now(),count=0,dealt=[]
@@ -63,37 +129,68 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,id==='board'&&hooks.board?boardFace(c):face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
- p={o,shadow,c,el:e,id,i,flip,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
- let halo=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffdc7e,transparent:true,opacity:0,depthWrite:false}));halo.scale.set(1.095,1.065,.9);halo.position.z=-.018;o.add(halo);p.halo=halo;pieces.set(k,p)
+ p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
+ let halo=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xffbf38,toneMapped:false,transparent:true,opacity:0,depthWrite:false}));halo.scale.set(1.11,1.08,.9);halo.position.z=-.018;o.add(halo);p.halo=halo;pieces.set(k,p)
  if(!flip&&!simple&&spot&&(id==='hand'||id.startsWith('seat')||id==='board'))dealt.push(p)
  }
- club=!!spot&&[...main.querySelectorAll('#seats .seat')].some((s,n)=>spot(n+1))
+ club=!!spot&&(hooks.canPeek?.()||[...main.querySelectorAll('#seats .seat')].some((s,n)=>spot(n+1)))
  if(club&&dealt.some(p=>p.id==='hand')&&peek.key!==main.dataset.hand){peek.key=main.dataset.hand;peek.amt=peek.goal=0}
  if(club&&main.dataset.phase==='end')peek.goal=1
- main.classList.toggle('peekwait',club&&!simple&&peek.goal<1&&peek.key===main.dataset.hand&&!!main.querySelector('#hand .card'))
+ main.classList.toggle('peekwait',club&&!simple&&peek.goal<.05&&peek.key===main.dataset.hand&&!!main.querySelector('#hand .card'))
  main.classList.toggle('peekable',club&&!simple)
  dealMode.perCard=club&&!simple
  if(club&&dealt.length)schedule(dealt,now)
+ let toss=new Map()   // 同じ人の2枚は一緒に捨てる
  for(let [k,p] of pieces)if(!live.has(k)){pieces.delete(k)
+ if(club&&!simple&&(p.o.visible||p.id==='hand'&&p.base)&&(p.id==='hand'||p.id.startsWith('seat'))){let g=toss.get(p.id)||[];g.push(p);toss.set(p.id,g);continue}
  // NOIR-Club: 消える札(フォールド・ハンドの終わり)はディーラーの方へ回りながら滑らせ、速さを落として止めてから消す
  if(club&&!simple&&p.o.visible&&p.id!=='enemy'){gone.push({p,t:now+(p.id==='board'?120:0),from:p.o.position.clone(),ry:p.o.rotation.z,rx:p.o.rotation.x,sx:p.o.scale.x});continue}
  scene.remove(p.o,p.shadow);p.halo.material.dispose()}
+ for(let g of toss.values()){g.sort((a,b)=>a.i-b.i);let n=gone.filter(x=>x.mv).length>>1,s=1+Math.floor(now)%9973,act=g[0].id==='hand'?null:hooks.fold?.(+g[0].id.slice(4)+1);
+ if(g[0].id==='hand'&&g.length===2&&g.every(p=>p.no===main.dataset.hand)){
+   const a=hooks.discard?.(now)
+   if(a){
+     const end=a.point(a.release,new T.Vector3()),mv=muckMove(g.map(()=>({x:end.x,z:end.z,yaw:.15})),MUCK,.78,s,n)
+     g.forEach((p,i)=>{
+       const start=p.o.position.clone(),q=p.o.quaternion.clone(),flat=new T.Quaternion().setFromEuler(new T.Euler(Math.PI/2,0,i?.10:-.07))
+       const hold={yaw:.15,at(_,t,pos,rot){
+         // 指先が手札に届くまで札を動かさない
+         const u=Math.min(1,Math.max(0,(t-.15)/.07)),w=u*u*(3-2*u)
+         a.point(t,pos);pos.x+=(i?1:-1)*.085;pos.y+=i*.009;pos.lerp(start,1-w);rot.copy(q).slerp(flat,w)
+       }}
+       gone.push({p,i,mv,hold,act:a,t:now+a.release*1000,from:start.clone(),q0:q.clone(),sx:p.o.scale.x,hero:true})
+     });continue
+   }
+ }
+ if(act&&(act.cards||now-act.t0>400))act=null   // その人が札を掴む動きを始めたところなら、手に付いていく
+ if(act){act.cards=1;let h=foldHold(act,g.map(p=>({p:p.o.position.clone(),q:p.o.quaternion.clone()}))),r0=act.rel.p,mv=muckMove(g.map((p,i)=>({x:r0.x,z:r0.z,yaw:h.yaw})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,hold:h,act,t:act.t0+act.release*1000,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}));continue}
+ let mv=muckMove(g.map(p=>({x:p.o.position.x,z:Math.min(p.o.position.z,EDGE_Z),yaw:p.id==='hand'?0:p.o.rotation.z})),MUCK,.78,s,n);g.forEach((p,i)=>gone.push({p,i,mv,t:now,from:p.o.position.clone(),q0:p.o.quaternion.clone(),sx:p.o.scale.x}))}
  request(spot?3300:1700)   // 配札は1枚ずつずらすので、最後の1枚が置かれるまで描き続ける
  }
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
- const BOARD_TILT=+(localStorage.noirBoardTilt??.34),size0=b=>b.w
+ const BOARD_TILT=+(localStorage.noirBoardTilt??1.16),size0=b=>b.w
  const MUCK=hooks.muck?new T.Vector3(hooks.muck.x,.012,hooks.muck.z):new T.Vector3(-.5,.012,-3.3)   // 捨て札置き場(spots.mjs と同じ)
- function muckStep(now){gone=gone.filter(g=>{let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
+ // 札を捨てる(本人が選んだ Claude 版): はじいて低く飛び、フェルトをすべって止まる。フォールドした札は次のハンドまで置いておく
+ const mk={},qf=new T.Quaternion(0,1,0,0),qm=new T.Quaternion(),vm=new T.Vector3()
+ function muckStep3(g,now){let {p}=g,t=(now-g.t)/1000,w=Math.min(1,t/.16);
+ if(t<0||g.hold&&!g.off){g.hold.at(g.i,(now-g.act.t0)/1000,g.from,g.q0);if(t>=0)g.off=true
+  else{p.o.position.copy(g.from);p.o.quaternion.copy(g.q0);p.o.visible=true;p.halo.visible=false;p.shadow.visible=true;p.shadow.position.set(g.from.x+.03+g.from.y*.25,.013,g.from.z+.05+g.from.y*.35);p.shadow.rotation.set(-Math.PI/2,0,g.hold.yaw);return true}}
+w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
+ if(t>g.mv.dur+.15&&p.no!==main.dataset.hand){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}
+ g.mv.at(g.i,Math.min(t,g.mv.dur),mk);p.o.position.copy(g.from).lerp(vm.set(mk.x,mk.y+.016,mk.z),w);p.o.quaternion.copy(g.q0).slerp(qm.set(mk.qx,mk.qy,mk.qz,mk.qw).multiply(qf),w);let s=g.sx+(.78-g.sx)*w;p.o.scale.set(s,s,s);p.o.visible=true
+ p.halo.visible=false;p.shadow.visible=g.hero||t>.16;p.shadow.position.set(p.o.position.x+.02,.013,p.o.position.z+.03);p.shadow.rotation.set(-Math.PI/2,0,Math.atan2(2*(p.o.quaternion.w*p.o.quaternion.y+p.o.quaternion.x*p.o.quaternion.z),1-2*(p.o.quaternion.y**2+p.o.quaternion.x**2)));p.shadow.scale.set(s,s,1)
+ return true}
+ function muckStep(now){let moving=false;gone=gone.filter(g=>{if(g.mv){let k=muckStep3(g,now);if(k&&(now-g.t)/1000<g.mv.dur+.2)moving=true;return k}moving=true;let {p}=g,u=(now-g.t)/500;if(u>=1){scene.remove(p.o,p.shadow);p.halo.material.dispose();return false}u=Math.max(0,u);let a=1-(1-u)**3
  p.o.position.lerpVectors(g.from,MUCK,a);p.o.position.y=g.from.y*(1-a)+MUCK.y*a+Math.sin(u*Math.PI)*.04
  p.o.rotation.set(Math.PI/2,0,g.ry+a*2.4,'XYZ');let s=g.sx*(1-a*.15);p.o.scale.set(s,s,s);p.shadow.visible=false;p.halo.visible=false
- if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return gone.length>0}
+ if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return moving}
  // ピーク(NOIR-Club): 自分の手札は伏せたまま届き、上へドラッグした分だけめくれる。タップで一気に開く/閉じる。ショーダウンでは自動で開く
- const peek={amt:0,goal:0,key:'',drag:false}
+ const peek={amt:0,goal:0,key:'',drag:false,bias:0},hand3=handPeek(scene,c=>face(c).map)
  // カードプロテクター: 手札を開き終えたら、金のコインを2枚の上に「チャッ」と置く(新しいハンド・フォールドで消える)
  const guard=new T.Group()
  {let rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.05,40),new T.MeshStandardMaterial({color:0xc9a44c,metalness:.9,roughness:.32}))
@@ -116,18 +213,18 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  function peekStep(){let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(peek.drag?.55:.22);return true}
  {let hand=document.getElementById('hand'),sy=0,sx=0,id=null,g0=0,moved=false
  if(hand){hand.addEventListener('pointerdown',e=>{if(!club||simple)return;id=e.pointerId;sy=e.clientY;sx=e.clientX;g0=peek.goal;moved=false;peek.drag=true;hand.setPointerCapture?.(id);e.preventDefault()})
- hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;let h=(hand.getBoundingClientRect().height||120)*1.1;peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})
+ hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;main.classList.remove('peekwait');let h=(hand.getBoundingClientRect().height||120)*1.1;peek.bias=Math.max(-1,Math.min(1,(dx-dy)/(dx+Math.abs(dy)+1)));peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})
  let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
  hand.addEventListener('pointerup',up);hand.addEventListener('pointercancel',up)}}
  const GAP=150,FLY=430,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
- function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return {x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
+ function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return hooks.board?.(p.i)??{x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
  function schedule(list,now){
  let items=list.map(p=>({p,t:aimOf(p)})).filter(q=>q.t)
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
  items.sort((a,b)=>a.p.id==='board'||b.p.id==='board'?a.p.i-b.p.i:a.p.i-b.p.i||b.a-a.a)
  let base=now+(items.some(q=>q.p.id!=='board')?380:120)
- items.forEach((q,j)=>{let at=base+j*(q.p.id==='board'?110:GAP);q.p.start=at;q.p.deal=true;q.p.dx=q.t.x
- hooks.flick?.(at-now-60,q.t.x)
+ items.forEach((q,j)=>{let at=base+j*(q.p.id==='board'?110:GAP);q.p.start=at;q.p.at=at;q.p.deal=true;q.p.dx=q.t.x
+ q.p.o0=hooks.flick?.(at-now,q.t.x,q.t.z,q.p.id==='board'?110:GAP,at)||null;if(!q.p.o0)hooks.flick?.(at-now-60,q.t.x)   // o0: ディーラーの手から離れる場所
  sfxAt('deal',(at-now)/1000,.55+((j*7)%5)*.03,Math.max(-.6,Math.min(.6,q.t.x/8)),.94+((j*3)%5)*.03)})
  request(base-now+items.length*GAP+FLY+1700)
  }
@@ -135,34 +232,45 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  until=Math.max(until,performance.now()+ms)
  cancelAnimationFrame(raf);raf=requestAnimationFrame(step)
  }
- function step(t){draw();if(t<until)raf=requestAnimationFrame(step)}
+ function step(t){draw(t,t<until);if(t<until){cancelAnimationFrame(raf);raf=requestAnimationFrame(step)}}   // 描いている間に request() が次を予約していることがある。二重に回さない
  const qb=new T.Quaternion(),qh=new T.Quaternion(),AX=new T.Vector3(1,0,0),hinge=new T.Vector3()
+ const heroSeat=!!main.querySelector("#game")
  const plane=new T.Plane(new T.Vector3(0,1,0),-.13),ray=new T.Raycaster(),v=new T.Vector2(),target=new T.Vector3(),cv=new T.Vector3()
  function update(){
+ if(fresh.length){fresh.shift()();if(fresh.length)draw()}
  let rect=el.getBoundingClientRect()
  if(!rect.width)return
  let cam=hooks.cam||cam0;cam.updateMatrixWorld()
  let now=performance.now()
+ if(hooks.muck)MUCK.set(hooks.muck.x,.012,hooks.muck.z)
+ const deck=hooks.deck?.()
  if(peekStep())request(120)
  if(gone.length&&muckStep(now))request(120)
  let hp=[...pieces.values()].filter(p=>p.id==='hand');if(guardStep(now,hp))request(120)
+ // 札の枠の場所と、光っている札を、先にまとめて読む
+ const revealed=[]
+ let rects=new Map(),els=new Set(),lit=new Set();for(let p of pieces.values()){rects.set(p,p.el.getBoundingClientRect());els.add(p.el)}
+ for(let a of main.getAnimations({subtree:true})){let f=a.effect;if(f?.target&&!f.pseudoElement&&a.playState==='running'&&els.has(f.target)&&f.getComputedTiming().progress!=null)lit.add(f.target)}
  for(let p of pieces.values()){
  let {el:e,o,shadow,c,i,id}=p
- let b=e.getBoundingClientRect(),hand=id==='hand',mini=id.startsWith('seat')
+ let b=rects.get(p),hand=id==='hand',mini=id.startsWith('seat')
  let on=mini&&spot?spot(+id.slice(4)+1):null
  o.visible=shadow.visible=!!b.width
- let glow=e.getAnimations().some(a=>a.playState==='running'&&a.effect.getComputedTiming().progress!=null)
+ if(id==='board'&&hooks.hide?.has(c)){o.visible=shadow.visible=false;continue}   // 演出が自分で描いている札
+ let glow=lit.has(e)&&id!=='board'&&!hand
  p.halo.material.opacity=glow?.88:0;p.halo.visible=glow
  if(!b.width)continue
  let t0=p.start,F=null
  // 配る元: NOIR-Club ではディーラーの右手(NOIR-Nine の DealArm の指先)、それ以外は従来どおり右奥
- let ox=spot?.67:.9,oy=spot?.59:0,oz=spot?-4.42:-4.1
+ let ox=p.o0?p.o0.x:deck?.x??(spot?.67:.9),oy=spot?.59:0,oz=p.o0?p.o0.z:deck?.z??(spot?-4.42:-4.1)
  if(p.deal&&!p.flip){
  // 1枚目の動き: 手元を離れたカードが回りながら低く卓の上を滑り、速さを落として止まる
  let u1=(now-p.start)/FLY
- if(u1<0){o.visible=shadow.visible=false;continue}
+ if(u1<0){o.visible=shadow.visible=false
+ if(p.o0&&hooks.palm?.(p.at,now,cv)){o.visible=true;o.position.set(cv.x,cv.y+.012,cv.z);o.rotation.set(Math.PI/2,0,0);o.scale.set(.78,.78,.78)}   // 離すまでは、伏せたまま手の下にある
+ continue}
  let tx,tz,ty,yaw,sz
- if(on){yaw=Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
+ if(on){yaw=on.yaw??Math.atan2(on.x,on.z);let ax=Math.cos(yaw),az=-Math.sin(yaw);tx=on.x+ax*(i?.25:-.25);tz=on.z+az*(i?.25:-.25);ty=on.y+.004*i;sz=.78}
  else if(hand){let x=((b.left+b.width/2-rect.left)/rect.width-.5)*2;tx=x*1.1;tz=EDGE_Z-.35*i;ty=.01+.004*i;yaw=0;sz=.8}
  if(on||hand){
  if(u1<1||on){
@@ -177,7 +285,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let u=Math.max(0,Math.min(1,(now-t0)/(p.peel?1500:F?620:450))),a=1-(1-u)**3
  if(on){
  // 対戦相手の手札: 卓の上に伏せて置く(2枚を少しずらす)。表になったら(ショーダウン)表向きに寝かせる
- let yaw=Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
+ let yaw=on.yaw??Math.atan2(on.x,on.z),tx=Math.cos(yaw),tz=-Math.sin(yaw),sz=.78
  target.set(on.x+tx*(i?.25:-.25),on.y,on.z+tz*(i?.25:-.25))
  o.position.copy(target)
  if(p.flip){
@@ -196,11 +304,24 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  ray.ray.intersectPlane(plane,target)
  cv.copy(target).applyMatrix4(cam.matrixWorldInverse)
  let size=-cv.z*2*Math.tan(cam.fov*Math.PI/360)*b.height/rect.height/ASP
- if(hand||id==='enemy')size*=.94
+ if(hand||id==='enemy')size*=hand&&club?1.01:.94
  if(mini)size*=1.06
  let tilt=hand?.21:mini?.05:.31
  let spin=(hand||id==='enemy')?(i?-1:1)*.12:0
  let z=cam.rotation.x-tilt
+ if(hand&&club&&!simple){
+   // 伏せた時は寝かせ、めくるほど元の角度に戻す
+   const w=Math.max(0,1-peek.amt*3)
+   const flat=w*w*(3-2*w)
+   z+=(-Math.PI/2+.055-z)*flat
+   spin*=1-.6*flat
+   // 閉じた札の中心は卓面に固定。開く時だけ画面基準の位置へ移る。
+   if(heroSeat){
+     const k=flat*(u*u*(3-2*u))
+     target.lerp(cv.set(i?.404:-.404,.031+i*.006,4.48),k)
+     size+=(.744-size)*k
+   }
+ }
  let bAt=id==='board'&&hooks.board?hooks.board(i):null
  // 場の札: 卓の中央に一列。低い目線では寝かせると細い線にしか見えないので、手前の辺を卓に付けたまま奥の辺を BOARD_TILT だけ起こす
  if(bAt){let h=size0(bAt)*ASP/2,th=BOARD_TILT;size=bAt.w;target.set(bAt.x,.012+h*Math.sin(th),bAt.z+h-h*Math.cos(th));z=-Math.PI/2+th}
@@ -211,23 +332,38 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  else if(!p.flip){o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);if(p.deal)o.position.y+=(oy-target.y)*(1-a)**2}
  o.position.y+=arc*.79+.018
  let fl=p.peel?ease:p.deal&&!F?turn*turn*(3-2*turn):u
+ p.ready=u>=1
+ if(id==="board"&&p.ready&&c!=="?")revealed[i]=c
  let pk=0
- if(F&&club){let q=peek.amt;fl=q<.5?q*.6:.3+(q-.5)*1.4;pk=Math.sin(Math.min(1,q)*Math.PI)}   // めくっている途中は手前を少し持ち上げる
- if(F&&club&&c!=='?'){
+ if(hand&&club&&!simple){let q=peek.amt;fl=q<.5?q*.6:.3+(q-.5)*1.4;pk=Math.sin(Math.min(1,q)*Math.PI)}   // めくっている途中は手前を少し持ち上げる
+ if(hand&&club&&!simple&&c!=='?'){
  // ピーク: 奥の辺を支点に、手前の辺を持ち上げるようにめくる(途中は少し浮かせて光を受ける)
  let th=(1-fl)*Math.PI
- o.rotation.set(F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25,0,spin+arc*.15,'XYZ');o.scale.set(size,size*(hand||mini?1:1.03),size)
+ o.rotation.set(F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25,0,spin+arc*.15,'XYZ');o.scale.setScalar(size)
+ if(u>=1&&hand)(p.base||(p.base={p:new T.Vector3(),q:new T.Quaternion()})),p.base.p.copy(o.position),p.base.q.copy(o.quaternion),p.base.s=size;else p.base=null
  qb.copy(o.quaternion);qh.setFromAxisAngle(AX,th);o.quaternion.multiply(qh)
  hinge.set(0,ASP*.15*size,0);let h1=hinge.clone().applyQuaternion(qb),h2=hinge.applyQuaternion(o.quaternion);o.position.add(h1.sub(h2));   // 伏せている時は半枚ぶん奥、開くと元の位置
  o.position.y+=pk*.04
  }else{
  o.rotation.set((F?z*a+(-Math.PI/2)*(1-a)+arc*.25:z+arc*.25)-pk*.35,c==='?'?Math.PI:(1-fl)*Math.PI,spin+arc*.15+pk*.06*(i?-1:1),'XYZ')
  if(pk)o.position.y+=pk*.05}
- o.scale.set(size,size*(hand||mini?1:1.03),size)
+ o.scale.setScalar(size)
  shadow.position.set(o.position.x+.026,.02,o.position.z+.07);shadow.rotation.set(-Math.PI/2,0,spin);shadow.scale.set(size,size,1)
  if(mini)shadow.visible=false
  }
+ if(club&&!simple&&peek.key===main.dataset.hand)hand3.update(hp,peek.amt,peek.bias);else hand3.hide()
+ const gap=revealed.findIndex(c=>!c)
+ markCards(hooks.state?.(),gap<0?revealed:revealed.slice(0,gap),hp.map(p=>p.c),club)
+ hooks.after?.([...pieces.values()])   // 演出(work/geki)が札を動かす口
  }
+ // 試験用: 札(自分の手札・場の札)が画面のどこに見えているか。peek は、のぞいている量(0=伏せたまま 1=開いた)
+ window.__noirPeek=v=>{peek.goal=peek.amt=v;peek.key=main.dataset.hand;request(200)}
+ window.__noirCards=()=>{let out=[],q=new T.Vector3(),R=el.getBoundingClientRect(),c=hooks.cam||cam0,add=(o,id)=>{if(!o.visible)return;o.updateWorldMatrix(true,true);let g=o.geometry||null,b=[1e9,1e9,-1e9,-1e9];o.traverse(m=>{let p=m.geometry?.attributes.position;if(!p)return;for(let i=0;i<p.count;i++){q.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld).project(c);let x=R.left+(q.x+1)/2*R.width,y=R.top+(1-q.y)/2*R.height;b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}});out.push({id,b:b.map(Math.round)})}
+ for(let p of pieces.values())add(p.o,p.id);hand3.each?.(m=>add(m,'hand'));if(guard.visible)add(guard,'hand');return out}
+ hooks.warm=()=>hand3.warm()   // のぞく動きの材質を先に用意する
+ hooks.open=()=>{let now=performance.now(),t=0;for(let p of pieces.values())if(p.id==='board')t=Math.max(t,p.start+(p.peel?1500:450)-now);return t}   // 場の札が全部開くまでの残り(ミリ秒)
+ main.boardOpenIn=hooks.open   // 試験(leaktest.mjs)からも見る
+ hooks.map=c=>face(c).map;hooks.tilt=BOARD_TILT
  let observer=new MutationObserver(sync)
  for(let id of ['hand','board','enemy','seats']){let e=document.getElementById(id);if(e)observer.observe(e,{childList:true,subtree:true})}
  main.classList.add('card3d')

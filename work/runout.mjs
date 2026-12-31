@@ -1,5 +1,6 @@
 // オールイン後の最後の1枚(リバー)の演出を出すかどうか。描画に依存しない(runouttest.mjs で検証)。
 // 残りのカードのどれが落ちるかで勝者が変わるとき(劣勢側にアウツがあるとき)だけ演出する。ドローイングデッドなら出さない。
+import {en} from './geki/type.mjs'
 import {score,deck} from './game.mjs'
 export function winners(hands,board){
  let ns=hands.map(h=>score([...h,...board]).n),best=Math.max(...ns)
@@ -29,6 +30,9 @@ export function equity(hands,board,trials=3000){
 }
 // 決着の表示用に、ポットごとの勝者をまとめる(返却分は除き、同じ勝者が続くポットは1つにする)。配分の計算には使わない。
 // 先頭がメインポット。seats は届いた席の情報、names は席を立った人も含む名前
+// 卓の描画に渡る同じ席配列から、返却を除いた決着を参照する。
+const settled=new WeakMap()
+export const settledPots=seats=>settled.get(seats)||[]
 export function potResults(v){
  let out=[]
  for(let p of v.pots){
@@ -38,6 +42,7 @@ export function potResults(v){
   let seats=(p.seats?p.seats.map(n=>v.seats.find(s=>s.seat===n)):p.winners.map(n=>v.seats.find(s=>s.name===n))).filter(Boolean)
   out.push({key,size:p.size,names:p.winners,seats,rank:seats.find(s=>s.rank)?.rank||null,tie:p.winners.length>1})
  }
+ if(v.phase==="end"&&v.seats)settled.set(v.seats,out)
  return out
 }
 const potName=(i,n)=>i?'サイド'+(n>2?i:''):'メイン'
@@ -49,8 +54,8 @@ export function winnersText(gs){
 }
 // 役名の帯。ポットごとに勝者が違うときは1行ずつ(3行まで)
 export function winnersTelop(gs){
- if(gs.length===1)return [(gs[0].tie?'引き分け　':'')+(gs[0].rank||'')]
- return gs.slice(0,3).map((g,i)=>potName(i,gs.length)+'　'+who(g)+'　'+(g.rank||''))
+ if(gs.length===1)return [{pot:gs[0].tie?en('引き分け'):'',who:'',text:en(gs[0].rank||'')}]
+ return gs.slice(0,3).map((g,i)=>({pot:i?'SIDE POT'+(gs.length>2?' '+i:''):'MAIN POT',who:who(g),text:en(g.rank||'')}))
 }
 // 役を作った5枚(7枚から一番強い5枚)
 export function best5(cards){

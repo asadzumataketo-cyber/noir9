@@ -1,0 +1,58 @@
+<!doctype html><html lang="ja"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><!--NOIR_CONFIG--><link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b090c"><title>NOIR 9 — NOIR TICKET</title>
+<style>
+@font-face{font-family:'Noir A';src:url(art/geki/noir-a.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Noir A2';src:url(art/geki/noir-a2.woff2) format('woff2');font-weight:600;font-display:swap}
+:root{--n-ja:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;--n-mi:"Hiragino Mincho ProN","Noto Serif JP",serif;--h-gold:linear-gradient(180deg,#fffaf0,#f6dfa6 30%,#d9ab5a 50%,#a8742c 56%,#ecca82 74%,#c08c3e);
+--sl:max(16px,env(safe-area-inset-left));--sr:max(16px,env(safe-area-inset-right));--st:env(safe-area-inset-top);--sb:max(8px,env(safe-area-inset-bottom));--top:46px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:#04120b;color:#f7ecd8;font:14px/1.45 var(--n-ja);overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+[hidden]{display:none!important}i{font-style:normal}.num i{font:900 .74em var(--n-mi);margin:0 .02em 0 .05em;vertical-align:.04em}img{-webkit-user-drag:none}
+button{font:600 14px var(--n-ja);color:#f7ecd8;min-height:44px;padding:0 14px;border:0;background:none;cursor:pointer;white-space:nowrap;transition:scale .15s,filter .15s}button:active{scale:.98;filter:brightness(1.2)}button:disabled{opacity:.45}button:focus-visible{outline:2px solid #f3d795;outline-offset:2px}
+.en{font-family:'Noir A','Bodoni Moda',Georgia,serif;font-weight:600;font-synthesis:none;color:transparent;background:var(--h-gold);-webkit-background-clip:text;background-clip:text;padding:0 .1em;white-space:nowrap}
+.num{font-family:'Noir A2','Bodoni Moda',Georgia,serif;font-weight:600;font-synthesis:none}
+.red{border-radius:10px;background:linear-gradient(115deg,#f6dfaa,#d1a35c);color:#22170b;font-weight:800;letter-spacing:.06em;border:1px solid #ffe7b1;box-shadow:inset 0 0 0 2px #deba7a,inset 0 0 0 3px #7c4b2455,0 3px 12px #0007}
+.line{border-radius:10px;border:1px solid #ddbd7980;background:#0c0705d9;color:#ecdcbc}
+#bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+#bg+i{position:fixed;inset:0;background:linear-gradient(#0000 58%,#030a06d9 80%,#030805f2),radial-gradient(ellipse 62% 70% at 50% 44%,#0000,#0205039e 100%)}
+header{position:fixed;z-index:3;left:0;right:0;top:0;height:calc(var(--st) + var(--top));padding:var(--st) var(--sr) 0 var(--sl);display:flex;align-items:center;background:linear-gradient(#15241ff2,#070d0bd9);border-bottom:1px solid #ddbd7966}
+header .en{font-size:27px;margin-left:-.1em}header .own{margin-left:auto;font-size:12px;color:#cdb98f;white-space:nowrap}header .own b{font-size:17px;color:#f6dfa6;margin-left:7px}header button{font-size:12.5px;padding:0 0 0 18px;display:flex;align-items:center;gap:5px;color:#ecdcbc}header svg{width:15px;height:15px}
+/* 選ぶ: 卓の上のチケット */
+#fan{position:fixed;left:0;right:0;top:calc(var(--st) + var(--top));bottom:calc(var(--sb) + 104px);touch-action:pan-y}
+.tk{position:absolute;left:50%;top:50%;height:min(90%,max(214px,25.3vw));aspect-ratio:2.1;min-height:0;padding:0;translate:-50% -50%;transform:translateX(calc(var(--d)*61%)) rotate(calc(var(--d)*2.6deg)) scale(var(--s));transition:transform .38s cubic-bezier(.2,.8,.25,1),filter .38s;filter:drop-shadow(0 2px 1px #0009) drop-shadow(0 13px 15px #000b) brightness(var(--b))}.tk img{display:block;width:100%;height:100%}.tk:active{scale:1}.tk.none img{filter:saturate(.45) brightness(.62)}
+#pick{position:fixed;left:var(--sl);right:var(--sr);bottom:var(--sb);height:98px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:0 20px}
+#pick h1{margin:0;font:600 21px/1.25 var(--n-ja);color:#fff8ea;display:flex;align-items:baseline;gap:12px}#pick h1 b{font-size:15px;font-weight:600;color:#f3d795}#pick h1 b .num{font-size:25px;margin-right:2px}
+#pick p{margin:3px 0 0;font-size:12.5px;line-height:1.55;color:#d9caa8}#pick p b{color:#fff0cf;font-weight:600}.bt{display:flex;gap:9px}.bt button{min-height:48px}.bt .red{min-width:150px;font-size:16px}
+/* 削る */
+#scr{position:fixed;inset:0;z-index:10}#scr:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 60% 74% at 50% 45%,#0000 40%,#010302cc 100%)}
+#card{position:absolute;left:50%;top:calc(var(--st) + 14px);height:calc(100dvh - var(--st) - var(--sb) - 70px);max-width:calc(100vw - 48px);aspect-ratio:2.1;translate:-50% 0;filter:drop-shadow(0 3px 2px #000a) drop-shadow(0 18px 22px #000c);transition:transform .5s cubic-bezier(.3,.7,.2,1)}#card>img{position:absolute;inset:0;width:100%;height:100%}
+#win{position:absolute;left:4.365%;top:24.17%;width:68.254%;height:57.5%;overflow:hidden;touch-action:none;box-shadow:inset 0 0 0 1px #0006}#win img,#win canvas{position:absolute;inset:0;width:100%;height:100%}#lat{filter:drop-shadow(0 1px 1px #000c)}#win:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 2px 5px #0007}
+#win{container-type:inline-size}.pa{position:absolute;left:39%;right:3%;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#2b1f14}.pa b{font:600 19cqw/1 'Noir A2','Bodoni Moda',Georgia,serif;font-synthesis:none;letter-spacing:-.02em;white-space:nowrap;padding:.06em .04em 0}.pa i{font:900 .7em/1 var(--n-mi);margin-left:.04em}.pa.lg b{font-size:15.5cqw}.pa small{font:600 4.2cqw/1 var(--n-ja);letter-spacing:.3em;margin:1.6cqw -.3em 0 0}
+.g1 b,.g2 b,.g3 b,.g4 b{color:transparent;background:linear-gradient(178deg,#fff4c9 12%,#f2cf74 34%,#c98f36 52%,#f6dc92 60%,#b87d2b 88%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 .3cqw .15cqw #0009)}.g3 b{background-image:linear-gradient(178deg,#fff 12%,#d9dde4 36%,#8f97a5 53%,#eef1f5 61%,#8a919e 88%)}.g4 b{background-image:linear-gradient(178deg,#ffe3bd 12%,#e2a566 34%,#a9652f 52%,#eebb84 60%,#985524 88%)}.g1 small,.g2 small{color:#f3d795}.g3 small{color:#dfe4ec}.g4 small{color:#e9b98a}.g5{color:#8c1422}.g6{color:#1d5a3a}.g5 b,.g6 b,.g7 b{mix-blend-mode:multiply}
+#crumb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#coin{position:absolute;left:0;top:0;width:min(21vh,84px);aspect-ratio:1;border-radius:50%;pointer-events:none;translate:-50% -50%;filter:drop-shadow(0 1px 0 #6a3410) drop-shadow(0 3px 0 #3a1c08) drop-shadow(5px 14px 9px #000b)}
+#coin img{display:block;width:100%;border-radius:50%}
+#scr .ft{position:absolute;left:var(--sl);right:var(--sr);bottom:var(--sb);height:44px;display:flex;align-items:center;justify-content:center;gap:14px;font-size:13px;color:#e8dabb}#scr .ft button{font-size:13px;min-height:40px}
+/* 当たった */
+#got{position:fixed;inset:0;z-index:20;background:#030a06;overflow:hidden}#got .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0 50%;animation:in .9s cubic-bezier(.2,.7,.2,1)}@keyframes in{from{scale:1.07;filter:brightness(2.4)}}
+#got .sh{position:absolute;inset:0;background:linear-gradient(90deg,#0000 46%,#020604bd 66%,#020604eb)}
+#got .rays{position:absolute;left:80%;top:36%;width:190vh;height:190vh;translate:-50% -50%;background:repeating-conic-gradient(#ffd98c2b 0 4deg,#ffd98c00 4deg 15deg);-webkit-mask:radial-gradient(#000 4%,#0000 56%);mask:radial-gradient(#000 4%,#0000 56%);animation:sp 70s linear infinite}@keyframes sp{to{rotate:360deg}}
+#got canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#got .tx{position:absolute;right:calc(var(--sr) + 6px);top:50%;translate:0 -50%;width:clamp(236px,33vw,320px)}
+.gr{font:900 84px/1 var(--n-mi);color:transparent;background:var(--h-gold);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 2px #000) drop-shadow(0 0 18px #ffb84a40);margin:0 0 6px -.04em}
+.am{font-size:46px;line-height:1;color:#f9e6b4;letter-spacing:-.01em;white-space:nowrap;text-shadow:0 2px 4px #000}.am small{font:600 15px var(--n-ja);color:#ecdcbc;margin-left:8px;letter-spacing:0}
+#got p{margin:9px 0 0;font-size:13px;line-height:1.6;color:#d9caa8;text-shadow:0 1px 3px #000}#got .bt{margin-top:18px}#got .bt button{flex:1;min-width:0;padding:0 8px;font-size:14px}
+#got.s .pic{left:0;object-position:50% 50%;width:58%;-webkit-mask:linear-gradient(90deg,#000 66%,#0000);mask:linear-gradient(90deg,#000 66%,#0000)}#got.s .gr{font-size:64px}#got.s .am{font-size:40px}#got.s .tx{width:clamp(250px,38vw,350px)}#got.s .sh{background:none}
+/* 確率 */
+.dlg{position:fixed;inset:0;z-index:30;background:#020604d4;display:grid;place-items:center}
+.bx{width:min(calc(100vw - var(--sl) - var(--sr)),780px);height:min(calc(100dvh - 18px),372px);border-radius:14px;border:1px solid #ddbd7980;overflow:hidden;background:linear-gradient(118deg,#ffffff12,#fff0 36%),linear-gradient(#14221f,#060d0c);box-shadow:0 20px 60px #000}
+#odds{z-index:31}#odds .bx{display:flex;flex-direction:column}#odds .hd{display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;height:42px;border-bottom:1px solid #d9ab5a59}#odds .hd h2{margin:0;font:600 16px var(--n-ja);color:#fff8ea;white-space:nowrap}#odds .hd span{font-size:12px;color:#cdb98f}#odds .hd button{margin-left:auto;font-size:13px}
+#odds table{border-collapse:collapse;width:100%;flex:1;font-size:12.5px;table-layout:fixed}#odds th,#odds td{padding:0 9px;border-bottom:1px solid #d9ab5a21;white-space:nowrap}#odds th:first-child{width:62px;text-align:left;padding-left:16px}#odds thead th{font-size:11px;font-weight:600;color:#cdb98f;height:46px}#odds thead img{display:block;height:26px;margin:0 auto 1px}#odds tbody th{font:900 16px var(--n-mi);color:#f3d795}
+#odds td b{float:left;font-size:16px;line-height:20px;color:#fff0cf}#odds td span{float:right;line-height:20px;color:#e3d3ae}#odds .on{background:#d9ab5a1f}#odds td.on span{color:#fff8ea}#odds thead .on{color:#fff0cf}#odds tfoot td,#odds tfoot th{height:27px;color:#cdb98f;border:0;font-weight:600;text-align:left}
+#odds .nt{margin:0;padding:6px 18px 8px;font-size:11px;line-height:1.55;color:#c2ae86;border-top:1px solid #d9ab5a40}
+#toast{position:fixed;left:50%;top:56px;translate:-50% 0;background:#120d0af2;border:1px solid #d9ab5a;border-radius:6px;padding:9px 16px;font-size:13px;z-index:35;white-space:nowrap}
+#msg{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#04120b;color:#ecdcbc}
+@media(max-width:640px){#pick h1{font-size:17px;white-space:nowrap;gap:8px}#pick h1 b{font-size:12.5px}#pick p{font-size:11.5px}.bt .red{min-width:110px}#pick{gap:0 12px}}
+@media(prefers-reduced-motion:reduce){#got .rays,#got .pic{animation:none}.tk{transition:none}}
+</style>
+<img id="bg" src="art/ticket/table.webp" alt=""><i></i>
+<header><span class="en">NOIR TICKET</span><span class="own">保有チップ<b class="num" id="own"></b></span><button id="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5l-7 7 7 7"/></svg>ホーム</button></header>
+<div id="fan"></div><section id="pick"></section><section id="scr" hidden></section><section id="got" hidden></section><section id="odds" class="dlg" hidden></section><div id="toast" hidden></div><div id="msg">読み込んでいます</div>
+<script>APP_SCRIPT</script></html>

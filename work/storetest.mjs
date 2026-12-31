@@ -14,7 +14,7 @@ const roster = buildRoster(botPool(cat))
 const st = new Store(url, cat)
 await st.init(roster)
 await st.init(roster) // 2回目でも壊れない(移行は1回だけ)
-assert.equal((await st.q('select count(*)::int n from cosmetic_items')).rows[0].n, 237)
+assert.equal((await st.q('select count(*)::int n from cosmetic_items')).rows[0].n, cat.items.length)
 assert.equal((await st.q('select count(*)::int n from bot_profiles')).rows[0].n, 100)
 
 // 新規登録: 初期アイテムが入り、選んだアバターになる
@@ -62,5 +62,7 @@ assert(!(await st.setAvatar(u, { face: 99 })).ok)
 // 公開する装備にカード・チップ・テーブルは入らない
 const look = await st.publicLook(u)
 assert(look.avatar && !look.cards && !look.chips && !look.table)
+// 保有チップは無料の理由でしか増えない(買える通貨と分ける)
+{ let bad = false; try { await st.credit(u.id, 100, 'test:buy', 'purchase') } catch { bad = true }; assert(bad, '購入では保有チップを増やせない') }
 await st.close(); await st2.close()
 console.log('保存の試験 PASS(初期アイテム', starters, '件、重複なし、引き継ぎ・同時変更・再ログイン)')

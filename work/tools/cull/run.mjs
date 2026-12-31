@@ -1,0 +1,6 @@
+import fs from 'node:fs';import {createRequire} from 'node:module';const q=createRequire('/home/user/deps/node_modules/x.js'),es=q('esbuild'),{chromium}=createRequire('/home/user/chrome/x.js')('playwright-core')
+const js=es.buildSync({entryPoints:['/home/user/chrome/cull/page.js'],bundle:true,write:false,nodePaths:['/home/user/deps/node_modules'],format:'iife'}).outputFiles[0].text
+const b=await chromium.launch({executablePath:'/tmp/chromium',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),pg=await b.newPage();pg.on('pageerror',e=>console.log('ERR',e.stack.slice(0,500)));pg.on('console',m=>/error/i.test(m.type())&&console.log(m.text().slice(0,300)))
+await pg.route('http://c.test/**',r=>r.request().url().endsWith('.glb')?r.fulfill({body:fs.readFileSync('/home/claude/noir9/work/noir-club.glb')}):r.fulfill({contentType:'text/html',body:'<html></html>'}))
+await pg.goto('http://c.test/');await pg.addScriptTag({content:js});const t=Date.now(),R=await pg.evaluate(()=>window.go());fs.writeFileSync('/home/user/chrome/cull/keep.json',JSON.stringify(R))
+console.log(R.views,'枚',Date.now()-t,'ms 全部',R.tot,'残す',R.kept);for(const o of R.out)console.log(o.name,o.n,'見えた',o.seen,'残す',o.keep.length);console.log(R.hist);await b.close()
