@@ -16,8 +16,9 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.asazumataketo.noir9
       vars:
-        NOIR_APPLE_SIGNIN: ""
-        NOIR_GOOGLE_IOS: ""
+        # 使う時だけ有効化(Codemagic は空文字 "" を YAML エラーにするため未設定時はコメントアウト)
+        # NOIR_APPLE_SIGNIN: "1"
+        # NOIR_GOOGLE_IOS: "xxxx.apps.googleusercontent.com"
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         NOIR_SERVER: https://noir9-staging.onrender.com
     scripts:
