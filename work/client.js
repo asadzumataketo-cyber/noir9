@@ -20,9 +20,9 @@ import {frameArt} from './season/gear.mjs'
 import {masksOf} from './avatar/table-rigs.mjs'
 import QR from 'qrcode'
 import {showSpin,stopSpin} from './spin.mjs'
-import {initMobile,server,onResume,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
+import {initMobile,server,onResume,onPause,onBack,go,qualityRow,bindQuality,haptic,shareInvite} from './mobile.mjs'
 import {checked} from './geki/knock.mjs'
-import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh,sfx,sfxAt,muffle,heartbeat} from './audio.mjs'
+import {initAudio,setScene,fromMulti,soundRow,bindSound,refresh as audioRefresh,sfx,sfxAt,muffle,heartbeat,resumeAudio} from './audio.mjs'
 initMobile();initAudio('lobby')
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US'),modal=$('modal'),txt=(id,x)=>$(id).textContent=x
 // 名前を HTML に入れるときの文字の置き換え(BOT の名前にも記号があるため)
@@ -78,17 +78,24 @@ function settings(){
 $('settings').onclick=settings
 $('menu').onclick=()=>modal.open&&modal.classList.contains('side')?modal.close():tmenu()
 function send(cmd,n){if(socket?.readyState===1)socket.send(JSON.stringify({cmd,n,seq:s?.seq,no:s?.no}))}
+let retries=0,retryTimer=null,lastMsgAt=0,hbTimer=null
+function stopHb(){clearInterval(hbTimer);hbTimer=null;clearTimeout(retryTimer);retryTimer=null}
 function leave(){
- leaving=true;stopSpin();dropStage();closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;dayGot=[];setTimeout(()=>{loadMe().then(loadDaily);loadSocial();loadSeason()},400);historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
+ stopHb();retries=0;leaving=true;stopSpin();dropStage();closeStk();send('leave');sessionStorage.removeItem('seat');socket?.close();modal.close();s=null;dayGot=[];setTimeout(()=>{loadMe().then(loadDaily);loadSocial();loadSeason()},400);historyLog=[];clearTimeout(fxTimer);stop();show('home');txt('msg','退席しました')
 }
 function connect(message){
- modal.close();leaving=false;txt('msg','卓に接続中…')
+ stopHb();modal.close();leaving=false;txt('msg','卓に接続中…')
  let c=bench?fakeSocket():new WebSocket(server().ws+'/play')
- socket?.close();socket=c
+ socket?.close();socket=c;lastMsgAt=Date.now()
  // ラウンジでアカウントを作っていれば、その名前と装備で座る(合言葉は端末だけが持つ)
- c.onopen=()=>c.send(JSON.stringify(message.cmd!=='resume'&&(localStorage.noirToken||localStorage.noirTrial)?{...message,auth:localStorage.noirToken||localStorage.noirTrial}:message))
+ c.onopen=()=>{
+  retries=0;lastMsgAt=Date.now()
+  c.send(JSON.stringify(message.cmd!=='resume'&&(localStorage.noirToken||localStorage.noirTrial)?{...message,auth:localStorage.noirToken||localStorage.noirTrial}:message))
+  if(!bench)hbTimer=setInterval(()=>{if(socket===c&&c.readyState===1&&document.visibilityState==='visible')try{c.send('{"cmd":"ping"}')}catch{}},25000)
+ }
  c.onmessage=e=>{
  if(socket!==c||leaving)return
+ lastMsgAt=Date.now()
  let d=JSON.parse(e.data)
  if(d.error){if(message.cmd==='resume'&&s?.t?.official&&!s.t.over){d.error='大会の席が見つかりませんでした。サーバーが止まっていた時は、残っていた人で賞金を等分し、数分のうちに保有チップへ入れます。';d.note=true}leave();txt('msg',d.error);if(d.note)dialog('<h2>お知らせ</h2><p>'+esc(d.error)+'</p>');return}
  if(d.token){sessionStorage.seat=d.token;return}
@@ -100,10 +107,12 @@ function connect(message){
  }
  c.onclose=()=>{
  if(c!==socket||leaving)return
+ stopHb()
  if(placing){placing.sent=false;sheet(false)}table?.place?.(null)   // 置きかけのチップは手元へ戻す(つながり直しても、勝手に賭けない)
  if(sessionStorage.seat){
+ let wait=Math.min(8000,1200*Math.pow(1.6,Math.min(retries++,5)))
  txt('status','通信が途切れました。再接続中…');txt('msg','再接続中…')
- setTimeout(()=>{if(c===socket&&!leaving)connect({cmd:'resume',token:sessionStorage.seat})},1800)
+ retryTimer=setTimeout(()=>{if(c===socket&&!leaving)connect({cmd:'resume',token:sessionStorage.seat})},wait)
  }else txt('msg','接続できません。サーバーをご確認ください。')
  }
 }
@@ -707,5 +716,20 @@ else bootHome($('home'),{chip:()=>sfx('chip')})
  $('pclose').onclick=close;shade.onclick=close
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)close()})
  panel.addEventListener('click',e=>{if(e.target.closest('.p-body button'))setTimeout(close,0)})}}
-// 画面に戻ったら、切れていれば同じ席へ戻る(iPhone は裏に回ると通信が切れる)
-onResume(()=>{if(sessionStorage.seat&&!leaving&&(!socket||socket.readyState>1))connect({cmd:'resume',token:sessionStorage.seat})})
+// 画面に戻ったら、切れていれば(または15秒以上無通信の半開きなら)同じ席へ即座に戻る＋音声コンテキスト復帰
+onResume(()=>{
+ resumeAudio();retries=0
+ if(sessionStorage.seat&&!leaving){
+  const stale=!socket||socket.readyState>1||(Date.now()-lastMsgAt>15000)
+  if(stale)connect({cmd:'resume',token:sessionStorage.seat})
+ }
+})
+onPause(()=>{clearTimeout(retryTimer);retryTimer=null})
+// Android ハードウェア「戻る」ボタン: 卓にいる時は誤退席を防ぐためメニュー／退席確認を開く
+onBack(()=>{
+ if($('game').hidden)return false
+ dialog('<h2>卓から離れますか？</h2><p>このままロビーへ戻ると退席になります。</p><button id="bk-leave" class="gold">退席してロビーへ</button><button id="bk-stay">卓に戻る</button>')
+ $('bk-leave').onclick=()=>{modal.close();leave()}
+ $('bk-stay').onclick=()=>modal.close()
+ return true
+})

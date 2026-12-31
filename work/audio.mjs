@@ -51,12 +51,19 @@ function unlock() {
     sfxGain = ctx.createGain(); sfxGain.connect(master)
     // iPhone はタップの中で無音を1回鳴らすと以後鳴るようになる
     const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(master); s.start(0)
+    ctx.onstatechange = () => { if (ctx && ctx.state !== 'running' && typeof document !== 'undefined' && document.visibilityState === 'visible') ctx.resume?.().catch?.(() => {}) }
     ctx.resume()
     unlocked = true
     applyGains()
     NAMES.forEach(load)
     startBgm()
   } catch {}
+}
+
+export function resumeAudio() {
+  if (!ctx) return
+  if (ctx.state !== 'running') ctx.resume?.().catch?.(() => {})
+  applyGains()
 }
 
 async function startBgm() {
@@ -91,8 +98,10 @@ export function initAudio(where) {
   for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, unlock, {passive: true})
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return
-    if (document.visibilityState === 'hidden') ctx.suspend?.(); else ctx.resume?.()
+    if (document.visibilityState === 'hidden') ctx.suspend?.(); else resumeAudio()
   })
+  addEventListener('pageshow', () => resumeAudio())
+  try { window.Capacitor?.Plugins?.App?.addListener('appStateChange', st => { if (st.isActive) resumeAudio(); else ctx?.suspend?.() }) } catch {}
 }
 export function setScene(where) {
   if (scene === where) return

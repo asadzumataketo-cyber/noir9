@@ -20,7 +20,7 @@ const DLOOK=+(localStorage.noirDealerLook??1)   // ディーラーの見た目�
 const HAND={k:+(localStorage.noirHandK||.8),out:+(localStorage.noirHandOut||.16),back:+(localStorage.noirHandBack||-.06)}   // 自分の手の大きさ・左右の開き・手前への引き(NOIR-Club の単位)
 import {on as fxOn,opts as fxOpts,simple} from './fx.mjs'
 import {sfxAt,clayHit} from './audio.mjs'
-import {setQuality,scenePixels,reducedCamera,useShadows,onQuality,level,asset,frameSample,fps,haptic} from './mobile.mjs'
+import {setQuality,scenePixels,reducedCamera,useShadows,onQuality,onPause,onResume,level,asset,frameSample,fps,haptic} from './mobile.mjs'
 import {CheckMotionController} from './geki/knock.mjs'
 import {CHIP,PUSH,UNIT_PER_MM as MM} from './geki/core/const.mjs'
 import {planPush} from './geki/core/push.mjs'
@@ -972,6 +972,8 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  let ticked=-1
  // more: 札の輪が次のコマも描くか。札だけが動いている間も、コマの間隔を画質の自動判定に入れる(続けて描いた間隔だけ。止まっていた時間は入れない)
  function redraw(t,more){if(t==null){if(!frame)frame=requestAnimationFrame(tick)}else{if(!frame&&t!==ticked){inTick=true;if(tickAt&&t>tickAt)frameSample(Math.min(500,t-tickAt));inTick=false;tickAt=t;draw()}if(more&&!tickAt)tickAt=t;if(!more&&!frame)tickAt=0}}
+ onPause(()=>{cancelAnimationFrame(frame);frame=0;tickAt=0})
+ onResume(()=>{tickAt=0;if(!frame)frame=requestAnimationFrame(tick)})
  document.addEventListener('visibilitychange',()=>{tickAt=0})   // 画面に戻った直後の長い間隔は数えない
  function tick(now){
  ticked=now;inTick=true

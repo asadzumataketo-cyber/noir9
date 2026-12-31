@@ -607,7 +607,8 @@ ws.on('connection',(c,req)=>{
  }
  if(p.c!==c)return
  let r=p.room,h=r.hand
- if(d.cmd==='leave'){c.p=null;r.drop(p);return c.close()}
+ if(d.cmd==='ping')return
+if(d.cmd==='leave'){c.p=null;r.drop(p);return c.close()}
  if(d.cmd==='reenter'){if(r.t)r.t.reenter(p);return}
  if(p.railed)return
  if(d.cmd==='buy'&&!r.t&&!p.cash&&(!h||h.end||!h.p.includes(p))){p.cash=2000;r.sync();return}
