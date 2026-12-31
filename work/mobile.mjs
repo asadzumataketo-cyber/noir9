@@ -54,11 +54,11 @@ export const level = () => {
   return ORDER.indexOf(g) > ORDER.indexOf(cap) ? cap : g
 }
 
-// 描画の解像度(CSSピクセルに対する倍率)。従来は通常2倍、シンプルモード1.4倍。
+// 描画の解像度(CSSピクセルに対する倍率)。高画質では最大3倍・8K(7680px)まで解放し、自動fps監視で保護する
 export function renderScale(simple) {
   const dpr = typeof devicePixelRatio === 'number' ? devicePixelRatio : 2
-  const cap = {high: 2, mid: 1.75, low: 1.25}[level()]
-  return Math.min(simple ? 1.4 : 2, cap, Math.max(1, dpr))
+  const cap = {high: 3, mid: 1.85, low: 1.25}[level()]
+  return Math.min(simple ? 1.4 : 3, cap, Math.max(1, dpr))
 }
 export const useShadows = simple => !simple && level() !== 'low'
 
@@ -201,7 +201,7 @@ if (typeof window !== 'undefined' && window.Capacitor) {
 
 // Keep HUD text in the DOM. Limit only the 3D buffer, with one uniform scale.
 export function scenePixels(w,h,simple=false,tier=level()){
-  const limit=simple||tier==='low'?1280:tier==='mid'?1920:2560
+  const limit=simple||tier==='low'?1280:tier==='mid'?2560:7680
   const ratio=Math.min(renderScale(simple),limit/Math.max(w,h),Math.sqrt(limit*limit*9/16/(w*h)))
   return [Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio))]
 }
