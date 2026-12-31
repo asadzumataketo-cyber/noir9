@@ -144,9 +144,10 @@ dialog.side>*{margin-left:12px!important;margin-right:12px!important}
 dialog.side h2{height:44px;padding:0 150px 0 12px;white-space:nowrap;font-size:15px;margin-bottom:4px!important}
 dialog.side h2[data-en]:before{display:none}
 dialog.side #close{height:44px;padding:0 12px;font-size:14px;white-space:nowrap}
-dialog.side .sturn{position:sticky;bottom:-10px;z-index:3;margin:8px 0 -10px!important;padding:8px 12px;text-align:center;font-weight:700;color:#1a1206;background:linear-gradient(#f3d58f,#d6a95a);border-radius:0 0 8px 8px;letter-spacing:.04em}
+dialog.side .sturn{margin:4px 12px 8px!important;padding:6px 10px;text-align:center;font-weight:700;color:#1a1206;background:linear-gradient(#f3d58f,#d6a95a);border-radius:6px;letter-spacing:.04em}
 dialog.side .mback{position:sticky;top:0;z-index:4;grid-area:1/5/2/10;justify-self:end;height:44px;min-height:44px;margin:0!important;padding:0 10px;font-size:14px;color:#ecca82;background:none;border:0;box-shadow:none}
 dialog.side .sets{grid-template-columns:1fr}
+dialog #quality button{white-space:nowrap;padding:0 4px;font-size:.9em}
 dialog.side #log{max-height:none;font-size:13px}
 dialog.side #qr{max-width:30dvh}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}

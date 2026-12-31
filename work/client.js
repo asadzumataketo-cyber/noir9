@@ -39,11 +39,11 @@ function dialog(body){const h=body.slice(0,body.indexOf('</h2>')+5),side=sideNex
  const top=side&&modal.open&&modal.dataset.page===h?modal.scrollTop:0;sideNext=false
  if(modal.open&&modal.classList.contains('side')!==side)modal.close()
  modal.classList.toggle('side',side);modal.dataset.page=side?h:''
- modal.innerHTML=(side&&!h.includes('id="mtitle"')?h+'<button id="mback" class="mback">‹ メニュー</button>'+body.slice(h.length):body)+(side?'<div id="sturn" class="sturn" hidden></div>':'')+'<button id="close">閉じる</button>';dress()
+ const stBar=side?'<div id="sturn" class="sturn" hidden></div>':'';modal.innerHTML=(side&&!h.includes('id="mtitle"')?h+'<button id="mback" class="mback">‹ メニュー</button>'+stBar+body.slice(h.length):side?h+stBar+body.slice(h.length):body)+'<button id="close">閉じる</button>';dress()
  if(!modal.open)side?modal.show():modal.showModal();modal.scrollTop=top
  $('close').onclick=()=>modal.close();if($('mback'))$('mback').onclick=tmenu}
 // 卓の右上は ☰ と ☺ だけ(本人 Dec 26「履歴、卓情報、視点はまとめてもっと見やすく」)。今までのボタンは隠して、同じ動きを ☰ の中から呼ぶ
-const VIEWN=['座った目線','高め','その間']
+const VIEWN=['座った目線','高め','中間']
 function infoSub(){const t=s?.t;return t?.official?esc(t.name):s?.priv?'招待コード・退席':'公開卓 '+(s?.seats?.length||0)+'/9・退席'}
 function tmenu(){closeStk()
  sideNext=true;dialog('<h2 id="mtitle">メニュー</h2><div class="mgrid"><button id="m-info"><b>卓情報</b><small>'+infoSub()+'</small></button><button id="m-hist"><b>ハンド履歴</b><small>'+(historyLog.length?'終わったハンド '+historyLog.length:'このハンドの流れ')+'</small></button><button id="m-cam"><b>視点　'+(angle+1)+' / 3</b><small>'+VIEWN[angle]+'　押すと切り替え</small></button><button id="m-set"><b>設定・遊び方</b><small>音・画質・演出</small></button></div>')
@@ -411,7 +411,7 @@ let sayT;function say(t){let e=$('say')||document.createElement('div');e.id='say
 function callBar(amount){
  let me=s.seats.find(p=>p.seat===s.me),more=amount-(me?.bet||0),until=performance.now()+300,all=more===me.cash
  sheetOn=true;$('sheet').hidden=true;$('edit').hidden=false;$('actions').hidden=true
- $('now').innerHTML='<span class="sum">追加 '+fmt(more)+'<br>残り '+fmt(me.cash-more)+'</span>';$('now').className='sum'
+ $('now').innerHTML='<span class="sum">追加 '+fmt(more)+'<br>残り '+fmt(me.cash-more)+'</span><small id="nowrem"></small>';$('now').className='sum';tick()
  $('send2').className='key '+(all?'danger':'gold');key('send2',(all?'オールインでコール':'コール')+'　'+fmt(more))
  $('send2').onclick=()=>{if(performance.now()<until||!s?.limits||acted===s.seq||!placing)return;acted=s.seq;haptic();placing.sent=true;send('call');sheet(false);$('actions').hidden=true}
 }
@@ -433,7 +433,7 @@ function sheet(on,start){
  let r=$('slide');r.disabled=max===min
  function update(n,drag){
   amount=clamp(n);armed=false;if(placing&&!placing.sent&&table.placed?.()!==amount){placing.cmd='raise';table.place(amount)}   // 置いたあとに金額を変えたら、前のチップも同じ額にする
-  txt('amt',fmt(amount));txt('sum','追加 '+fmt(amount-posted)+'　／　残り '+fmt(max-amount));$('now').innerHTML='<span class="sum">追加 '+fmt(amount-posted)+'<br>残り '+fmt(max-amount)+'</span>';$('now').className='sum'
+  txt('amt',fmt(amount));txt('sum','追加 '+fmt(amount-posted)+'　／　残り '+fmt(max-amount));$('now').innerHTML='<span class="sum">追加 '+fmt(amount-posted)+'<br>残り '+fmt(max-amount)+'</span><small id="nowrem"></small>';$('now').className='sum';tick()
   if(!drag)r.value=max===min?1000:1000*Math.sqrt((amount-min)/(max-min))
   r.style.setProperty('--pos',r.value/10+'%')
   $('minus').disabled=amount===min;$('plus').disabled=amount===max
@@ -659,7 +659,7 @@ function draw(v){
  // プロ中継風ライブ・アクション履歴 HUD (最新 3 手 + ストリート表示。シンプルモードでは非表示)
  {let feed=$('noir-feed');if(!feed){feed=document.createElement('div');feed.id='noir-feed';feed.style.cssText='position:absolute;z-index:18;left:max(12px,env(safe-area-inset-left));top:max(76px,calc(env(safe-area-inset-top) + 66px));max-width:min(220px,42vw);pointer-events:none;font:500 11px/1.45 var(--n-ja,sans-serif);color:rgba(255,248,232,.86);background:rgba(10,12,15,.52);backdrop-filter:blur(6px);border:1px solid rgba(212,175,98,.24);border-radius:8px;padding:6px 9px;transition:opacity .25s';$('game').append(feed)}
  let logs=v.logs?.slice(-3)||[],st=end?'SHOWDOWN':v.board?.length===5?'RIVER':v.board?.length===4?'TURN':v.board?.length===3?'FLOP':'PREFLOP'
- feed.hidden=simple||!logs.length||v.phase==='wait'
+ feed.hidden=simple||!logs.length||v.phase==='wait'||end
  if(!feed.hidden)feed.innerHTML='<div style="font:700 10px/1.2 Georgia,serif;letter-spacing:.12em;color:#e6c273;margin-bottom:3px">'+st+' · HAND #'+v.no+'</div>'+logs.map((l,i)=>'<div style="opacity:'+(i===logs.length-1?1:.62)+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(l)+'</div>').join('')}
  // 練習モードの目安(AIが同じ場面でどうするか)。対人戦ではサーバーが送らない
  if(mine&&t?.guide&&opts.guide!==false){let g=t.guide,pc=x=>Math.round(x*100)+'%';txt('street','目安: '+g.action+'　勝率 約'+pc(g.eq)+(g.need?'　必要 '+pc(g.need)+(g.bf>1.05?'(チップだけなら '+pc(g.chip)+'、BF '+g.bf.toFixed(2)+')':''):''))}
@@ -671,7 +671,7 @@ function draw(v){
  }
  if(newEnd){
  if(me.won&&!simple&&wins.some(w=>w.seats.some(p=>p.seat===v.me)))setTimeout(()=>winLight($('hand'),$('game')),350)   // 勝った時の光(シーズンの報酬を着けた人だけ)
- historyLog.unshift('HAND '+v.no+'　'+v.board.join(' ')+'\n'+v.seats.filter(p=>p.active).map(p=>p.name+'　'+(p.fold?'FOLD':p.cards?.join(' ')||'非公開')+' '+(p.rank||'')+(p.won?'　+'+p.won:'')).join('\n')+'\n'+v.pots.map((p,i)=>(p.refund?'返却':i?'サイド '+i:'メイン')+' '+p.size+' → '+p.winners.join('・')).join('\n')+'\n'+v.logs.join('\n'));historyLog.length=Math.min(20,historyLog.length)
+ const hpots=[];for(const p of v.pots){const pr=hpots[hpots.length-1];if(pr&&!p.refund&&!pr.refund&&(pr.seats||pr.winners).join()===(p.seats||p.winners).join())pr.size+=p.size;else hpots.push({...p})}let sideN=0;historyLog.unshift('HAND '+v.no+'　'+v.board.join(' ')+'\n'+v.seats.filter(p=>p.active).map(p=>p.name+'　'+(p.fold?'FOLD':p.cards?.join(' ')||'非公開')+' '+(p.rank||'')+(p.won?'　+'+p.won:'')).join('\n')+'\n'+hpots.map(p=>(p.refund?'返却':sideN++?'サイド '+(sideN-1):'メイン')+' '+p.size+' → '+p.winners.join('・')).join('\n')+'\n'+v.logs.join('\n'));historyLog.length=Math.min(20,historyLog.length)
  if(v.shown);else if(on('cutin')&&hot()&&me.won&&wins.some(w=>w.seats.some(p=>p.seat===v.me)))fxTimer=setTimeout(()=>{if(s?.no===v.no&&s.id===v.id&&s.phase==='end')gekiWin(v)},role?450:150)
  else if(role){
  if(v.seats.some(p=>p.label==='ALL IN')&&old&&old.board.length<5&&on('allin')){$('club').animate([{filter:'brightness(1)'},{filter:'brightness(.52)'},{filter:'brightness(1)'}],650)}
@@ -701,7 +701,8 @@ function tick(){
  // 運営の大会を待つ間は通信がほとんどないので、サーバーが休まないように4分ごとに声をかける
  if(t?.official&&!t.started&&Date.now()-awake>240000){awake=Date.now();fetch(server().http+'/healthz',{cache:'no-store'}).catch(()=>{})}
  $('clock').style.transform='scaleX('+(s.phase==='play'?sec/25:0)+')'
- if($('now')?.className==='mine'&&s.phase==='play')$('now').innerHTML='あなたの番<small>残り '+sec+' 秒</small>'   // 自分の番の残り時間は下の帯に
+ if($('now')?.className==='mine'&&s.phase==='play')$('now').innerHTML='あなたの番<small>残り '+sec+' 秒</small>'
+ if($('now')?.className==='sum'&&$('nowrem')&&s.phase==='play')$('nowrem').textContent='残り '+sec+' 秒'   // 自分の番の残り時間は下の帯に
  const st=$('sturn');if(st){const mine=!!s.limits&&s.phase==='play';st.hidden=!mine;if(mine)st.textContent='あなたの番　残り '+sec+' 秒'}   // ☰ の板の下にも出す(狭い画面では帯に出ないため)
 }
 setInterval(tick,250)
