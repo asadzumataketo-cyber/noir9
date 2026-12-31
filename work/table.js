@@ -413,7 +413,7 @@ if(n==='Dye_suit'||n==='Kidskin'){
 }
 m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n
 // 手首が動いても織り目が滑らないよう、変形前の頂点座標を使う。
-person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011,cloth:.18,rough:.46,gain:1.38}:{gain:.68,at:[99,4.71]})}o.userData.lk={hi:m,mid:m.userData.mid};o.material=level()==='high'?m:m.userData.mid})
+person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011,cloth:0,leather:.85,rough:.42,gain:1.34}:{gain:.68,at:[99,4.71]})}o.userData.lk={hi:m,mid:m.userData.mid};o.material=level()==='high'?m:m.userData.mid})
  {let w=watchGlb();if(w)watchMesh(w).then(({geometry,material})=>A.wearWatch(geometry,material,watchFit(ARM_SIZE)),()=>{}).then(redraw)}   // 自分の左の手首の腕時計(着けている時だけ、描く回数が1回増える)
  let s=heroRoot=A.root;my=A;syncSleeves(last?.seats?.find(p=>p.seat===last.me)?.rig);arms={L:[s],R:[s]};scene.add(s);lowSwap();warmLater();redraw()},undefined,heroOld);else heroOld()
  main.classList.add('venue');lowSwap();size();warmLater()},undefined,()=>{clubLoading=false;oldVenue()})}
