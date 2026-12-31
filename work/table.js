@@ -144,6 +144,10 @@ export function setup(el){
  let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?-.01:.09),w,h);cam.updateMatrixWorld()
  // 見回し: 配置やカードの位置合わせは正面の向き(camL)で行い、描く時だけ首を回した向きにする
  camL.copy(cam,false);camL.updateMatrixWorld()   // false: 演出の飾り(cam の子)まで写さない。写すと毎コマ増え続け、遊ぶほど重くなる
+ if(!neutral&&!reducedCamera()&&localStorage.noirMotion!=='off'&&!simple&&!window.__noirView){
+  const br=Math.sin(performance.now()*.00145),peek=my?.act?.kind==='peek'?1:0
+  cam.position.y+=br*.009-peek*.045;cam.position.z-=peek*.09;cam.rotateX(br*.0012-peek*.008);cam.updateMatrixWorld()
+ }
  if(!neutral&&window.__noirView){let v=window.__noirView;cam.clearViewOffset();cam.position.set(...v.p);cam.lookAt(...v.t);cam.fov=v.f;cam.updateProjectionMatrix();cam.updateMatrixWorld()}   // 試験用: 寄った画像を撮る視点
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){if(localStorage.noirShake==="half")k*=.5;cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
@@ -181,7 +185,7 @@ export function setup(el){
  const clubEnv=setupClubEnvironment(r,scene,{preset:'club',intensity:.65,onUpdate:()=>redraw()})
  // 光源: 卓の真上の吊り灯(影を落とす主光)+ 手前からの弱い補助光 + 空間の回り込み
  const salonOn=LOOK&&localStorage.noirSalon!=='0'
- scene.add(new T.HemisphereLight(0xffedd6,0x49353a,salonOn?.43:.20))
+ scene.add(new T.HemisphereLight(0xffedd6,0x223d32,salonOn?.46:.24))
  const key=new T.SpotLight(0xffe6ca,3.12,0,.7,.75,0);key.position.set(-.7,12.5,2.4);key.target.position.set(0,0,.3);scene.add(key,key.target)
  key.shadow.mapSize.set(2048,2048);key.shadow.camera.near=7;key.shadow.camera.far=17;key.shadow.bias=-.00025;key.shadow.normalBias=.008
  const fill=new T.DirectionalLight(0xffe5cc,.32);fill.position.set(2,5,12);scene.add(fill)
@@ -403,12 +407,13 @@ scene.add(s);lowSwap();redraw()},undefined,()=>{})
 if(n==='Dye_suit'||n==='Kidskin'){
  m0=m0.clone()
  m0.metalness=0
- m0.roughness=n==='Kidskin'?.54:.89
- m0.envMapIntensity=n==='Kidskin'?.72:.48
+ m0.roughness=n==='Kidskin'?.48:.87
+ m0.envMapIntensity=n==='Kidskin'?.85:.52
+ if(n==='Dye_suit'&&'sheen' in m0){m0.sheen=.28;m0.sheenRoughness=.75;m0.sheenColor=new T.Color(0x555864)}
 }
 m=m0.clone();mats.set(o.material,m);m.userData.mid=m0;m.name=n
 // 手首が動いても織り目が滑らないよう、変形前の頂点座標を使う。
-person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,gain:1.26}:{gain:.62,at:[99,4.71]})}o.userData.lk={hi:m,mid:m.userData.mid};o.material=level()==='high'?m:m.userData.mid})
+person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011,cloth:.18,rough:.46,gain:1.38}:{gain:.68,at:[99,4.71]})}o.userData.lk={hi:m,mid:m.userData.mid};o.material=level()==='high'?m:m.userData.mid})
  {let w=watchGlb();if(w)watchMesh(w).then(({geometry,material})=>A.wearWatch(geometry,material,watchFit(ARM_SIZE)),()=>{}).then(redraw)}   // 自分の左の手首の腕時計(着けている時だけ、描く回数が1回増える)
  let s=heroRoot=A.root;my=A;syncSleeves(last?.seats?.find(p=>p.seat===last.me)?.rig);arms={L:[s],R:[s]};scene.add(s);lowSwap();warmLater();redraw()},undefined,heroOld);else heroOld()
  main.classList.add('venue');lowSwap();size();warmLater()},undefined,()=>{clubLoading=false;oldVenue()})}
@@ -495,8 +500,8 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  // 影を落とすのは山ごとの軽い円柱(画面には描かない)。チップ1枚ずつより影の計算がずっと軽い
  const casterGeo=new T.CylinderGeometry(R*.96,R*.96,1,14);casterGeo.translate(0,.5,0)
  const casters=new T.InstancedMesh(casterGeo,new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),CAP);casters.count=0;casters.castShadow=true;casters.frustumCulled=false;scene.add(casters)
- // 接地影(コンタクトAO): チップ縁の直下を濃く締め、外周へ柔らかく抜ける2段グラデーション
- const blob=tex(128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.88)');g.addColorStop(.32,'rgba(0,0,0,.74)');g.addColorStop(.56,'rgba(0,0,0,.36)');g.addColorStop(.80,'rgba(0,0,0,.11)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,128,128)})
+ // 接地影(コンタクトAO): チップ縁の直下を濃く締め、外周へ柔らかく抜ける2段グラデーション(256px)
+ const blob=tex(256,c=>{let g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(0,0,0,.92)');g.addColorStop(.28,'rgba(0,0,0,.78)');g.addColorStop(.55,'rgba(0,0,0,.38)');g.addColorStop(.82,'rgba(0,0,0,.10)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,256,256)})
  const shadowGeo=new T.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2)
  const blobs=new T.InstancedMesh(shadowGeo,new T.MeshBasicMaterial({map:blob,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),CAP);blobs.count=0;blobs.frustumCulled=false;blobs.renderOrder=1;scene.add(blobs)
 
@@ -515,7 +520,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  const tri=k=>{let sh=new T.Shape(),a=.56*k;sh.moveTo(0,a);sh.lineTo(-a*.866,-a/2);sh.lineTo(a*.866,-a/2);sh.closePath();return sh}
  const frameGeo=new T.ExtrudeGeometry(tri(1),{depth:.045,bevelEnabled:true,bevelThickness:.016,bevelSize:.024,bevelSegments:3});frameGeo.rotateX(-Math.PI/2)
  const coreGeo=new T.ExtrudeGeometry(tri(.7),{depth:.02,bevelEnabled:true,bevelThickness:.006,bevelSize:.01,bevelSegments:2});coreGeo.rotateX(-Math.PI/2);coreGeo.translate(0,.05,0)
- const gold=new T.MeshStandardMaterial({color:0xe0b45e,roughness:.34,metalness:1}),obsidian=new T.MeshPhysicalMaterial({color:0x08080a,roughness:.07,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.4})
+ const gold=new T.MeshStandardMaterial({color:0xe0b45e,roughness:.30,metalness:1,envMapIntensity:1.35}),obsidian=new T.MeshPhysicalMaterial({color:0x08080a,roughness:.07,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.4})
  const allinText=tex(256,c=>{c.clearRect(0,0,256,80);c.fillStyle='#f3d27e';c.textAlign='center';c.font='bold 62px Georgia';c.fillText('ALL IN',128,62)},80)
  const textGeo=new T.PlaneGeometry(.62,.194);textGeo.rotateX(-Math.PI/2);textGeo.translate(0,.083,.1)
  const textMat=new T.MeshBasicMaterial({map:allinText,transparent:true,depthWrite:false})

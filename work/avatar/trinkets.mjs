@@ -44,7 +44,7 @@ export const watchMesh = url => once('one ' + url, async () => {
     for (let k = 0; k < (o.geometry.index?.count ?? p.count); k++) I.push(b + (o.geometry.index ? o.geometry.index.getX(k) : k))
   })
   const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(P, 3)).setAttribute('normal', new T.Float32BufferAttribute(N, 3)).setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I)
-  return { geometry: g, material: new T.MeshStandardMaterial({ name: 'Watch', map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, emissive: '#fff', emissiveMap: glow, emissiveIntensity: .3 }) }
+  return { geometry: g, material: new T.MeshPhysicalMaterial({ name: 'Watch', map, metalnessMap: orm, roughnessMap: orm, metalness: 1, roughness: 1, clearcoat: .45, clearcoatRoughness: .08, envMapIntensity: 1.35, emissive: '#fff', emissiveMap: glow, emissiveIntensity: .22 }) }
 })
 const plane = new T.PlaneGeometry(1, 1)
 export const pinMesh = id => once('pin ' + id, () => new T.TextureLoader().loadAsync(asset('art/season/' + id + '.webp')).then(map => { map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4; return { geometry: plane, material: new T.MeshStandardMaterial({ name: 'Pin', map, alphaTest: .45, metalness: .25, roughness: .38, emissive: '#fff', emissiveMap: map, emissiveIntensity: .12 }) } }))
