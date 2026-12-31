@@ -81,7 +81,7 @@ export function setup(el){
  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.shadowMap.autoUpdate=false
  el.append(r.domElement);let updateCards;const main=document.querySelector('main')
  // 奥のぼけ: 画面の上(卓の奥)ほど強くぼかす1回の処理。手元・場札・操作部はぼかさない。シンプルモードでは使わない
- const composer=new EffectComposer(r,new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4})),blur=new ShaderPass({uniforms:{tDiffuse:{value:null},px:{value:new T.Vector2(1,1)},from:{value:.64},to:{value:.92},amount:{value:3.2}},
+ const composer=new EffectComposer(r,new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,samples:4})),blur=new ShaderPass({uniforms:{tDiffuse:{value:null},px:{value:new T.Vector2(1,1)},from:{value:.64},to:{value:.92},amount:{value:3.2},drama:{value:0}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:LOOK?FINISH:`uniform sampler2D tDiffuse;uniform vec2 px;uniform float from,to,amount;varying vec2 vUv;
  const vec2 P[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
@@ -155,8 +155,14 @@ export function setup(el){
  }}
  // 奥のぼけ(重い)は画質「高」と「中」だけ。低とシンプルモードは普通に描く
  const useDof=()=>localStorage.noirDof!=='off'&&!reducedCamera()&&!simple&&level()!=='low'
+ let dramaVal=0
  function draw(){
  if(key.castShadow!==useShadows(simple)){key.castShadow=useShadows(simple);r.shadowMap.needsUpdate=true}
+ // 勝負所(ALL IN / ショーダウン / リバー)で頭上スポットをわずかに絞り、暗部コントラストとフィルム調ブルームを深める
+ const dramaTarget=last&&!simple&&level()!=='low'?(last.phase==='end'||last.seats?.some(p=>!p.fold&&p.label==='ALL IN')?1:last.board?.length>=5?.45:0):0
+ dramaVal+=(dramaTarget-dramaVal)*.14;if(Math.abs(dramaTarget-dramaVal)<.005)dramaVal=dramaTarget
+ if(blur.uniforms.drama)blur.uniforms.drama.value=dramaVal
+ key.angle=.70-.12*dramaVal;key.penumbra=.75+.12*dramaVal;fill.intensity=.32*(1-.34*dramaVal)
  aim();dealStep();updateCards?.();fxl?.before();let d=useDof();if(LOOK)lookFrame({key,base:4.4,dof:d});main.classList.toggle('dof',d)
  if(light.on){scene.updateMatrixWorld();scene.matrixWorldAutoUpdate=false}let sent=sendBones(r,scene)
  if(d)composer.render();else if(AA)r.render(scene,cam);else{let b=composer.readBuffer;r.setRenderTarget(b);r.clear();r.render(scene,cam);r.setRenderTarget(null);outP.renderToScreen=true;outP.render(r,composer.writeBuffer,b)}
@@ -485,8 +491,8 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  // 影を落とすのは山ごとの軽い円柱(画面には描かない)。チップ1枚ずつより影の計算がずっと軽い
  const casterGeo=new T.CylinderGeometry(R*.96,R*.96,1,14);casterGeo.translate(0,.5,0)
  const casters=new T.InstancedMesh(casterGeo,new T.MeshBasicMaterial({colorWrite:false,depthWrite:false}),CAP);casters.count=0;casters.castShadow=true;casters.frustumCulled=false;scene.add(casters)
- // 接地影: 山ごとのやわらかい丸い影(影なしのシンプルモードでも残る)
- const blob=tex(128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.78)');g.addColorStop(.42,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,128,128)})
+ // 接地影(コンタクトAO): チップ縁の直下を濃く締め、外周へ柔らかく抜ける2段グラデーション
+ const blob=tex(128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.88)');g.addColorStop(.32,'rgba(0,0,0,.74)');g.addColorStop(.56,'rgba(0,0,0,.36)');g.addColorStop(.80,'rgba(0,0,0,.11)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,128,128)})
  const shadowGeo=new T.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2)
  const blobs=new T.InstancedMesh(shadowGeo,new T.MeshBasicMaterial({map:blob,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),CAP);blobs.count=0;blobs.frustumCulled=false;blobs.renderOrder=1;scene.add(blobs)
 
@@ -935,7 +941,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  if(c.mv?.fall&&n[c.d]<CAP){c.mv.at(0,mvp);(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);(c.cur.lean||(c.cur.lean=new T.Quaternion())).copy(q);m4.compose(c.cur,q,one);putAt(inst[c.d],n[c.d]++,m4)
  if(lying<CAP){m4.compose(c.cur,q,tmp.set(1,H,1));putAt(casters,lying,m4);m4.compose(tmp.set(mvp.x+.035,.003,mvp.z+.045),q.identity(),mvp.y<H*1.6?blobScale:tmp2.set(0,0,0));putAt(blobs,lying++,m4)}continue}
  if(grip.hold&&n[c.d]<CAP&&grip.pose(c.id,mvp)){motion=true;(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);m4.compose(c.cur,q,one);putAt(inst[c.d],n[c.d]++,m4);continue}
- if(c.mv){let t=(now-c.start)/1000;if(t>=c.mv.dur){c.mv=null;c.cur=null}else if(n[c.d]<CAP){motion=true;c.mv.at(Math.max(0,t),mvp);(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);m4.compose(c.cur,q,one);putAt(inst[c.d],n[c.d]++,m4);continue}}
+ if(c.mv){let t=(now-c.start)/1000;if(t>=c.mv.dur){c.mv=null;c.cur=null}else if(n[c.d]<CAP){motion=true;c.mv.at(Math.max(0,t),mvp);(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);m4.compose(c.cur,q,one);putAt(inst[c.d],n[c.d]++,m4);if(c.mv.kind==='push'&&lying<CAP&&mvp.y<H*1.8){m4.compose(tmp.set(mvp.x+.035,.003,mvp.z+.045),q.identity(),blobScale);putAt(blobs,lying++,m4)}continue}}
  if(c.from){let dur=c.slide?600:c.lift>.3?500:320,u=(now-c.start)/dur
  if(u>=1){c.from=null;c.cur=null}
  else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}

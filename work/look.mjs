@@ -146,15 +146,22 @@ ${cloth ? `{float weave=1.-smoothstep(.001,.006,length(fwidth(lkb)));float w=mix
   })
 }
 
-// ---- 仕上げ(奥のぼかしと同じ1回の処理の中) ----
+// ---- 仕上げ(奥のぼかし・HDR ハイライトブルーム・フィルム調グレーディングを1回の処理に統合) ----
 // アルファ 0 の所(部屋)だけをぼかす。ぼかす時に人の色を拾わないので、輪郭がにじまない
-export const FINISH = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float from,to,amount;varying vec2 vUv;
+export const FINISH = `uniform sampler2D tDiffuse;uniform vec2 px;uniform float from,to,amount,drama;varying vec2 vUv;
  const vec2 P[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
  float gr(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
  void main(){vec4 c=texture2D(tDiffuse,vUv);float t=1.-clamp(c.a,0.,1.);
  if(t>.02&&amount>.01){float g=gr(gl_FragCoord.xy)*6.2832,cs=cos(g),sn=sin(g);mat2 M=mat2(cs,sn,-sn,cs);vec3 s=c.rgb*.02;float w=.02;for(int i=0;i<12;i++){vec4 q=texture2D(tDiffuse,vUv+M*P[i]*amount*1.1*px);float k=step(q.a,.04);s+=q.rgb*k;w+=k;}c.rgb=mix(c.rgb,s/w,t);}
- vec2 d=(vUv-vec2(.5,.52))*vec2(1.02,1.12);c.rgb*=1.-.34*smoothstep(.16,.62,dot(d,d)*1.55);
- c.rgb+=c.rgb*(gr(gl_FragCoord.xy)-.5)*.035+(gr(gl_FragCoord.xy+7.)-.5)*.0009;
+ // 金縁チップ・壁灯・仮面の金属ハイライトに柔らかな HDR ブルームを重ねる(追加レンダーターゲット不要)
+ vec3 bl=vec3(0.);vec2 bp=px*2.6;
+ for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==1?1.:-1.,i==0||i==2?1.:-1.)*bp;vec3 s=texture2D(tDiffuse,vUv+o).rgb;float l=dot(s,vec3(.299,.587,.114));bl+=s*smoothstep(.95,2.2,l)*.25;}
+ c.rgb+=bl*vec3(1.06,.96,.82)*(.15+.06*drama);
+ // ノワール調の微細な暗部締まり＋暖色ハイライト(勝負所 drama でわずかに深める)
+ vec3 sh=mix(vec3(1.),vec3(.96,.98,1.03),smoothstep(.45,0.,dot(c.rgb,vec3(.3,.59,.11)))*(.35+.25*drama));
+ c.rgb*=sh;
+ vec2 d=(vUv-vec2(.5,.52))*vec2(1.02,1.12);c.rgb*=1.-(.34+.14*drama)*smoothstep(.16,.62,dot(d,d)*1.55);
+ c.rgb+=c.rgb*(gr(gl_FragCoord.xy)-.5)*.032+(gr(gl_FragCoord.xy+7.)-.5)*.0008;
  gl_FragColor=vec4(c.rgb,1.);}`
 
 
