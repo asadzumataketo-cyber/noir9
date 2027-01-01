@@ -28,6 +28,7 @@ import {AppleId} from './shop/apple.mjs'
 import {GoogleId} from './account/google.mjs'
 import {Mailer} from './account/mailer.mjs'
 import {Identity} from './account/identity.mjs'
+import {Ranked} from './ranked.mjs'
 const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/venue.glb',readFileSync(join(__dirname,'venue.glb'))],['/noir-club.glb',readFileSync(join(__dirname,'noir-club.glb'))],['/noir-dealer.glb',readFileSync(join(__dirname,'noir-dealer.glb'))],['/noir-guests.glb',readFileSync(join(__dirname,'noir-guests.glb'))],['/noir-hero.glb',readFileSync(join(__dirname,'noir-hero.glb'))],['/',readFileSync(join(__dirname,'Lobby.html'))],
  ...(()=>{try{return [['/lounge',readFileSync(join(__dirname,'Lounge.html'))],['/season',readFileSync(join(__dirname,'Season.html'))]]}catch{return []}})(),
  ...(()=>{try{return readdirSync(join(__dirname,'art','season')).filter(f=>/^[\w-]+\.webp$/.test(f)).map(f=>['/art/season/'+f,readFileSync(join(__dirname,'art','season',f))])}catch{return []}})(),   // シーズンの報酬の絵と、着けた時の柄
@@ -64,7 +65,7 @@ const sameHost=(origin,req)=>{let hosts=[req.headers.host,...String(req.headers[
 let api=null
 const server=createServer((req,res)=>{
  let path=req.url.split('?')[0]
- if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop,daily,tickets,stops}))(req,res,path)
+ if(path.startsWith('/api/'))return void (api||=createApi({store,catalog,allowOrigin:sameHost,official,book,shop,daily,tickets,stops,ranked}))(req,res,path)
  if(path==='/diag'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({clients:ws.clients.size,rejected}))}
  // NOIR 9 が開く大会の一覧と詳細。list=受付中と進行中、soon=これからの回。アプリ版からも読めるよう、許可した送り元には CORS を返す
  if(path==='/tournaments'||path.startsWith('/tournaments/')){
@@ -117,6 +118,7 @@ const shop=store?new Shop({store,book,ids,sandbox:process.env.NOIR_IAP_SANDBOX==
 const daily=new Daily(process.env.NOIR_DAILY==='off'?{}:{store,trial:book.trial,gift:(m,n)=>tickets.loginGift(m,n)})   // NOIR_DAILY=off は賞金の試験用
 // くじのチケット(ticket/)。中身と配り方が決まって table.mjs の OPEN を true にするまで閉じている
 const tickets=new Box({store,trial:book.trial})
+const ranked=new Ranked({store})
 const countDaily=(p,x,n=0)=>daily.hand(p.sk,x).then(got=>{if(got.length)send(p.c,{daily:{got:got.map(({title,chips})=>({title,chips})),trial:daily.trial}})}).catch(e=>{if(n<3)setTimeout(()=>countDaily(p,x,n+1),4000*(n+1)).unref();else console.warn('NOIR daily',e.message)})
 const countHand=(p,id,at,n=0)=>book.hand(p.sk,id,at).catch(e=>{if(n<3)setTimeout(()=>countHand(p,id,at,n+1),4000*(n+1)).unref();else console.warn('NOIR season hand',e.message)})
 if(store)store.init(bots.roster).then(()=>store.botOverrides()).then(rows=>{
@@ -464,7 +466,7 @@ class Room{
  // ハンドの間だけ呼ぶ: BOTの退席と補充(人を優先、卓とサーバー全体の上限を守る)
  seatBots(allowLeave=true){
  if(this.t)return
- let {leave,add}=botPlan(this.players,this.mode,BOT_CONFIG,bots.active(),20,allowLeave)
+ let {leave,add}=botPlan(this.players,this.mode==='ranked'?(store?'human':'mixed'):this.mode,BOT_CONFIG,bots.active(),20,allowLeave)
  for(let p of leave){bots.release(p.bot.id);this.players=this.players.filter(q=>q!==p)}
  let here=new Set(this.players.filter(p=>p.bot).map(p=>p.bot.id))
  for(let i=0;i<add;i++){
@@ -521,7 +523,7 @@ class Room{
  after(){
  let h=this.hand;this.until=h.end?0:Date.now()+25000
  if(this.t?.detPause){this.t.detPause=false;this.t.clock.resume(Date.now())}
- if(h.end&&!h.counted){h.counted=true;if(daily.on)for(let p of h.p)if(p.sk&&h.acted?.has(p))countDaily(p,{id:this.id+':'+this.no+':'+h.at,at:h.at,won:h.pots.some(x=>!x.refund&&x.seats.includes(p.seat)),mode:!!this.t||this.mode==='bot'});if(!this.t&&(!this.priv||this.mode==='bot')&&book.season(h.at))for(let p of h.p)if(p.sk&&h.acted?.has(p))countHand(p,this.id+':'+this.no,h.at)}
+ if(h.end&&!h.counted){h.counted=true;if(daily.on)for(let p of h.p)if(p.sk&&h.acted?.has(p))countDaily(p,{id:this.id+':'+this.no+':'+h.at,at:h.at,won:h.pots.some(x=>!x.refund&&x.seats.includes(p.seat)),mode:!!this.t||this.mode==='bot'});if(!this.t&&(!this.priv||this.mode==='bot')&&book.season(h.at))for(let p of h.p)if(p.sk&&h.acted?.has(p))countHand(p,this.id+':'+this.no,h.at);if(this.mode==='ranked'){let ps=h.p.filter(p=>!p.bot&&!p.ai&&(p.pid||p.sk||!store)).map(p=>({pid:p.pid||p.sk||p.token,name:p.name,net:p.cash-(h.start.get(p)||0),won:h.pots.some(x=>!x.refund&&x.seats.includes(p.seat))}));if(ps.length)ranked.recordHand(ps,h.at).then(ups=>{for(let u of ups){let pl=h.p.find(q=>(q.pid||q.sk||q.token)===u.pid);if(pl?.c)send(pl.c,{rated:u})}}).catch(e=>console.warn('NOIR ranked',e.message))}}
  if(h.end&&!h.botDone){h.botDone=true;afterHand(h);for(let p of h.p)if(p.emoteNext){let it=catalog.byId.get(p.emoteNext);if(it)p.emote={id:it.id,name:it.name,at:Date.now()+1200};p.emoteNext=null}}
  if(this.t&&h.end&&!h.scored){h.scored=true;this.t.score(this,h.p.filter(p=>!p.cash&&!p.out).map(p=>({name:p.name,startStack:h.start.get(p),p})));return}
  this.sync()
@@ -565,14 +567,15 @@ ws.on('connection',(c,req)=>{
  if(q)return q.room.attach(q,c)
  return send(c,{error:'席の保留時間が終了しました。もう一度参加してください。'})
  }
- if(!['quick','create','join','tourney','botmatch'].includes(d.cmd))return
- // クイック参加は mode:'human' で人だけの卓、ほかは空席をBOTで埋める卓。botmatch はBOT戦専用の卓を作る
- let qmode=d.cmd==='quick'?(d.mode==='human'?'human':'mixed'):d.cmd==='botmatch'?'bot':'human'
+ if(!['quick','create','join','tourney','botmatch','ranked'].includes(d.cmd))return
+ // クイック参加は mode:'human' で人だけの卓、ほかは空席をBOTで埋める卓。botmatch はBOT戦専用、ranked はレート戦の卓を作る
+ let qmode=d.cmd==='quick'?(d.mode==='human'?'human':'mixed'):d.cmd==='botmatch'?'bot':d.cmd==='ranked'?'ranked':'human'
  if(d.cmd==='tourney'&&(!Object.hasOwn(PRESETS,d.preset)||![6,9].includes(d.size??9)))return
  if(d.cmd==='tourney'&&events.size>=50)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
  let humans=r=>r.players.filter(p=>!p.bot&&!p.left).length
  // 座る卓を決める(ログインの確認を待つ間に卓が消えたり満席になったりしたら、決め直す)
  const seatIn=who=>{
+  if(d.cmd==='ranked'&&store&&!who?.pid)return send(c,{error:'レート戦は、ラウンジでアカウントを作ると無料で参加できます。'})
   if(d.cmd==='tourney'){
    // 一覧に載る大会は NOIR 9 だけが開く。遊ぶ人が作れるのは、招待コードの友達戦とAI練習(どちらも一覧に載らず、賞金なし)
    let ai=Math.max(0,Math.min(MAX_ENTRIES-1,d.ai|0))
@@ -592,10 +595,11 @@ ws.on('connection',(c,req)=>{
    if(ev.lateOpen()&&ev.entries<MAX_ENTRIES)return void ev.late(c,who)
    return send(c,{error:'このトーナメントはすでに始まっています(途中参加の受付は終了しました)。'})
   }
-  let room=d.cmd==='quick'?[...rooms.values()].filter(r=>!r.t&&!r.priv&&r.mode===qmode&&humans(r)<9&&r.players.length<9).sort((a,b)=>humans(b)-humans(a)||b.ready().length-a.ready().length)[0]:d.cmd==='join'?rooms.get(d.id):null
+  let pubMatch=d.cmd==='quick'||d.cmd==='ranked'
+  let room=pubMatch?[...rooms.values()].filter(r=>!r.t&&!r.priv&&r.mode===qmode&&humans(r)<9&&r.players.length<9).sort((a,b)=>humans(b)-humans(a)||b.ready().length-a.ready().length)[0]:d.cmd==='join'?rooms.get(d.id):null
   if(d.cmd==='join'&&(!room?.priv||room.t||room.players.length>=9))return send(c,{error:'卓が見つからないか、満席です。'})
   if(!room&&rooms.size>=100)return send(c,{error:'混雑しています。時間をおいて再度お試しください。'})
-  ;(room||new Room(d.cmd!=='quick',null,qmode)).add(c,who)
+  ;(room||new Room(!pubMatch,null,qmode)).add(c,who)
  }
  // ログインしていれば、名前と他の人に見せる装備を付けて座る
  if(store&&typeof d.auth==='string'&&d.auth.length<120){c.busy=true;store.auth(d.auth).then(async u=>{

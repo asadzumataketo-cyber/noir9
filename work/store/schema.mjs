@@ -305,4 +305,26 @@ create table if not exists email_codes (
 );
 create index if not exists email_codes_subject on email_codes(subject, created_at);
 `],
+  // レート戦のシーズン順位(Elo)とシーズン終了時の上位チップ配布記録(ranked.mjs)
+  ['106_ranked_ratings', `
+create table if not exists player_ratings (
+  season_id text not null,
+  player_id bigint not null references players(id),
+  rating int not null default 1500,
+  games int not null default 0,
+  wins int not null default 0,
+  peak int not null default 1500,
+  updated_at timestamptz not null default now(),
+  primary key (season_id, player_id)
+);
+create index if not exists player_ratings_rank on player_ratings(season_id, rating desc, wins desc, games desc);
+create table if not exists ranked_payouts (
+  season_id text not null,
+  player_id bigint not null references players(id),
+  rank int not null,
+  chips bigint not null,
+  paid_at timestamptz not null default now(),
+  primary key (season_id, player_id)
+);
+`],
 ]

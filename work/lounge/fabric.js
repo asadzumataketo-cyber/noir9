@@ -137,7 +137,7 @@ export function chairStyle(root) {
   root.traverse(o => {
     if (!o.isMesh) return
     const n = o.material.name
-    o.material = n === 'Leather' ? Object.assign(tufted(P('#04271a', { vertexColors: true, roughness: .36, clearcoat: 1, clearcoatRoughness: .09, envMapIntensity: 1.1 })), { name: n }) : n === 'Brass' ? METAL('#d29a48', .18) : LACQUER('#0d0806')
+    o.material = n === 'Leather' ? Object.assign(tufted(P('#15151a', { vertexColors: true, roughness: .56, clearcoat: .24, clearcoatRoughness: .38, sheen: .22, sheenRoughness: .65, sheenColor: new T.Color(0x3a3c45), envMapIntensity: .85 })), { name: n }) : n === 'Brass' ? METAL('#e4b862', .15) : LACQUER('#09080a')
     o.renderOrder = 1   // 人のあとに描く(人に隠れる所の革を、描かずに済む)
     o.castShadow = o.receiveShadow = true
   })
