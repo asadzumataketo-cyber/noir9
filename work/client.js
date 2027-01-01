@@ -12,6 +12,7 @@ import {setup} from './table'
 import {bench,fakeSocket,startBench} from './bench.mjs'
 import {score} from './game.mjs'
 import {decide} from './place.mjs'
+import {FLICK,flicked,foldPlan,plan as flickPlan,undoTime} from './flick.mjs'
 import {play,stop,samples,labels,config,simple,sound,lite,mute,note,on,opts,optNames,toggle} from './fx.mjs'
 import {riverMatters,equity,best5,potResults,winnersText,winnersTelop} from './runout.mjs'
 import {ShowdownDirector} from './showdown.mjs'
@@ -68,8 +69,9 @@ function demo(i){
 labels.forEach((l,i)=>{let b=document.createElement('button');b.textContent=l;b.onclick=()=>demo(i);$('options').append(b)})
 $('demo').onclick=()=>demo(9);$('back').onclick=()=>{stop();show('home')}
 $('solo').onclick=()=>connect({cmd:'botmatch'})
-function settings(){
- dialog('<h2>設定・遊び方</h2><div class="sets"><section><h3>音</h3><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+'</section><section><h3>卓</h3><button id="cback">カードの裏　'+(localStorage.noirBack==='green'?'深緑':'黒')+'</button><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button></section><section class="wide"><h3>画質</h3>'+qualityRow()+'</section><section class="wide"><h3>演出</h3>'+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="fxs">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div></section><section class="wide"><h3>遊び方</h3><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIの席には、名前の横にいつも「AI」と出ます(AI練習の相手も同じです)。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」と、NOIR 9 の大会にはAIは入りません(画面に「お試し用」と出ている時だけ、足りない席にAIが入ります)。報酬のあるランキングにもAIは載りません。</p></section></div>'+(s?'<button id="exit">退席してロビーへ</button>':'')+'<p class="credit"><a href="'+esc(server().http)+'/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>　｜　<a href="'+esc(server().http)+'/support" target="_blank" rel="noopener">サポート</a><br><small>AI制作協力：ChatGPT（OpenAI）<br>アプリの購入の部品：@capgo/native-purchases 9.0.1（MPL-2.0）　条件 mozilla.org/MPL/2.0　元の中身 github.com/Cap-go/capacitor-native-purchases</small></p>')
+function settings(){const touch2=localStorage.noirTouch==='flick'
+ dialog('<h2>設定・遊び方</h2><div class="sets"><section><h3>音</h3><button id="mute">効果音　'+(sound?'ON':'OFF')+'</button>'+soundRow()+'</section><section class="wide"><h3>賭け方</h3><div class="fxs"><button id="t-tap" aria-pressed="'+!touch2+'">1　ボタンと、置いて決定'+(touch2?'':'　✓')+'</button><button id="t-flick" aria-pressed="'+touch2+'">2　チップをはじく'+(touch2?'　✓':'')+'</button></div>'+(touch2?'<p><small>'+FLICK_HELP.split('　／　').join('<br>')+'<br>はじいたあと、少しの間だけ取り消せます。チェックは今まで通りボタンです。番を待つ間は、チップを積んで遊べます(持っている額は変わりません)。'+(simple?'<br>シンプルモード中は、1の賭け方になります。':'')+'</small></p>':'')+'</section><section><h3>卓</h3><button id="cback">カードの裏　'+(localStorage.noirBack==='green'?'深緑':'黒')+'</button><button id="o-guide">練習モードのAIの目安　'+(opts.guide!==false?'ON':'OFF')+'</button><button id="lite">シンプルモード　'+(simple?'ON':'OFF')+'</button></section><section class="wide"><h3>画質</h3>'+qualityRow()+'</section><section class="wide"><h3>演出</h3>'+(simple?'<p><small>シンプルモード中は下の演出もすべてオフです。</small></p>':'')+'<div class="fxs">'+Object.entries(optNames).map(([k,n])=>'<button id="o-'+k+'">'+n+'　'+(opts[k]!==false?'ON':'OFF')+'</button>').join('')+'</div></section><section class="wide"><h3>遊び方</h3><p>手札2枚と場の5枚から強い5枚を作ります。Ⓓ はディーラー。手番は25秒です。時間切れ時はチェックできればチェック、できなければフォールドします。<br>途中参加は次の配札から。再接続は同じタブで60秒以内です。</p><p><b>AIのプレイヤーについて</b><br>クイック参加と「BOT と対戦」の卓では、空いている席にAIのプレイヤーが座ります。AIの席には、名前の横にいつも「AI」と出ます(AI練習の相手も同じです)。AIは自分の手札と全員に見えている情報だけで打ち、配る札は人と同じです。「人だけの卓」と、NOIR 9 の大会にはAIは入りません(画面に「お試し用」と出ている時だけ、足りない席にAIが入ります)。報酬のあるランキングにもAIは載りません。</p></section></div>'+(s?'<button id="exit">退席してロビーへ</button>':'')+'<p class="credit"><a href="'+esc(server().http)+'/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>　｜　<a href="'+esc(server().http)+'/support" target="_blank" rel="noopener">サポート</a><br><small>AI制作協力：ChatGPT（OpenAI）<br>アプリの購入の部品：@capgo/native-purchases 9.0.1（MPL-2.0）　条件 mozilla.org/MPL/2.0　元の中身 github.com/Cap-go/capacitor-native-purchases</small></p>')
+ for(const [id,v] of [['t-tap',''],['t-flick','flick']])$(id).onclick=()=>{if(v)localStorage.noirTouch=v;else delete localStorage.noirTouch;untoss();table?.flickReset?.();settings()}
  $('lite').onclick=()=>{lite();settings()};$('cback').onclick=()=>{localStorage.noirBack=localStorage.noirBack==='green'?'black':'green';settings()};$('mute').onclick=()=>{mute();audioRefresh();settings()};bindQuality(settings);bindSound(settings)
  for(let k in optNames)$('o-'+k).onclick=()=>{toggle(k);settings()}
  $('o-guide').onclick=()=>{toggle('guide');settings()}
@@ -109,7 +111,7 @@ function connect(message){
  c.onclose=()=>{
  if(c!==socket||leaving)return
  stopHb()
- if(placing){placing.sent=false;sheet(false)}table?.place?.(null)   // 置きかけのチップは手元へ戻す(つながり直しても、勝手に賭けない)
+ untoss();if(flickOn())table?.flickUndo?.();if(placing){placing.sent=false;sheet(false)}table?.place?.(null)   // 置きかけのチップは手元へ戻す(つながり直しても、勝手に賭けない)
  if(sessionStorage.seat){
  let wait=Math.min(8000,1200*Math.pow(1.6,Math.min(retries++,5)))
  txt('status','通信が途切れました。再接続中…');txt('msg','再接続中…')
@@ -430,7 +432,7 @@ const once=f=>()=>{if(!s?.limits||acted===s.seq)return;acted=s.seq;haptic();f()}
 $('fold').onclick=once(()=>{sheet(false);send('fold')});$('call').onclick=once(()=>{sheet(false);send('call')})
 // 指でチップを掴んで前に置くと、ここに金額が出る。賭けになるのは「決定」(send2)を押した時だけ。戻る・時間切れ・通信が切れた時は、チップが手元に戻る
 let placing=null
-const mayGrab=()=>!!s?.limits&&socket?.readyState===1&&acted!==s.seq&&s.phase==='play'&&s.turn===s.me&&!stage&&!held&&!geki?.busy&&!modal.open
+const mayGrab=()=>!tossed&&!!s?.limits&&socket?.readyState===1&&acted!==s.seq&&s.phase==='play'&&s.turn===s.me&&!stage&&!held&&!geki?.busy&&!modal.open
 const back=(keep)=>{if(!placing)return false;placing=null;table?.place?.(null,{keep});return true}
 function put(total,exact,pulled){
  let me=s.seats.find(p=>p.seat===s.me),d=decide(s.limits,me?.bet||0,total),{call,min}=s.limits
@@ -439,6 +441,34 @@ function put(total,exact,pulled){
  placing={cmd:d.cmd};table.place(d.amount,{exact:d.amount===total?exact:null});if(d.why)say(d.why+' '+fmt(d.amount)+' に合わせました')
  haptic();sheet(true,d)
 }
+// ---- 操作2: チップをはじいて賭ける(決まりは flick.mjs、卓の上の動きは geki/three/flickhand.mjs)。設定で選んだ時だけ。選ばなければ、下の関数は何もしない ----
+// はじくとチップが飛び、飛んでいる間の少しの時間だけ「取り消す」が出る。その時間が過ぎた時に、初めて送る。
+// 番が終わる・状況が変わる・通信が切れると、送らずに手元へ戻す
+let tossed=null
+const flickOn=()=>!simple&&localStorage.noirTouch==='flick',myP=()=>s?.seats.find(p=>p.seat===s.me)
+const mayPlay=()=>!!s?.seats&&!s.limits&&!tossed&&!stage&&!geki?.busy&&!modal.open&&(myP()?.cash||0)>0
+function toss(d,exact){
+ if(!d||d.need||!mayGrab())return false
+ if(d.cmd!=='fold'&&!d.all){placing={cmd:d.cmd};table.place(d.amount,{exact})}
+ const t=tossed={d,seq:s.seq,no:s.no,id:s.id};haptic(d.all?'heavy':'light');sheetOn=false;$('sheet').hidden=$('edit').hidden=$('actions').hidden=true
+ let u=$('untoss');if(!u){u=document.createElement('button');u.id='untoss';u.type='button';$('game').append(u)}
+ const ms=undoTime(d.cmd==='fold'?'fold':d.all?'all':d.cmd,deadline-Date.now());u.hidden=false;u.innerHTML='<b>'+esc(d.label)+'</b><span>取り消す</span><i style="animation-duration:'+ms+'ms"></i>';u.onclick=()=>{if(tossed===t)untoss(true)}
+ if(d.cmd==='fold')$('hand').classList.add('flung')
+ t.t=setTimeout(()=>{if(tossed!==t)return;tossed=null;untossed()
+  if(leaving||!mayGrab()||s.seq!==t.seq||s.no!==t.no||s.id!==t.id)return takeBack()
+  acted=s.seq;if(placing)placing.sent=true;if(d.cmd==='raise')send('raise',d.amount);else send(d.cmd);sheet(false);$('actions').hidden=true},ms)
+ return true}
+function untossed(){const u=$('untoss');if(u)u.hidden=true;$('hand').classList.remove('flung')}
+function takeBack(){back();table?.flickUndo?.();$('actions').hidden=!s?.limits||sheetOn}
+function untoss(say1){if(!tossed)return;clearTimeout(tossed.t);tossed=null;untossed();takeBack();if(say1)say('取り消しました')}
+// 手札をはじいた時。降りる時と、降りないで理由を出す時は true(札は元に戻る)
+function flickFold(sw,t,seen){
+ if(!mayGrab()||!flicked(sw,t,'fold',innerHeight))return false
+ const k=foldPlan(s.limits,seen);if(k==='look')return false
+ if(k==='check'){say('チェックできます。降りる時はボタンで');return true}
+ return toss({cmd:'fold',label:'フォールド'})}
+const flickHands={flick:flickOn,play:mayPlay,plan:(sum,o)=>s?.limits?flickPlan(s.limits,myP()?.bet||0,myP()?.cash||0,sum,o):null,toss,flickFold,hint:t=>say(t)}
+const FLICK_HELP='チップをはじく: コール　／　タップで選んではじく: レイズ　／　長押しして投げる: ALL IN　／　手札をはじく: フォールド'
 let sayT;function say(t){let e=$('say')||document.createElement('div');e.id='say';e.textContent=t;document.querySelector('main').append(e);{let [x,y]=table.betAt();e.style.left=x+'px';e.style.top=y+'px'}clearTimeout(sayT);sayT=setTimeout(()=>e.remove(),2200)}
 // コールの分を前に置いた時の確かめ。金額は決まっているので、つまみは出さない
 function callBar(amount){
@@ -482,7 +512,7 @@ function sheet(on,start){
  }
  update(start?start.amount:pre?Math.max(min,2.5*base):Math.max(min,high+pot*.5))
 }
-$('raise').onclick=()=>{if(s?.limits&&acted!==s.seq)sheet(true)}
+$('raise').onclick=()=>{if(s?.limits&&acted!==s.seq){table?.flickReset?.();sheet(true)}}
 if($('allin'))$('allin').onclick=()=>{if(!s?.limits||acted===s.seq)return;if(s.limits.can)sheet(true,{cmd:'raise',amount:s.limits.max});else{acted=s.seq;haptic('heavy');sheet(false);send('call')}}
 $('back2').onclick=()=>sheet(false)
 addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOn)sheet(false)})
@@ -616,9 +646,9 @@ function draw(v){
  if(!old){let a=frameArt(),b=$('avatar').parentElement,r=b.querySelector('.ring');r?.remove();if(a){r=new Image();r.className='ring';r.alt='';r.src=a;$('avatar').after(r)}}   // 自分の丸い絵の枠
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits&&!modal.classList.contains('side'))modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
- gekiSetup();table.grab?.({may:mayGrab,put,fold:()=>{if(!mayGrab())return false;$('fold').click();return true}})
+ gekiSetup();table.grab?.({...flickHands,may:mayGrab,put,fold:()=>{if(!mayGrab())return false;$('fold').click();return true}})
  // 自分の番が終わった・状況が変わった: 置きかけのチップは、届いた状態の並びに合わせる(勝手に賭けにはしない)
- let moved=!v.limits||old?.seq!==v.seq||old?.no!==v.no||old?.id!==v.id,undo=placing&&moved;if(undo)back(true);else if(moved)table.place?.(null)
+ let moved=!v.limits||old?.seq!==v.seq||old?.no!==v.no||old?.id!==v.id,undo=placing&&moved;if(moved&&tossed){clearTimeout(tossed.t);tossed=null;untossed();table.flickUndo?.()}if(undo)back(true);else if(moved)table.place?.(null)
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
  let wins=potResults(v),winner=wins[0]?.seats[0]
  $('seats').replaceChildren()
@@ -666,10 +696,10 @@ function draw(v){
  txt('now',end?(me.won?'受取 '+fmt(me.won):rank||status):status);$('now').className=mine?'mine':''
  txt('myname',me.name+'（自分）');txt('mycash',fmt(me.cash));$('dealer').hidden=v.button!==v.me
  if(!mine||old?.seq!==v.seq||old?.no!==v.no)sheet(false)
- $('actions').hidden=!mine||sheetOn;$('next').hidden=mine
+ $('actions').hidden=!mine||sheetOn||!!tossed;$('next').hidden=mine
  if(mine){
  key('call',v.limits.call?'コール':'チェック',v.limits.call||null);$('raise').disabled=!v.limits.can;key('raise',v.limits.min===v.limits.max?'オールイン':v.limits.call?'レイズ':'ベット');if($('allin'))$('allin').disabled=!v.limits.can&&!(v.limits.call&&v.limits.call>=me.cash)
- if(old?.turn!==v.me)note(784)
+ if(old?.turn!==v.me){note(784);if(flickOn()&&+(localStorage.noirFlickTip||0)<2){localStorage.noirFlickTip=+(localStorage.noirFlickTip||0)+1;band(FLICK_HELP.split('　／　').map(esc).join('<br>'))}}
  }
  let buy=!t&&me.cash===0&&(end||!me.active)
  if(t&&!t.started){
