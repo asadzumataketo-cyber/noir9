@@ -450,6 +450,7 @@ function sheet(on,start){
  update(start?start.amount:pre?Math.max(min,2.5*base):Math.max(min,high+pot*.5))
 }
 $('raise').onclick=()=>{if(s?.limits&&acted!==s.seq)sheet(true)}
+if($('allin'))$('allin').onclick=()=>{if(!s?.limits||acted===s.seq)return;if(s.limits.can)sheet(true,{cmd:'raise',amount:s.limits.max});else{acted=s.seq;haptic('heavy');sheet(false);send('call')}}
 $('back2').onclick=()=>sheet(false)
 addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetOn)sheet(false)})
 // オールインのあと、残りの場札を1枚ずつ見せる(手札を先に公開)。最後の1枚は、逆転の目があるときだけゆっくりめくる。
@@ -582,7 +583,7 @@ function draw(v){
  if(!old){let a=frameArt(),b=$('avatar').parentElement,r=b.querySelector('.ring');r?.remove();if(a){r=new Image();r.className='ring';r.alt='';r.src=a;$('avatar').after(r)}}   // 自分の丸い絵の枠
  if(!old||v.no!==old.no||v.seq!==old.seq){if(v.limits&&!old?.limits&&!modal.classList.contains('side'))modal.close();stop();clearTimeout(fxTimer)}
  if(!table)try{table=setup($('table'))}catch{$('table').className='felt';table={}}
- gekiSetup();table.grab?.({may:mayGrab,put})
+ gekiSetup();table.grab?.({may:mayGrab,put,fold:()=>{if(!mayGrab())return false;$('fold').click();return true}})
  // 自分の番が終わった・状況が変わった: 置きかけのチップは、届いた状態の並びに合わせる(勝手に賭けにはしない)
  let moved=!v.limits||old?.seq!==v.seq||old?.no!==v.no||old?.id!==v.id,undo=placing&&moved;if(undo)back(true);else if(moved)table.place?.(null)
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
@@ -634,7 +635,7 @@ function draw(v){
  if(!mine||old?.seq!==v.seq||old?.no!==v.no)sheet(false)
  $('actions').hidden=!mine||sheetOn;$('next').hidden=mine
  if(mine){
- key('call',v.limits.call?'コール':'チェック',v.limits.call||null);$('raise').disabled=!v.limits.can;key('raise',v.limits.min===v.limits.max?'オールイン':v.limits.call?'レイズ':'ベット')
+ key('call',v.limits.call?'コール':'チェック',v.limits.call||null);$('raise').disabled=!v.limits.can;key('raise',v.limits.min===v.limits.max?'オールイン':v.limits.call?'レイズ':'ベット');if($('allin'))$('allin').disabled=!v.limits.can&&!(v.limits.call&&v.limits.call>=me.cash)
  if(old?.turn!==v.me)note(784)
  }
  let buy=!t&&me.cash===0&&(end||!me.active)

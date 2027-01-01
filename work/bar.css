@@ -183,3 +183,17 @@ main.boardfelt #game #pot.felt::after{display:none}
  #game #mycash{font-size:2.75dvh}
  dialog.side{bottom:calc(12dvh + env(safe-area-inset-bottom))}
 }
+/* コンパクト丸ボタン(フォールド/コール/チェック/レイズ)＋オールイン専用三角ボタン */
+#game #actions{display:flex!important;align-items:center;justify-content:flex-end;gap:clamp(8px,1.2vw,16px)!important;width:auto!important;height:auto!important;flex-shrink:0}
+#game #actions .key:not(.tri){width:clamp(46px,9.8dvh,60px);height:clamp(46px,9.8dvh,60px);border-radius:50%;clip-path:none;padding:2px;flex-direction:column;gap:1px;font-size:clamp(9px,1.45dvh,11px)!important;line-height:1.1;border:1.5px solid var(--edge);box-shadow:0 4px 12px #0009,inset 0 1px #fff4}
+#game #actions .key:not(.tri):before{border-radius:50%;clip-path:none;inset:1px}
+#game #actions .key:not(.tri):after{display:none}
+#game #actions .key:not(.tri) svg{display:none!important}
+#game #actions .key:not(.tri) span{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;white-space:normal}
+#game #actions .key:not(.tri) strong{font-size:clamp(11px,1.85dvh,14px)!important;letter-spacing:-.02em;margin-top:1px}
+#game #actions .key.tri{--top:#b8323c;--base:#5d121f;--edge:#f5cf82;--dim:#9c6e29;width:clamp(52px,11dvh,66px);height:clamp(46px,9.8dvh,58px);padding:13px 4px 4px;clip-path:polygon(50% 3%,98% 96%,2% 96%);border-radius:0;font:800 clamp(9px,1.45dvh,11.5px)/1.02 Georgia,serif!important;letter-spacing:.04em;color:#fff4d4;filter:drop-shadow(0 3px 8px rgba(0,0,0,.75))}
+#game #actions .key.tri:before{inset:2px;clip-path:polygon(50% 5%,95% 94%,5% 94%);background:linear-gradient(180deg,#a62b35 0%,#4f0f1a 75%,#2a080f 100%)}
+#game #actions .key.tri:after{display:none}
+#game #actions .key.tri span{text-shadow:0 1px 3px #000}
+@media(max-width:680px){#game #actions{gap:6px!important}#game #actions .key:not(.tri){width:44px;height:44px;font-size:9px!important}#game #actions .key.tri{width:50px;height:44px;padding-top:11px;font-size:9px!important}}
+
