@@ -39,22 +39,28 @@ export class AppBootDirector{
 // ホーム画面(#home.studio)に演出をつなぐ。背景の画像が届いたら「読み込み完了」とみなす(届かなくても 2.5 秒で進める)
 export function bootHome(home,{chip}={}){
  if(!home?.classList.contains('studio'))return
- const q=s=>home.querySelector(s),cover=q('#boot'),parts={HEADER:['.h-top'],SUB_NAV:['.h-mine','.h-me'],MODE_DOCK:['.h-dock'],MAIN_CTA:['.h-cta','#msg']}
+ const q=s=>home.querySelector(s),cover=q('#boot'),msg=cover?.querySelector('.b-msg'),parts={HEADER:['.h-top'],SUB_NAV:['.h-mine','.h-me'],MODE_DOCK:['.h-dock'],MAIN_CTA:['.h-cta','#msg']}
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
  let full=true;try{full=!localStorage.noirBooted;localStorage.noirBooted='1'}catch{}
  if(reduce)return
+ const setProg=p=>{if(!cover)return;cover.style.setProperty('--p',String(Math.round(Math.max(6,Math.min(100,p)))));if(msg)msg.textContent=p>=98?'WELCOME TO THE SALON':p>=55?'SHUFFLING DECK…':'PREPARING TABLE…'}
  const reveal=k=>(k==='ALL_IMMEDIATE'?Object.values(parts).flat():parts[k]||[]).forEach(s=>q(s)?.classList.add('in'))
- let raf=0,last=0
+ let raf=0,last=0,prog=8
  const d=new AppBootDirector({
-  onLogoAction:(a,s)=>{if(a==='SHOW')cover.hidden=false;if(a==='SHIMMER'){cover.style.setProperty('--d',s+'s');cover.classList.add('shine')}
-   if(a==='FADE_OUT'){cover.style.transition='opacity '+s+'s';cover.classList.add('out');setTimeout(()=>{cover.hidden=true},s*1000+20)}},
+  onLogoAction:(a,s)=>{if(a==='SHOW'){cover.hidden=false;setProg(12)}if(a==='SHIMMER'){cover.style.setProperty('--d',Math.max(.55,s)+'s');cover.classList.add('shine')}
+   if(a==='FADE_OUT'){setProg(100);cover.style.transition='opacity '+Math.max(.35,s)+'s';cover.classList.add('out');setTimeout(()=>{cover.hidden=true},Math.max(.35,s)*1000+40)}},
   onCameraAction:(a,s)=>{if(a==='TOP_DESCEND'){home.style.setProperty('--d',s+'s');home.classList.add('descend')}if(a==='SNAP_HOME'){home.style.setProperty('--d','0s');home.classList.add('descend')}},
   onUIReveal:reveal,
   onPlaySE:k=>{if(k==='CHIP_CLINK')try{chip?.()}catch{}},
   onReady:()=>{cancelAnimationFrame(raf);reveal('ALL_IMMEDIATE');setTimeout(()=>{home.classList.remove('booting','descend');for(const el of home.querySelectorAll('.in'))el.classList.remove('in')},450)}
  })
- home.classList.add('booting');d.start(full)
- const tick=t=>{d.update(last?(t-last)/1000:0);last=t;if(d.p!=='HOME_READY')raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)
+ home.classList.add('booting');d.start(full);if(!full)d.speed=1.6
+ const tick=t=>{
+  const dt=last?(t-last)/1000:0;last=t;d.update(dt)
+  const target=d.loaded?Math.min(100,15+(d.elapsed/.8)*85):Math.min(82,12+(d.elapsed/.8)*68)
+  prog+=(target-prog)*Math.min(1,dt*8+.12);setProg(prog)
+  if(d.p!=='HOME_READY')raf=requestAnimationFrame(tick)
+ };raf=requestAnimationFrame(tick)
  const img=new Image(),done=()=>d.markAssetsLoaded();img.onload=img.onerror=done;img.src=getComputedStyle(home).backgroundImage.replace(/^url\(["']?|["']?\)$/g,'');setTimeout(done,2500)
  cover.addEventListener('pointerdown',()=>d.skip())
  return d
