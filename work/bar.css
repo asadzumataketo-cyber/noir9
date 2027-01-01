@@ -260,3 +260,11 @@ main.club #game #clock{display:none}   /* 番の残り時間は一覧の行の�
 #game #hand{margin-left:var(--handshift,0px)}
 #game #hand.flung{margin-top:-7cqh;transition:margin-top .18s ease-out}
 #modal #t-tap[aria-pressed=true],#modal #t-flick[aria-pressed=true]{border-color:#eed095;color:#fff0c9}
+/* Jan 2: 重なりの直し。一覧の板を半分透かして、後ろの人のチップが見えるように。右上の板にも薄い暗い板を敷いて、奥の人の顔と字が重なっても読めるように */
+#game #roster{background:linear-gradient(90deg,#070605a6,#0706058c 80%,#07060540);box-shadow:none}
+#game #roster .r{text-shadow:0 1px 2px #000,0 0 5px #000,0 0 8px #000}
+#game #minib{padding:.45em .6em .4em;border-radius:7px;background:linear-gradient(270deg,#070605b3,#07060599 80%,#07060566)}
+/* 丸いボタンの「フォールド」を1行に */
+#game #actions .key:not(.tri) span{white-space:nowrap}
+#game #actions #fold strong,#game #actions #fold span{letter-spacing:-.06em}
+#game #actions #fold{font-size:clamp(8px,1.3dvh,10px)!important}
