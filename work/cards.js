@@ -217,8 +217,8 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  const peek={amt:0,goal:0,key:'',drag:false,bias:0},hand3=handPeek(scene,c=>face(c).map)
  // カードプロテクター: 手札を開き終えたら、金のコインを2枚の上に「チャッ」と置く(新しいハンド・フォールドで消える)
  const guard=new T.Group()
- {let rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.05,40),new T.MeshStandardMaterial({color:0xc9a44c,metalness:.9,roughness:.32}))
- let face=new T.Mesh(new T.CircleGeometry(.19,40),new T.MeshStandardMaterial({map:tex(128,g=>{g.fillStyle='#1b1712';g.fillRect(0,0,128,128);g.strokeStyle='#d9b45e';g.lineWidth=5;g.beginPath();g.arc(64,64,54,0,7);g.stroke();g.fillStyle='#e6c477';g.font='bold 64px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('N',64,68)}),metalness:.5,roughness:.4}))
+ {let rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.05,40),new T.MeshPhysicalMaterial({color:0xd8b056,metalness:.94,roughness:.22,clearcoat:.55,clearcoatRoughness:.12,envMapIntensity:1.45}))
+ let face=new T.Mesh(new T.CircleGeometry(.19,40),new T.MeshPhysicalMaterial({map:tex(128,g=>{g.fillStyle='#1b1712';g.fillRect(0,0,128,128);g.strokeStyle='#d9b45e';g.lineWidth=5;g.beginPath();g.arc(64,64,54,0,7);g.stroke();g.fillStyle='#e6c477';g.font='bold 64px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('N',64,68)}),metalness:.55,roughness:.30,clearcoat:.85,clearcoatRoughness:.08,envMapIntensity:1.25}))
  face.rotation.x=-Math.PI/2;face.position.y=.026;guard.add(rim,face);rim.castShadow=true;guard.visible=false;scene.add(guard)}
  let guardAt=0,guardKey=''
  const gn=new T.Vector3(),gu=new T.Vector3(),gc=new T.Vector3(),gt=new T.Vector3()
