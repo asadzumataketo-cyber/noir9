@@ -25,9 +25,10 @@ import { starterKit } from './cosmetics/catalog.mjs'
 import { trialKey } from './season/book.mjs'
 import { maskId } from './mine.mjs'
 import { stopText } from './stopnote.mjs'
+import { currentSeason } from './ranked.mjs'
 
 // 1分あたりの回数制限。登録・引き継ぎコードの入力・そのほかを別々に数える(一覧を見ただけで登録が断られないように)
-const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10, '/api/apple/enter': 10, '/api/google/login': 10, '/api/google/enter': 10, '/api/email/login': 20, '/api/email/enter': 20, '/api/email/start': 5, '/api/ticket/open': 120, '/api/me': 120, '/api/profile/me': 120, '/api/daily': 120, '/api/daily/open': 120 }, OTHER = 60, WINDOW = 60000, MAIL_HOUR = 20   // メールを送るのは、1つの送り元で1時間に20通まで
+const LIMITS = { '/api/register': 10, '/api/redeem': 10, '/api/season/q': 120, '/api/season/answer': 120, '/api/apple/notifications': 600, '/api/apple/login': 10, '/api/apple/enter': 10, '/api/google/login': 10, '/api/google/enter': 10, '/api/email/login': 20, '/api/email/enter': 20, '/api/email/start': 5, '/api/ticket/open': 120, '/api/me': 120, '/api/profile/me': 120, '/api/daily': 120, '/api/daily/open': 120, '/api/rankings': 120 }, OTHER = 60, WINDOW = 60000, MAIL_HOUR = 20   // メールを送るのは、1つの送り元で1時間に20通まで
 const hits = new Map()
 export function limited(ip, path, now = Date.now()) {
   const max = LIMITS[path] || OTHER, key = (LIMITS[path] ? path : '*') + ' ' + ip
@@ -53,7 +54,7 @@ export function clientIp(req, onRender = !!process.env.RENDER) {
   return cf || (onRender && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket?.remoteAddress || ''
 }
 
-export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null, tickets = null, stops = null }) {
+export function createApi({ store, catalog, allowOrigin, official = null, book = null, shop = null, daily = null, tickets = null, stops = null, ranked = null }) {
   const publicItems = JSON.stringify({
     version: 1,
     items: catalog.items.filter(i => i.published).map(({ id, name, category, slot, description, rarity, model, texture, thumbnail, animation, obtain, season, starter, rig, order, version, art, look }) =>
@@ -113,6 +114,13 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
       } catch (e) { console.warn('NOIR ticket', e.message); return send(500, { error: '保存先に接続できませんでした。時間をおいてください' }) }
     }
     if (book && path.startsWith('/api/season')) return season(req, path, send)
+    if (ranked && path === '/api/rankings' && req.method === 'GET') {
+      try {
+        const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+        const id = store ? (token ? (await store.auth(token))?.id : null) : trialKey(token)
+        return send(200, await ranked.view(id))
+      } catch (e) { console.warn('NOIR rankings', e.message); return send(500, { error: 'ランキングを読み込めませんでした' }) }
+    }
     if (!store) return send(503, { error: 'アカウントの保存先が設定されていません', offline: true })
     let body = {}
     if (req.method === 'POST') {
@@ -156,6 +164,10 @@ export function createApi({ store, catalog, allowOrigin, official = null, book =
         return send(r.error ? 400 : 200, r)
       }
       if (path === '/api/players' && req.method === 'POST' && user.admin && stops) { const r = await stops.admin(user, body); return send(r.error ? 400 : 200, r) }
+      if (path === '/api/rankings/payout' && req.method === 'POST' && user.admin && ranked) {
+        const r = await ranked.settleSeason(String(body.seasonId || currentSeason().id))
+        return send(r.ok ? 200 : 400, r)
+      }
       if (path === '/api/equip' && req.method === 'POST') {
         const r = await store.equip(user, body.change)
         return r.ok ? send(200, await store.me(user)) : send(400, { error: r.error })

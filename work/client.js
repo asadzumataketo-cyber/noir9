@@ -101,6 +101,7 @@ function connect(message){
  if(d.token){sessionStorage.seat=d.token;return}
  if(d.notice)return dialog('<h2>お知らせ</h2><p>'+esc(d.notice)+'</p>')
  if(d.daily){dayGot.push(...d.daily.got.map(g=>({...g,trial:d.daily.trial})));return}
+ if(d.rated){band('<b>RATE '+(d.rated.delta>=0?'+':'')+d.rated.delta+'</b>　'+fmt(d.rated.rating)+' ('+esc(d.rated.tier.name)+')');return}
  if(d.rail)return rail(d.rail)
  railed=null
  receive(d)
@@ -117,9 +118,41 @@ function connect(message){
  }
 }
 $('quick').onclick=()=>connect({cmd:'quick'})
-// BOT: BOT戦専用の卓と、BOTの入らない人だけの公開卓
+// BOT: BOT戦専用の卓、レート戦、BOTの入らない人だけの公開卓
+$('ranked').onclick=()=>connect({cmd:'ranked'})
 $('botmatch').onclick=()=>connect({cmd:'botmatch'})
 $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
+// チップ所持ランキング & シーズン制レート戦ランキング
+async function openRanking(tab='chips'){
+ dialog('<h2 data-en="RANKING">ランキング</h2><p><small>読み込み中…</small></p>')
+ let data=null
+ try{
+  let t=localStorage.noirToken||localStorage.noirTrial
+  let r=await fetch(server().http+'/api/rankings',{cache:'no-store',headers:t?{Authorization:'Bearer '+t}:{}})
+  if(r.ok)data=await r.json()
+ }catch{}
+ if(!data)return dialog('<h2 data-en="RANKING">ランキング</h2><p>ランキングを読み込めませんでした。時間をおいて再度お試しください。</p>')
+ const render=cur=>{
+  const isRate=cur==='rated'
+  const rows=isRate?data.rated.list:data.chips.list
+  const me=isRate?data.rated.me:data.chips.me
+  const topHtml=isRate
+   ? '<div class="rk-head"><div><b>'+esc(data.rated.season.label)+'</b><small>参加無料・シーズン終了時に上位100名へチップ配布</small></div><button id="rk-play" class="gold">レート戦に参加（無料）</button></div>'
+     +(me?'<p class="rk-me">あなたの現在順位：<b>'+me.rank+'位</b>　RATE <b>'+fmt(me.rating)+'</b>（<span style="color:'+esc(me.tier.color)+'">'+esc(me.tier.name)+'</span>）'+(me.reward?'　報酬予定 +'+chips(me.reward):'')+'</p>':'<p class="rk-me"><small>レート戦を1ハンド遊ぶとシーズンランキングに掲載されます（初期レート 1,500）</small></p>')
+   : (me?'<p class="rk-me">あなたの保有チップ順位：<b>'+me.rank+'位</b>　<b>'+fmt(me.chips)+'</b> チップ</p>':'<p class="rk-me"><small>ラウンジでアカウント登録すると自分の保有チップ順位が表示されます</small></p>')
+  const listHtml=rows.length
+   ? '<div class="rk-list">'+rows.map(r=>'<div class="rk-row'+(r.me?' me':'')+(r.rank<=3?' top'+r.rank:'')+'"><span class="rk-no">'+r.rank+'</span><span class="rk-nm">'+esc(r.name)+(r.me?' <em>YOU</em>':'')+'</span>'+(isRate?'<span class="rk-tier" style="color:'+esc(r.tier.color)+'">'+esc(r.tier.name)+'</span><b class="rk-val">'+fmt(r.rating)+'</b><small class="rk-sub">'+r.wins+'勝/'+r.games+'戦'+(r.reward?' · +'+chips(r.reward):'')+'</small>':'<b class="rk-val">'+fmt(r.chips)+'</b><small class="rk-sub">チップ</small>')+'</div>').join('')+'</div>'
+   : '<p><small>まだ記録がありません。</small></p>'
+  const prizeHtml=isRate?'<div class="rk-prizes"><b>シーズン上位報酬（自動配布）</b><div class="rk-pgrid">'+data.rewards.map(x=>'<span><b>'+esc(x.label)+'</b><em>+'+chips(x.chips)+'</em></span>').join('')+'</div></div>':''
+  const noteHtml=data.trial?'<p><small>※お試し環境のため、サンプル順位とローカル記録を表示しています。</small></p>':''
+  dialog('<h2 data-en="RANKING">ランキング</h2><div class="tabs"><button id="rk-chips"'+(isRate?'':' class="on"')+'>チップ所持ランキング</button><button id="rk-rated"'+(isRate?' class="on"':'')+'>レート戦ランキング</button></div>'+topHtml+listHtml+prizeHtml+noteHtml)
+  $('rk-chips').onclick=()=>render('chips')
+  $('rk-rated').onclick=()=>render('rated')
+  if($('rk-play'))$('rk-play').onclick=()=>connect({cmd:'ranked'})
+ }
+ render(tab)
+}
+$('ranking').onclick=()=>openRanking('chips')
 // エモートの吹き出し。サーバーが「出してから何ミリ秒か(ago)」を送るので、端末の時計がずれていても出る。
 // 卓は何度も描き直されるので、受け取った時刻を覚えておき、描き直しても途中から続くようにする(2.8秒で消える)
 // 絵は本人のスタンプ(assets/thumbnails/emotes/*.webp、1枚約10KB)。使うときに初めて読み込む
@@ -620,7 +653,7 @@ function draw(v){
  txt('street',v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][v.board.length]:'NO LIMIT  •  HOLD’EM')
  $('mybub').innerHTML=bubble(me.emote)
  $('hero').innerHTML=bubble(me.emote)+'<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
- txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='bot'?'BOT戦':v.mode==='human'?'人だけの卓':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
+ txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='ranked'?'レート戦':v.mode==='bot'?'BOT戦':v.mode==='human'?'人だけの卓':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
  let t=v.t;$('tbar').hidden=!t?.started
  txt('blinds',t?.started?(t.onBreak?'休憩中':'Lv'+t.level+'　'+fmt(t.sb)+'/'+fmt(t.bb)+(t.ante?'/'+fmt(t.ante):'')):t?'開始前':'BLINDS　10 / 20')
  if(t?.spin&&spun!==t.code){spun=t.code;showSpin(document.querySelector('main'),t,{simple,play:(n,d,g,k)=>sfxAt(n,d,g,0,k)})}
