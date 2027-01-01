@@ -90,23 +90,53 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
 
  const edge=new T.MeshPhysicalMaterial({color:0xf3efe4,roughness:.36,metalness:0,specularIntensity:.55,clearcoat:.28,clearcoatRoughness:.32,envMapIntensity:.45})
  const getLinen=()=>{const l=mats._linen||(mats._linen=tex(128,g=>{g.fillStyle='#808080';g.fillRect(0,0,128,128);for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){const v=((x+y)%8===0?148:112)+((Math.random()-.5)*18)|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(x,y,2,2)}},128));if(!l._ready){l._ready=true;l.colorSpace=T.NoColorSpace;l.wrapS=l.wrapT=T.RepeatWrapping;l.repeat.set(9,13);l.anisotropy=hooks.aniso||8}return l}
- // Large corner indices for public cards. Keep the original back and
- // player cards untouched, including every face-down and peek state.
+ // 高精細カードテクスチャ化: 非2のべき乗(504×704)を POT 1024×1024 へ高品質展開＋軽いアンシャープマスクで
+ // 斜め角度のフロップ(場札)でも文字・スートの輪郭がボヤけず、ハードウェア異方性ミップマップ(16x)が最大限に効くようにする
+ function sharpenCard(img){
+  if(!img?.width||!img?.height)return null
+  const W=1024,H=1024,cv=document.createElement('canvas');cv.width=W;cv.height=H
+  const ctx=cv.getContext('2d',{willReadFrequently:true});if(!ctx)return null
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high'
+  ctx.drawImage(img,0,0,W,H)
+  try{
+   const id=ctx.getImageData(0,0,W,H),src=id.data,out=new Uint8ClampedArray(src.length),amt=.52
+   for(let y=1;y<H-1;y++){
+    const row=y*W
+    for(let x=1;x<W-1;x++){
+     const i=(row+x)<<2,u=((row-W)+x)<<2,d=((row+W)+x)<<2,l=(row+x-1)<<2,r=(row+x+1)<<2
+     for(let c=0;c<3;c++){
+      const v=src[i+c],blur=(src[u+c]+src[d+c]+src[l+c]+src[r+c])*.25
+      let s=v+(v-blur)*amt
+      // インク(暗部)を締めて紙の白飛びを抑え、スポットライト下のフロップでも数字・スートがくっきり読めるようにする
+      s=s<170?s*.88:170*.88+(s-170)*.94
+      out[i+c]=s
+     }
+     out[i+3]=src[i+3]
+    }
+   }
+   // 外周1pxは元画像を維持
+   for(let x=0;x<W;x++){const t=x<<2,b=((H-1)*W+x)<<2;for(let c=0;c<4;c++){out[t+c]=src[t+c];out[b+c]=src[b+c]}}
+   for(let y=0;y<H;y++){const l=(y*W)<<2,r=(y*W+W-1)<<2;for(let c=0;c<4;c++){out[l+c]=src[l+c];out[r+c]=src[r+c]}}
+   id.data.set(out);ctx.putImageData(id,0,0)
+  }catch{}
+  const t=new T.CanvasTexture(cv)
+  t.colorSpace=T.SRGBColorSpace
+  t.anisotropy=Math.min(16,hooks.aniso||16)
+  t.minFilter=T.LinearMipmapLinearFilter
+  t.magFilter=T.LinearFilter
+  t.generateMipmaps=true
+  t.needsUpdate=true
+  return t
+ }
  const publicFaces=new Map()
+ // 場札(フロップ・ターン・リバー)も手札と同じスキン(face(c))を共有しつつ、
+ // 斜め遠距離でのリネンバンプによるモアレとスポットライトの白飛びを抑え、文字・スートをくっきり保つ専用マテリアル
  function boardFace(c){
-   if(c==='?'||!/^([2-9TJQKA])[♠♥♦♣]$/.test(c))return face(c)
+   if(c==='?')return face(c)
    if(publicFaces.has(c))return publicFaces.get(c)
-   const map=tex(192,g=>{
-     const paper=g.createLinearGradient(0,0,120,268)
-     paper.addColorStop(0,'#fffdf6');paper.addColorStop(1,'#e6dfce')
-     g.fillStyle=paper;g.fillRect(0,0,192,268)
-     g.strokeStyle='rgba(175,162,138,.32)';g.lineWidth=2;g.strokeRect(3,3,186,262)
-     g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
-     g.textAlign='center';g.font='bold 152px Arial,sans-serif'
-     g.fillText(c[0]==='T'?'10':c[0],96,123,164)
-     g.font='bold 139px Georgia,serif';g.fillText(c[1],96,242,135)
-   },268)
-   const m=new T.MeshPhysicalMaterial({map,bumpMap:getLinen(),bumpScale:.0065,roughness:.40,metalness:0,specularIntensity:.45,clearcoat:.28,clearcoatRoughness:.34,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.56,envMapIntensity:.30})
+   const base=face(c)
+   const m=new T.MeshPhysicalMaterial({alphaTest:.5,map:base.map,bumpMap:getLinen(),bumpScale:.0016,roughness:.46,metalness:0,specularIntensity:.32,clearcoat:.14,clearcoatRoughness:.38,emissive:0xffffff,emissiveMap:base.map,emissiveIntensity:.20,envMapIntensity:.22})
+   m.userData.art=base.userData.art
    publicFaces.set(c,m)
    return m
  }
@@ -128,16 +158,15 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  g.font='148px Georgia';g.fillText(c[1],109,310)
  }
  })
- map.anisotropy=4
+ map.anisotropy=Math.min(16,hooks.aniso||8)
  // まとめ画像は最初に1回だけ端末へ送り、写し(clone)では送り直さない(ショーダウンで約10MBを送り直して止まっていた)
  // デザインの画像があればそちらを使う(読み込み前は下のCanvasの絵、読み込み後に差し替え)
  let ver=atlas.source.version,art=atlas.clone();atlas.source.version=ver;let ok=cut(art,c),ready=ok&&atlas.image;if(ready)map=art
  // 紙の微光沢・100%プラスチックのリネンエンボス加工: 照明を受けつつ、暗い所でも読めるよう自己発光を少し足す
- // 高画質: 1枚ずつの札の画像(504×704)を読み込んで差し替える(まとめ画像の約3倍の細かさ)。画質「低」では読まない
- if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(c==='?'&&backArt()||asset('art/cards/'+f+'.webp'),t=>{let put=()=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=hooks.aniso||8;let m=mats.get(c);if(!m)return;m.userData.art=null;m.map=m.emissiveMap=t;m.needsUpdate=true;};(t.image.decode?.()??Promise.resolve()).catch(()=>{}).then(()=>{fresh.push(put);draw()})},undefined,()=>{})}
- const linen=mats._linen||(mats._linen=tex(128,g=>{g.fillStyle='#808080';g.fillRect(0,0,128,128);for(let y=0;y<128;y+=4)for(let x=0;x<128;x+=4){const v=((x+y)%8===0?148:112)+((Math.random()-.5)*18)|0;g.fillStyle='rgb('+v+','+v+','+v+')';g.fillRect(x,y,2,2)}},128))
- if(!linen._ready){linen._ready=true;linen.colorSpace=T.NoColorSpace;linen.wrapS=linen.wrapT=T.RepeatWrapping;linen.repeat.set(9,13);linen.anisotropy=hooks.aniso||8}
- let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,bumpMap:linen,bumpScale:.008,roughness:.42,metalness:0,specularIntensity:.45,clearcoat:.28,clearcoatRoughness:.36,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.42,envMapIntensity:.28});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
+ // 高画質: 1枚ずつの札の画像(504×704)を読み込み、POT 1024×1024＋鮮鋭化して差し替える。画質「低」では読まない
+ if(!simple){let f=c==='?'?(localStorage.noirBack==='green'?'back-green':'back'):c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]];new T.TextureLoader().load(c==='?'&&backArt()||asset('art/cards/'+f+'.webp'),t=>{let put=()=>{const hi=sharpenCard(t.image)||t;if(hi!==t)t.dispose();else{t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(16,hooks.aniso||16)}let m=mats.get(c);if(m){m.userData.art=null;m.map=m.emissiveMap=hi;m.needsUpdate=true}let bm=publicFaces.get(c);if(bm){bm.userData.art=null;bm.map=bm.emissiveMap=hi;bm.needsUpdate=true}};(t.image.decode?.()??Promise.resolve()).catch(()=>{}).then(()=>{fresh.push(put);draw()})},undefined,()=>{})}
+ const linen=getLinen()
+ let m=new T.MeshPhysicalMaterial({alphaTest:.5,map,bumpMap:linen,bumpScale:.0065,roughness:.42,metalness:0,specularIntensity:.45,clearcoat:.28,clearcoatRoughness:.36,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.42,envMapIntensity:.28});m.userData.art=ok&&!ready?art:null;mats.set(c,m);return m
  }
  // 接地影: 角の丸いやわらかい影(縁ほど薄い)
  const soft=tex(128,g=>{g.clearRect(0,0,128,128);for(let i=0;i<14;i++){g.fillStyle='rgba(18,11,5,.085)';let m=3+i*.82,r=10-i*.34;g.beginPath();g.roundRect(m,m,128-2*m,128-2*m,Math.max(2,r));g.fill()}})
@@ -153,7 +182,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,id==='board'?boardFace(c):face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}

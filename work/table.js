@@ -551,15 +551,20 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  let live=false;for(let r of ripples){if(!r.visible)continue;let u=(now-r.userData.t)/650;if(u>=1){r.visible=false;continue}live=true;if(u<0){r.material.opacity=0;continue}let g=r.userData.gold,s=g?.4+u*2.6:.3+u*1.5;r.scale.set(s,s,s);r.material.opacity=(1-u)**2*(g?.9:.36)}
  return live||hops.length>0||knocks.length>0}
  let shakes=[]
- // チップシャッフル: 相手が考え込んでいる間(3.5秒を過ぎたら)その人の山が小さく混ざる。自分の番でない時は、自分の左手もときどき山を触る
- let focusAt=0,riffles={},lastRiffle=0
+ // チップシャッフル: 考え込んでいる人だけでなく、待機中にチップを弄っている席の山もときどき小さく混ざる。自分の番でない時は、自分の左手もときどき山を触る
+ let focusAt=0,riffles={},lastRiffle=0,lastIdleRiffle=0
  setInterval(()=>{if(simple||document.hidden||!clubOn||level()==='low'||!last?.seats)return;let now=performance.now()
- if(focusSeat!=null&&focusSeat!==last.me&&now-focusAt>3500&&now-lastRiffle>3200){lastRiffle=now;riffle(focusSeat,now)
- if(Math.random()<.35&&last.seats.some(p=>p.seat===last.me&&!p.fold)){riffle(last.me,now+600);armCue('touch',450)}}},700)
- // 待っている間も、ときどき誰かが目線を変える(画質「高」だけ。約1秒動いて止まる。ずっと描き続けないので電池に響きにくい)
- let lifeAt=0;if(LOOK)setInterval(()=>{let now=performance.now();if(simple||document.hidden||!clubOn||level()!=='high'||!last?.seats||now<lifeAt)return;lifeAt=now+2600+Math.random()*2800;lifeAt+=rigsT.life()||0},400)
- function riffle(seat,t0){riffles[seat]=t0;let a=prevAn['S'+seat],pan=a?Math.max(-.7,Math.min(.7,a.pos.x/8)):0
- for(let [dt,g,rt] of [[.02,.2,1.3],[.2,.26,1.2],[.5,.3,1.05]])sfxAt('chip',Math.max(0,(t0-performance.now())/1000)+dt,g,pan,rt)   // 分ける・はさむ・まとめる(0.16・0.30・0.18秒)
+ if(focusSeat!=null&&focusSeat!==last.me&&now-focusAt>2800&&now-lastRiffle>2900){lastRiffle=now;riffle(focusSeat,now)
+ if(Math.random()<.35&&last.seats.some(p=>p.seat===last.me&&!p.fold)){riffle(last.me,now+600);armCue('touch',450)}}
+ // 待機席のチップ弄り連動(静かめの音でスタックをカチャッとシャッフル)
+ if(now-lastIdleRiffle>3400&&last.me!=null){
+  const cands=last.seats.filter(p=>p.seat!==last.me&&p.seat!==focusSeat&&!p.fold&&p.cash>0&&rigsT.fidgetOf(((p.seat-last.me)%9+9)%9)?.startsWith('chips')||p.seat!==last.me&&p.seat!==focusSeat&&!p.fold&&p.cash>0&&rigsT.fidgetOf(((p.seat-last.me)%9+9)%9)==='both')
+  if(cands.length){const pick=cands[Math.floor(Math.random()*cands.length)];lastIdleRiffle=now+Math.random()*1800;riffle(pick.seat,now,true)}
+ }},700)
+ // 待っている間も、ときどき誰かが目線や待機仕草を変える(画質「高」だけ。落ち着かないポーカー卓の雰囲気を出す)
+ let lifeAt=0;if(LOOK)setInterval(()=>{let now=performance.now();if(simple||document.hidden||!clubOn||level()!=='high'||!last?.seats||now<lifeAt)return;lifeAt=now+1800+Math.random()*2000;lifeAt+=rigsT.life()||0},400)
+ function riffle(seat,t0,quiet=false){riffles[seat]=t0;let a=prevAn['S'+seat],pan=a?Math.max(-.7,Math.min(.7,a.pos.x/8)):0,vol=quiet?.45:1
+ for(let [dt,g,rt] of [[.02,.2,1.3],[.2,.26,1.2],[.5,.3,1.05]])sfxAt('chip',Math.max(0,(t0-performance.now())/1000)+dt,g*vol,pan,rt)   // 分ける・はさむ・まとめる(0.16・0.30・0.18秒)
  cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  function shake(delay){if(simple||reducedCamera()||localStorage.noirShake==="off")return;shakes.push(performance.now()+delay);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  const markers=[],marker=i=>{while(markers.length<=i){let g=new T.Group(),f=new T.Mesh(frameGeo,gold),c=new T.Mesh(coreGeo,obsidian);f.castShadow=c.castShadow=true;f.receiveShadow=true;g.add(f,c,new T.Mesh(textGeo,textMat));scene.add(g);markers.push(g)}return markers[i]}

@@ -10,7 +10,7 @@ import { loadRig, createRig, DYES, CLUB_SCALE } from './noir-rig.mjs'
 import { FREE, TableHands } from '../geki/three/hands.mjs'
 import { CheckMotionController } from '../geki/knock.mjs'
 import { clearRail } from '../geki/three/rail.mjs'
-import { BONES, LEAN, Sitter, choose, habit, solve } from './poses.mjs'
+import { BONES, FIDGET, LEAN, Sitter, choose, habit, solve } from './poses.mjs'
 import { LOOK, person } from '../look.mjs'
 import { level } from '../mobile.mjs'
 import { TableTrinkets } from './trinkets.mjs'
@@ -198,7 +198,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
   }
   // ---- 待っている間の姿勢(poses.mjs)。番の人は、ふつうの座り方へ戻って動きを待つ。選ぶのに使うのは名前と時間だけ ----
   // 動いた人から順に、少しずつ時間をずらして楽な姿勢へ移る。ときどき1人だけ姿勢を変える(change。目線を変える時に合わせるので、描く時間はほとんど増えない)
-  const HOLD = 22000; let lastMove = 0
+  const HOLD = 9500; let lastMove = 0
   const sits = () => !!hands && on && !light() && (typeof localStorage === 'undefined' || localStorage.noirSit !== '0')
   const sitter = r => r.sit?.root === r.p.root ? r.sit : (r.sit = new Sitter(r.p.root, r.p.bones))
   const shape = (r, name, m) => { const key = name + m, c = r.shapes?.at === r.p.root.position.x ? r.shapes : (r.shapes = { at: r.p.root.position.x }); return c[key] ??= solve(hands, r.p.root, name, m) }
@@ -290,6 +290,48 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     // 腰の低周波な重心揺れ + 頭の微細な生体ゆらぎ
     if (S.mixamorigSpine) { bq.setFromEuler(ge.set(.006 * s2 * w, .008 * s1 * w, .005 * s2 * w, 'YXZ')); turnBone(r, S.mixamorigSpine, bq) }
     if (S.mixamorigHead && lk > .05) { bq.setFromEuler(ge.set(.008 * br * brW * lk, .011 * s2 * w * lk, .006 * s1 * w * lk, 'YXZ')); turnBone(r, S.mixamorigHead, bq) }
+    // ---- 待機中の落ち着かない仕草(チップスタック弄り・トランプの角触り・指先トントン) ----
+    const fg = FIDGET[r.sit?.name]
+    if (fg && !r.knock?.on && !r.sit?.moving && w > .2) {
+      const fw = w * (1 + ten * .35), ph = k * 1.9 + rnd(k, 17) * 6.28
+      const rotLocal = (b, rx, ry, rz) => {
+        if (!b) return
+        if (!r.keep.some(x => x[0] === b)) r.keep.push([b, b.quaternion.clone()])
+        b.quaternion.multiply(bq.setFromEuler(ge.set(rx, ry, rz, 'XYZ')))
+      }
+      // チップ遊び: スタックの上で手首を細かく揺らし、指先でチップを割る/転がす/トントン叩く
+      const playChips = side => {
+        const pfx = 'mixamorig' + side + 'Hand', sg = side === 'Right' ? 1 : -1
+        const burst = Math.pow(Math.max(0, Math.sin(t * .78 + ph)), 2) // ときどき集中してシャッフルする緩急
+        const f1 = Math.sin(t * 5.2 + ph) * (.35 + .65 * burst) * fw
+        const f2 = Math.sin(t * 7.8 + ph + 1.1) * (.3 + .7 * burst) * fw
+        rotLocal(S[pfx], f1 * .065, 0, sg * f2 * .055)
+        rotLocal(S[pfx + 'Index1'], f1 * .16, 0, 0); rotLocal(S[pfx + 'Index2'], f2 * .14, 0, 0)
+        rotLocal(S[pfx + 'Middle1'], -f2 * .15, 0, 0); rotLocal(S[pfx + 'Middle2'], f1 * .13, 0, 0)
+        rotLocal(S[pfx + 'Ring1'], f1 * .12, 0, 0)
+        rotLocal(S[pfx + 'Thumb1'], sg * f2 * .11, 0, sg * f1 * .09)
+      }
+      // トランプ触り: 伏せ札の角をそっと押さえ、軽くめくりかけては戻す落ち着かない仕草
+      const touchCards = side => {
+        const pfx = 'mixamorig' + side + 'Hand', sg = side === 'Right' ? 1 : -1
+        const peekWave = Math.pow(Math.max(0, Math.sin(t * 1.45 + ph)), 3) * fw
+        const tap = Math.sin(t * 4.4 + ph + .6) * fw
+        rotLocal(S[pfx], -peekWave * .09 + tap * .03, sg * peekWave * .05, sg * tap * .035)
+        rotLocal(S[pfx + 'Index1'], -peekWave * .18 + tap * .06, 0, 0)
+        rotLocal(S[pfx + 'Index2'], peekWave * .15, 0, 0)
+        rotLocal(S[pfx + 'Middle1'], -peekWave * .12 - tap * .05, 0, 0)
+        rotLocal(S[pfx + 'Thumb1'], 0, 0, sg * peekWave * .14)
+      }
+      if (fg === 'chips') playChips('Right')
+      else if (fg === 'chipsL') playChips('Left')
+      else if (fg === 'cards') touchCards('Right')
+      else if (fg === 'both') { playChips('Right'); touchCards('Left') }
+      else if (fg === 'fingers') {
+        const tap = Math.sin(t * 4.8 + ph) * fw
+        rotLocal(S.mixamorigRightHandIndex1, tap * .13, 0, 0); rotLocal(S.mixamorigLeftHandIndex1, -tap * .13, 0, 0)
+        rotLocal(S.mixamorigRightHandMiddle1, -tap * .09, 0, 0); rotLocal(S.mixamorigLeftHandMiddle1, tap * .09, 0, 0)
+      }
+    }
   }
   let kick = () => {}
   return {
@@ -297,6 +339,7 @@ export function tableRigs({ scene, base, K, light = () => false }) {
     get loaded() { return !!data },
     // 名前の枠を顔に重ねないため: k 番目の席の人物(出ていなければ null)
     rigOf(k) { const r = rigs[k]; return on && r && r.p.root.visible ? r.p.root : null },
+    fidgetOf(k) { const r = rigs[k]; return on && r && r.p.root.visible && !r.act && !r.sit?.moving ? FIDGET[r.sit?.name] || null : null },
     load,
     hand,
     get hands() { return usable() },
