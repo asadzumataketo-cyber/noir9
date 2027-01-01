@@ -6,6 +6,7 @@ import {clamp, lerp, smooth} from '../core/math.mjs'
 export const DECK = {x: 0.67, y: 0.585, z: -4.42}     // 山の一番上
 export const LEAD = 85                                // 手が札を引き出している時間(ミリ秒)
 const SLIDE = 0.4, WRIST = [-0.48, -2.2, 3.82]        // 引き出す長さ(卓の単位)、手首の場所(腕の形の座標)
+const REACH = 2.6, LOW = -0.43                          // チップを寄せる時に手が届く長さと、手のひらの高さ(山の上から布のすぐ上まで)
 
 export class DealerHand {
   constructor(arm) {
@@ -30,6 +31,9 @@ export class DealerHand {
   way(f, s) { const u = clamp((s + f.lead) / f.lead); return u * u * (1.6 - 0.6 * u) }                                         // 離す瞬間がいちばん速い
   // 札が手に付いている間の場所。まだなら null
   palm(at, now, out) { const f = this.list.find(x => x.at === at); if (!f || now < at - f.lead || now >= at) return null; const w = this.way(f, now - at) * SLIDE; out.x = DECK.x + f.dx * w; out.y = DECK.y; out.z = DECK.z + f.dz * w; return out }
+  // チップを手で寄せる: from から to へ、手のひらを布の少し上にすべらせて、山へ戻る。from, to は {x,z}(配る時と同じ卓の単位)
+  sweep(at, from, to, dur = 620) { const off = p => { let x = p.x - DECK.x, z = p.z - DECK.z, l = Math.hypot(x, z); if (l > REACH) { x *= REACH / l; z *= REACH / l } return {x, z} }; this.sw = {at, dur, a: off(from), b: off(to)} }
+  busy(now) { return !!this.sw && now < this.sw.at + this.sw.dur }
   // 1コマ。動いていれば true
   step(now) {
     this.list = this.list.filter(f => now < f.at + 420); let x = 0, y = 0, z = 0, yaw = 0, live = this.list.length > 0
@@ -38,6 +42,19 @@ export class DealerHand {
       const s = now - cur.at, turn = clamp(-Math.atan2(cur.dx, cur.dz) * 0.42, -0.6, 0.6)
       if (s <= 0) { const w = this.way(cur, s); x = cur.dx * SLIDE * w; z = cur.dz * SLIDE * w; y = -0.02 * Math.sin(w * Math.PI); yaw = -turn * w }
       else { const T1 = next ? Math.max(20, next.at - next.lead - cur.at) : 340, u = clamp(s / T1), w = 1 - smooth(u); x = cur.dx * SLIDE * w; z = cur.dz * SLIDE * w; y = Math.sin(u * Math.PI) * (next ? 0.1 : 0.14); yaw = -turn * w }   // 少し浮かせて山へ戻る
+    }
+    const w0 = this.sw
+    if (!cur && w0) {
+      const u = (now - w0.at) / w0.dur
+      if (u >= 1) this.sw = null
+      else if (u >= 0) {   // 0〜0.3 少し浮かせて手を出す、0.3〜0.8 布の上をすべらせて寄せる、0.8〜1 山へ戻る
+        const {a, b} = w0
+        if (u < 0.3) { const k = smooth(u / 0.3); x = a.x * k; z = a.z * k; y = lerp(0, LOW + 0.12, k) }
+        else if (u < 0.8) { const k = smooth((u - 0.3) / 0.5); x = lerp(a.x, b.x, k); z = lerp(a.z, b.z, k); y = LOW + 0.12 * (1 - smooth((u - 0.3) / 0.1)) }
+        else { const k = smooth((u - 0.8) / 0.2); x = b.x * (1 - k); z = b.z * (1 - k); y = lerp(LOW, 0, k) }
+        yaw = clamp(Math.atan2(b.x - a.x, b.z - a.z) * 0.15, -0.35, 0.35) * (u < 0.8 ? 1 : 1 - smooth((u - 0.8) / 0.2))
+      }
+      live ||= this.busy(now)
     }
     this.pose(x, y, z, yaw); return live
   }

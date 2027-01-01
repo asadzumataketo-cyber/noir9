@@ -568,6 +568,26 @@ function showBoard(me,base,board,eq,extra={}){
 const myRank=v=>{let me=v.seats.find(p=>p.seat===v.me),b=v.seen||v.board;return me?.cards&&b.length>=3&&!me.fold?score([...me.cards,...b]).name:''}
 function rankText(v){txt('status',[v.status,myRank(v)].filter(Boolean).join('　・　'))}
 const coords=[[],[13,72],[13,62],[13,25],[37,18],[63,18],[87,25],[87,62],[87,72]]
+// 卓の上の短い言葉。CALL などを日本語にし、直前の動きを1つだけ取り出す
+const ACT_JP={CALL:'コール',RAISE:'レイズ',BET:'ベット','ALL IN':'オールイン',CHECK:'チェック',FOLD:'フォールド',ANTE:'アンティ'}
+const club3d=()=>!simple&&!!document.querySelector('main.club')
+function lastAct(v){for(let i=(v.logs||[]).length-1;i>=0;i--){let l=v.logs[i];if(l.startsWith('──'))return '';let [n,rest]=l.split('　');if(!rest)continue;let m=rest.match(/^(CALL|RAISE|BET|ALL IN|ANTE)\s*(\d+)?/);return n+' '+(m?ACT_JP[m[1]]+(m[2]?' '+fmt(+m[2]):''):rest)}return ''}
+// 3Dの卓では、頭の上の名札とポットの字を卓から外し、左下の一覧と右上の小さな板にまとめる(卓の上は札とチップと人だけ)
+const cardImg=c=>'<img alt="" src="art/cards/'+(c?c[0]+({'♠':'s','♥':'h','♦':'d','♣':'c'})[c[1]]:localStorage.noirBack==='green'?'back-green':'back')+'.webp">'
+function roster(v,masks,end,wins){
+ let g=$('game'),r=$('roster'),m=$('minib')
+ if(!r){r=document.createElement('div');r.id='roster';g.append(r)}
+ if(!m){m=document.createElement('div');m.id='minib';g.append(m)}
+ let rows=[]
+ for(let i=1;i<9;i++){let p=v.seats.find(q=>q.seat===(i+v.me)%9);if(!p)continue
+  let on=p.seat===v.turn&&v.phase==='play',off=p.fold||!p.online||!p.active
+  let note=p.out?(p.out===1?'優勝':p.out+'位'):!p.online?'離席':!p.active?'待機':end&&p.won?'+'+fmt(p.won):p.fold?'フォールド':p.bet?fmt(p.bet)+(ACT_JP[p.label]?' '+ACT_JP[p.label]:''):ACT_JP[p.label]||''
+  rows.push('<div class="r'+(on?' on':off?' off':'')+'">'+bubble(p.emote)+'<i class="m" style="background-image:url(art/home/lg-mask-'+(masks.get(p.seat)?.mask||'horse')+'.webp)"></i><b>'+fmt(p.cash)+(v.button===p.seat?' <u>D</u>':'')+'</b><small>'+(note?esc(note)+'、':'')+esc(p.name)+(p.bot||p.ai?' <em class="ai">AI</em>':'')+'</small>'+(on?'<i class="tm" style="animation-duration:'+Math.max(0,v.ms|0)+'ms"></i>':'')+'</div>')}
+ r.innerHTML=rows.join('')
+ let b=v.board||[],role=wins?.[0]?.seats?.[0]?.rank
+ let line=end&&wins?.length?(role?role+'　':'')+winnersText(wins):v.no&&v.phase==='play'?lastAct(v):''
+ m.innerHTML='<div class="cs">'+Array.from({length:5},(_,i)=>cardImg(b[i])).join('')+'</div><div class="pt"><small>'+(v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][b.length]:'')+'</small>ポット <b>'+fmt(v.pot)+'</b></div>'+(line?'<div class="la">'+esc(line)+'</div>':'')
+}
 function draw(v){
  let old=s;s=v;if(old&&(v.no!==old.no||v.id!==old.id))geki?.skip();if(!geki?.busy)try{fromMulti(old,v,seat=>table?.handLag?.(seat),()=>table?.taps?.())}catch{};tAt=Date.now();react(Math.sin((v.turn-v.me)*Math.PI*2/9));deadline=(v.at||Date.now())+v.ms;show('game')
  if(!old){let a=frameArt(),b=$('avatar').parentElement,r=b.querySelector('.ring');r?.remove();if(a){r=new Image();r.className='ring';r.alt='';r.src=a;$('avatar').after(r)}}   // 自分の丸い絵の枠
@@ -594,6 +614,7 @@ function draw(v){
  }
  $('seats').append(o)
  }
+ if(club3d())roster(v,seatMasks,end,wins);else{$('roster')?.remove();$('minib')?.remove()}
  if(fresh||old.board.length!==s.board.length)faces($('board'),Array.from({length:5},(_,i)=>v.board[i]),fresh?0:old.board.length,v.peeled?4:-1)
  if(!v.runout)$('mywho').querySelector('.eq')?.remove()
  if(fresh)faces($('hand'),me.cards||[],0)
@@ -621,6 +642,7 @@ function draw(v){
  let rank=myRank(v)
  txt('status',end?(me.won?'受取 '+fmt(me.won)+'　':'')+(rank||status):[status,rank].filter(Boolean).join('　・　'));v.status=status
  txt('now',end?(me.won?'受取 '+fmt(me.won):rank||status):status);$('now').className=mine?'mine':''
+ $('game').classList.toggle('myturn',!!mine&&!end)
  txt('myname',me.name+'（自分）');txt('mycash',fmt(me.cash));$('dealer').hidden=v.button!==v.me
  if(!mine||old?.seq!==v.seq||old?.no!==v.no)sheet(false)
  $('actions').hidden=!mine||sheetOn;$('next').hidden=mine
@@ -639,6 +661,7 @@ function draw(v){
  txt('next',buy?'2,000点で再参加':end?'結果を見る':!me.active&&s.priv&&!t?'友達を招待する':v.phase==='wait'?'マッチング中　・　退席':'ハンド履歴')
  $('next').onclick=buy?()=>send('buy'):end?$('history').onclick:!me.active&&s.priv&&!t?$('invite').onclick:v.phase==='wait'?leave:$('history').onclick
  }
+ if(club3d()&&!mine&&$('next').textContent==='ハンド履歴')$('next').hidden=true   // 3Dの卓では、履歴は ☰ から。下の帯に大きなボタンを出さない
  // 卓の移動とファイナルテーブルの知らせ
  if(t?.moved!=null&&old?.t?.moved==null&&old)txt('street',t.moved?'卓'+t.moved+'に移動しました':'ファイナルテーブル')
  if(t?.ft&&old?.t&&!old.t.ft)dialog('<h2>ファイナルテーブル</h2><p>残り '+t.field.left+' 人の席を抽選し直しました。</p>')
@@ -687,7 +710,7 @@ function tick(){
  // 運営の大会を待つ間は通信がほとんどないので、サーバーが休まないように4分ごとに声をかける
  if(t?.official&&!t.started&&Date.now()-awake>240000){awake=Date.now();fetch(server().http+'/healthz',{cache:'no-store'}).catch(()=>{})}
  $('clock').style.transform='scaleX('+(s.phase==='play'?sec/25:0)+')'
- if($('now')?.className==='mine'&&s.phase==='play')$('now').innerHTML='あなたの番<small>残り '+sec+' 秒</small>'   // 自分の番の残り時間は下の帯に
+ if($('now')?.className==='mine'&&s.phase==='play')$('now').innerHTML='あなたの番'+(s.limits?'<small>'+(s.limits.call?'あと '+fmt(s.limits.call)+' でコール':'チェックできます')+' ・ 残り '+sec+' 秒'+'</small>':'')   // 自分の番の残り時間は下の帯に
  const st=$('sturn');if(st){const mine=!!s.limits&&s.phase==='play';st.hidden=!mine;if(mine)st.textContent='あなたの番　残り '+sec+' 秒'}   // ☰ の板の下にも出す(狭い画面では帯に出ないため)
 }
 setInterval(tick,250)

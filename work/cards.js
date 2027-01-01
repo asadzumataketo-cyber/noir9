@@ -69,25 +69,6 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  }
 
  const edge=new T.MeshStandardMaterial({color:0xc5bca7,roughness:.8})
- // Large corner indices for public cards. Keep the original back and
- // player cards untouched, including every face-down and peek state.
- const publicFaces=new Map()
- function boardFace(c){
-   if(c==='?'||!/^([2-9TJQKA])[♠♥♦♣]$/.test(c))return face(c)
-   if(publicFaces.has(c))return publicFaces.get(c)
-   const map=tex(192,g=>{
-     const paper=g.createLinearGradient(0,0,120,268)
-     paper.addColorStop(0,'#fffdf6');paper.addColorStop(1,'#e6dfce')
-     g.fillStyle=paper;g.fillRect(0,0,192,268)
-     g.fillStyle='♥♦'.includes(c[1])?'#ac0024':'#100f13'
-     g.textAlign='center';g.font='bold 152px Arial,sans-serif'
-     g.fillText(c[0]==='T'?'10':c[0],96,123,164)
-     g.font='bold 139px Georgia,serif';g.fillText(c[1],96,242,135)
-   },268)
-   const m=new T.MeshBasicMaterial({map,toneMapped:false})
-   publicFaces.set(c,m)
-   return m
- }
  function face(c){
  if(mats.has(c))return mats.get(c)
  let map=tex(256,g=>{
@@ -129,7 +110,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,id==='board'&&hooks.board?boardFace(c):face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
@@ -173,7 +154,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  // NOIR-Club の配り方: ディーラーの左から時計回りに1枚ずつ、2周。1枚ごとに腕を振って音を鳴らす
  // 場札はフロップの3枚を続けて、ターン・リバーは1枚
  let club=false,gone=[]
- const BOARD_TILT=+(localStorage.noirBoardTilt??1.16),size0=b=>b.w
+ const BOARD_TILT=+(localStorage.noirBoardTilt??.3),size0=b=>b.w   // 右上の小さな板で札が読めるので、卓の札は寝かせ気味にして奥のポットとディーラーの手が見えるようにする(前は 1.16。0.55 でもポットが隠れた)
  const MUCK=hooks.muck?new T.Vector3(hooks.muck.x,.012,hooks.muck.z):new T.Vector3(-.5,.012,-3.3)   // 捨て札置き場(spots.mjs と同じ)
  // 札を捨てる(本人が選んだ Claude 版): はじいて低く飛び、フェルトをすべって止まる。フォールドした札は次のハンドまで置いておく
  const mk={},qf=new T.Quaternion(0,1,0,0),qm=new T.Quaternion(),vm=new T.Vector3()
@@ -222,7 +203,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let items=list.map(p=>({p,t:aimOf(p)})).filter(q=>q.t)
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
  items.sort((a,b)=>a.p.id==='board'||b.p.id==='board'?a.p.i-b.p.i:a.p.i-b.p.i||b.a-a.a)
- let base=now+(items.some(q=>q.p.id!=='board')?380:120)
+ let base=now+(items.some(q=>q.p.id!=='board')?380:Math.max(120,hooks.sweeping?.()||0))   // ディーラーがチップを寄せている間は、寄せ終わってから場の札を配る
  items.forEach((q,j)=>{let at=base+j*(q.p.id==='board'?110:GAP);q.p.start=at;q.p.at=at;q.p.deal=true;q.p.dx=q.t.x
  q.p.o0=hooks.flick?.(at-now,q.t.x,q.t.z,q.p.id==='board'?110:GAP,at)||null;if(!q.p.o0)hooks.flick?.(at-now-60,q.t.x)   // o0: ディーラーの手から離れる場所
  sfxAt('deal',(at-now)/1000,.55+((j*7)%5)*.03,Math.max(-.6,Math.min(.6,q.t.x/8)),.94+((j*3)%5)*.03)})

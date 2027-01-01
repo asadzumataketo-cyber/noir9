@@ -145,7 +145,7 @@ export function setup(el){
  }
  function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan(EYE.w*WIDE/(cam.aspect*EYE.d))*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);blur.uniforms.amount.value=3.2*bw/w;if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
- let fxl=null;const deckHooks={state:()=>last,canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
+ let fxl=null;const deckHooks={state:()=>last,sweeping:()=>{let n=performance.now();return dealHand?.busy(n)?dealHand.sw.at+dealHand.sw.dur-n:0},canPeek:()=>!simple&&level()!=='low',upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
    if(!dealHand?.palm(at,now,out))return null
    const p=view.point({x:out.x,z:out.z});out.x=p.x;out.z=p.z;return out
  }}
@@ -783,6 +783,10 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  if(pre)s={...s,seats:s.seats.map(p=>p.seat===s.me?{...p,bet:pre.total,cash:p.cash+(p.bet||0)-pre.total}:p)}   // 前に置いて、まだ決定していない分
  let amt=amounts(s),an=anchors(s);for(let k in mix)if(mix[k].n!==amt[k])delete mix[k];aim();let was=prevAn,now=performance.now(),next=new Map(),targets=[],heights=[]
  let down=Object.keys(money).filter(k=>(amt[k]||0)<money[k]&&chips.size)
+ // ディーラーの手: 賭けがポットに集まる時は手で寄せ、ポットが勝った人へ行く時は手で押し出す(チップの動きは今のまま)
+if(animate&&dealOn()&&!dealHand.busy(now)&&an.spots?.pot){const sp=an.spots,pc=view.inverse({x:sp.pot.x,z:sp.pot.z}),P=amt.P||0,P0=money.P||0
+  if(P>P0&&down.some(k=>k[0]==='B'))dealHand.sweep(now+60,{x:pc.x*.55,z:pc.z+1.7},{x:pc.x+.15,z:pc.z-.3})
+  else if(P<P0){const w=s.seats?.find(p=>(amt['S'+p.seat]||0)>(money['S'+p.seat]||0)),q=w&&sp.seats[w.seat]?.stack;if(q){const t=view.inverse({x:q.x,z:q.z}),dx=t.x-pc.x,dz=t.z-pc.z,l=Math.hypot(dx,dz)||1;dealHand.sweep(now+60,{x:pc.x-dx/l*.3,z:pc.z-dz/l*.3},{x:pc.x+dx/l*1.4,z:pc.z+dz/l*1.4})}}}
  let fresh={},src=k=>{
  if(k[0]==='B'){let own='S'+k.slice(1);if(down.includes(own))return own}
  let pool=k==='P'?down.filter(x=>x[0]==='B'):k[0]==='S'?down.filter(x=>x==='P'||x[0]==='B'):down
@@ -915,7 +919,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  const m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),tmp=new T.Vector3(),tmp2=new T.Vector3(),blobScale=new T.Vector3(R*2.9,1,R*2.9),mvp={}
  // sure: 並べ直した時。影は、影を落とす物(山・ボタン・印・腕・ディーラーの手)が動いた時だけ描き直す
  function write(now,sure=true){
- let puckAt=puck.position.x+puck.position.y+puck.position.z,cast=sure||!!grip.hold||armAnim.length>0||!!my?.act||!!dealHand?.list.length
+ let puckAt=puck.position.x+puck.position.y+puck.position.z,cast=sure||!!grip.hold||armAnim.length>0||!!my?.act||!!dealHand?.list.length||!!dealHand?.sw
  let n=DENOMS.map(()=>0),rifOn=Object.keys(riffles).length>0;motion=false
  // ALL IN の三角プレート: 上から落ちて、小さく跳ねて止まる(0.42秒で着地の音)
  for(let m of markers){let d=m.userData;if(!m.visible||d.drop==null)continue;let u=(now-d.drop)/700;if(u>=1){m.position.y=d.y0;m.rotation.set(0,d.ry||0,0);d.drop=null;cast=true;continue}
@@ -973,6 +977,7 @@ person(m,n==='Dye_suit'?{cloth:.54,gain:.95}:n==='Kidskin'?{fold:.006,rough:.52,
  if(knockStep(now,dt))more=true
  if(shakes.length)more=true
  if(fxl?.step(now))more=true
+ if(dealHand?.busy(now))more=true   // ディーラーがチップを寄せている間は描き続ける
  if(Math.abs(look.gy-look.yaw)+Math.abs(look.gp-look.pitch)>.0008){let k=look.drag?1-Math.exp(-dt/.05):1-Math.exp(-dt/.22);look.yaw+=(look.gy-look.yaw)*k;look.pitch+=(look.gp-look.pitch)*k;more=true}else{look.yaw=look.gy;look.pitch=look.gp}
  main.classList.toggle('looking',Math.abs(look.yaw)>.12||Math.abs(look.pitch)>.1)
  inTick=false;draw();if(hp||looked())followNames();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
