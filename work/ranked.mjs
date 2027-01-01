@@ -1,6 +1,8 @@
 // チップ所持ランキング & シーズン制レート戦(無料参加・Elo変動・上位チップ配布)
 // store(PostgreSQL)がある本番環境では永続化し、store がないローカル/お試し環境でもメモリ上でそのまま動作する。
 
+export const PLACEMENT_DELTAS = [35, 15, 0, -15, -30]
+
 export const REWARD_TIERS = [
   { from: 1, to: 1, chips: 500000, label: '1位' },
   { from: 2, to: 2, chips: 300000, label: '2位' },
@@ -113,6 +115,33 @@ export class Ranked {
     return updates
   }
 
+  // 5人勝負レート戦(Sit & Go)の最終順位に応じたレート更新
+  // entries: [{ pid, name, place }] (place: 1..5)
+  async recordPlacement(entries, now = Date.now()) {
+    const valid = entries.filter(e => e.pid != null && e.place >= 1 && e.place <= 5)
+    if (!valid.length) return []
+    const season = currentSeason(now)
+    const updates = []
+    for (const e of valid) {
+      const cur = await this._getRating(season.id, e.pid, e.name)
+      const delta = PLACEMENT_DELTAS[e.place - 1] ?? 0
+      const nextRating = Math.max(800, cur.rating + delta)
+      const nextGames = cur.games + 1
+      const nextWins = cur.wins + (e.place === 1 ? 1 : 0)
+      const nextPeak = Math.max(cur.peak, nextRating)
+      if (this.store) {
+        await this.store.q(
+          'update player_ratings set rating=$3,games=$4,wins=$5,peak=$6,updated_at=now() where season_id=$1 and player_id=$2',
+          [season.id, e.pid, nextRating, nextGames, nextWins, nextPeak]
+        )
+      } else {
+        Object.assign(cur, { rating: nextRating, games: nextGames, wins: nextWins, peak: nextPeak })
+      }
+      updates.push({ pid: e.pid, place: e.place, rating: nextRating, delta, tier: tierOf(nextRating) })
+    }
+    return updates
+  }
+
   async chipRanking(limit = 50, meId = null) {
     if (this.store) {
       const rows = (await this.store.q(
@@ -179,7 +208,7 @@ export class Ranked {
 
   async view(meId = null, now = Date.now()) {
     const [chips, rated] = await Promise.all([this.chipRanking(50, meId), this.rateRanking(50, meId, now)])
-    return { chips, rated, rewards: REWARD_TIERS, trial: !this.store }
+    return { chips, rated, rewards: REWARD_TIERS, placementDeltas: PLACEMENT_DELTAS, trial: !this.store }
   }
 
   // シーズン終了時の上位チップ配布(冪等・二重配布なし)
