@@ -99,19 +99,19 @@ export function setup(el){
  // 視点ボタンの2つ目は NOIR-Club のカメラそのもの(卓面から1.22)、3つ目はその中間
  const PITCHES=[.31,.391,.35],EYE={d:11.25,z:-1.51,w:12.35}
  // 画角の広さ(1 が前の画角。目線の高さは変えない)
- const tableHalfWidth=Math.tan(75*Math.PI/360)
- const customWidth=+localStorage.noirWide, WIDE=Math.min(1.4,Math.max(.8,customWidth||1.22))
+ const tableHalfWidth=Math.tan(85*Math.PI/360)
+ const customWidth=+localStorage.noirWide, WIDE=Math.min(1.4,Math.max(.8,customWidth||1.28))
  // ディーラーの配る腕(NOIR-Nine の DealArm)。カードを1枚出すたびに手首を返すように小さく振る(配る先の方へ少し向く)
  let dealArm=null,flicks=[],dealHand=null
  const qa=new T.Quaternion(),ea=new T.Euler()
  // 札を手で引き出して配る(geki/three/dealer.mjs)。重いとき・画質「低」では、下の腕を振るだけの動きにする
  const dealOn=()=>!!dealHand&&!simple&&dealer?.visible&&rigsT.hands
- function dealFlick(delay,x,z,gap,at){if(!dealArm||simple)return null;if(z!=null)return dealOn()?view.point(dealHand.add(at,view.inverse({x,z}),gap)):null;flicks.push({t:performance.now()+delay,yaw:Math.max(-1,Math.min(1,x/9))*.22})}
+ function dealFlick(delay,x,z,gap,at){if(!dealArm||simple)return null;if(z!=null)return dealOn()?view.point(dealHand.add(at,view.inverse({x,z}),gap)):null;flicks.push({t:performance.now()+delay,yaw:Math.max(-1,Math.min(1,x/9))*.26})}
  function dealStep(){
  if(!dealArm)return
  dealHand?.step(performance.now())
  let now=performance.now(),rx=0,ry=0
- flicks=flicks.filter(f=>{let u=(now-f.t)/300;if(u>1)return false;if(u<0)return true;let w=u<.4?u/.4:1-(u-.4)/.6;w=w*w*(3-2*w);rx+=-.09*w;ry+=f.yaw*w;return true})
+ flicks=flicks.filter(f=>{let u=(now-f.t)/270;if(u>1)return false;if(u<0)return true;let w=u<.35?u/.35:1-(u-.35)/.65;w=w*w*(3-2*w);rx+=-.12*w;ry+=f.yaw*w;return true})
  dealArm.o.quaternion.copy(dealArm.q).multiply(qa.setFromEuler(ea.set(rx,ry,0)))}
  // ドラッグで見回す(座ったまま首を回す)。指を離すと正面へ戻る
  const camL=cam.clone(),UP=new T.Vector3(0,1,0),look={yaw:0,pitch:0,gy:0,gp:0,drag:null};let turnYaw=0,turnYawGoal=0
@@ -136,9 +136,9 @@ export function setup(el){
    cam.lookAt(tx+lean*(1-(cam.position.z-tz)/reach),0,tz)
  }
  if(focusTable){
-   cam.position.z+=side?1.35:lean?1.48:.97
-   cam.position.y+=.12
-   cam.rotateX(side?-.011:-.084)
+   cam.position.z+=side?.96:lean?1.06:.60
+   cam.position.y+=.06
+   cam.rotateX(side?-.016:-.072)
    cam.rotateOnWorldAxis(UP,-BOARD_AT[2].x*.021)
  }
  let w=main.clientWidth,h=main.clientHeight;cam.setViewOffset(w,h,0,-h*(w>h?-.01:.09),w,h);cam.updateMatrixWorld()
@@ -963,9 +963,9 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  if(lying<CAP){m4.compose(c.cur,q,tmp.set(1,H,1));putAt(casters,lying,m4);m4.compose(tmp.set(mvp.x+.035,.003,mvp.z+.045),q.identity(),mvp.y<H*1.6?blobScale:tmp2.set(0,0,0));putAt(blobs,lying++,m4)}continue}
  if(grip.hold&&n[c.d]<CAP&&grip.pose(c.id,mvp)){motion=true;(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);m4.compose(c.cur,q,one);putAt(inst[c.d],n[c.d]++,m4);continue}
  if(c.mv){let t=(now-c.start)/1000;if(t>=c.mv.dur){c.mv=null;c.cur=null}else if(n[c.d]<CAP){motion=true;c.mv.at(Math.max(0,t),mvp);(c.cur||(c.cur=new T.Vector3())).copy(mvp);q.set(mvp.qx,mvp.qy,mvp.qz,mvp.qw);m4.compose(c.cur,q,one);putAt(inst[c.d],n[c.d]++,m4);if(c.mv.kind==='push'&&lying<CAP&&mvp.y<H*1.8){m4.compose(tmp.set(mvp.x+.035,.003,mvp.z+.045),q.identity(),blobScale);putAt(blobs,lying++,m4)}continue}}
- if(c.from){let dur=c.slide?600:c.lift>.3?500:320,u=(now-c.start)/dur
+ if(c.from){let dur=c.slide?540:c.lift>.3?440:290,u=(now-c.start)/dur
  if(u>=1){c.from=null;c.cur=null}
- else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);p.y+=Math.sin(u*Math.PI)*c.lift;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.35:0);c.cur=p.clone()}}
+ else{motion=true;u=Math.max(0,u);let a=c.slide?1-(1-u)**3:u<.5?2*u*u:1-(-2*u+2)**2/2;p=tmp.lerpVectors(c.from,c.to,a);let bnc=u>.84?Math.sin((u-.84)/.16*Math.PI)*.018:0;p.y+=Math.sin(u*Math.PI)*c.lift+bnc;tilt=Math.sin(u*Math.PI)*(c.lift>.3?.32:0);c.cur=p.clone()}}
  if(n[c.d]>=CAP)continue
  if(rifOn&&!c.from){let sk=c.key||(c.key=c.id.split(':')[0]),t0=sk[0]==='S'&&riffles[sk.slice(1)];if(t0){let u=(now-t0)/640;if(u>1)delete riffles[sk.slice(1)];else if(u>0){motion=true
   // 本人の疑似物理のチップリフル(計0.64秒): 分ける 0.16 → はさむ 0.30 → まとめる 0.18。1枚おきに左右2山へ(広がり 0.095)、山ごとにずらして弧を描いて重ね、元へ戻す
