@@ -40,6 +40,7 @@ const files=new Map([['/club.glb',readFileSync(join(__dirname,'club.glb'))],['/v
  ...(()=>{try{return readdirSync(join(__dirname,'art','home')).filter(f=>/^[\w-]+\.(webp|png)$/.test(f)).map(f=>['/art/home/'+f,readFileSync(join(__dirname,'art','home',f))])}catch{return []}})()])   // 1枚ずつの高画質の札、ホームの絵、登録の Google の印(png)
 // スマホ対応: ホーム画面に追加(PWA)用のファイル。無ければ配らない
 for(const f of ['manifest.webmanifest','sw.js','icon-180.png','icon-192.png','icon-512.png']){try{files.set('/'+f,readFileSync(join(__dirname,f)))}catch{}}
+for(const [route,f] of [['/privacy','privacy.html'],['/support','support.html']]){try{files.set(route,readFileSync(join(__dirname,f)))}catch{}}
 // 効果音とBGM(audio/*.mp3)
 // 本人の NOIR9-Rig(骨格つきキャラ。体・仮面4・衣装3・動き、それぞれ卓用の _lod)。ラウンジと、これから卓の人物が使う
 try{for(const f of readdirSync(join(__dirname,'avatars')))if(/^[\w-]+\.glb$/.test(f))files.set('/avatars/'+f,readFileSync(join(__dirname,'avatars',f)))}catch{}
