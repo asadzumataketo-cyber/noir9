@@ -253,3 +253,10 @@ main.club #game #clock{display:none}   /* 番の残り時間は一覧の行の�
 #game #roster{max-width:none;width:max-content}
 #game #roster .r.on .nm u{color:#8a5a12}
 
+/* 操作2(チップをはじく): 飛んでいる間だけ出る「取り消す」。下の線が、送るまでの残り */
+#untoss{position:absolute;z-index:24;right:max(2.7vw,env(safe-area-inset-right));bottom:calc(max(7px,env(safe-area-inset-bottom)) + 6px);height:44px;min-height:0;padding:0 16px;display:flex;align-items:center;gap:14px;border-radius:12px;border:1px solid #eed095;background:#14171aee;color:#fff9e9;font:700 clamp(13px,1.8vw,18px)/1 system-ui,sans-serif;white-space:nowrap;overflow:hidden;touch-action:manipulation}
+#untoss[hidden]{display:none}#untoss b{color:#f4dca6}#untoss span{text-decoration:underline;text-underline-offset:3px}
+#untoss i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#eed095;transform-origin:left;animation:untoss linear forwards}@keyframes untoss{to{transform:scaleX(0)}}
+#game #hand{margin-left:var(--handshift,0px)}
+#game #hand.flung{margin-top:-7cqh;transition:margin-top .18s ease-out}
+#modal #t-tap[aria-pressed=true],#modal #t-flick[aria-pressed=true]{border-color:#eed095;color:#fff0c9}

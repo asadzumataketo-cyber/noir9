@@ -16,9 +16,10 @@ export class MyGrab {
       if (near < CHIP.R + 11 && (!best || Math.max(near, CHIP.R) < best.d - 0.01 || Math.max(near, CHIP.R) <= best.d + 0.01 && c.list[0].z > best.col.list[0].z)) best = {col: c, d: Math.max(near, CHIP.R), i: at, y: hy, ray} }
     return best
   }
-  start(hit, now) {
+  // others: 持って動かす間に、ぶつからないように上をよけるほかの山(操作2で積んで遊ぶ時だけ渡す)
+  start(hit, now, others = []) {
     const list = hit.col.list.slice(hit.i), u = 1 / this.unit, n = list.length, top = list[n - 1]
-    const g = new GrabTable({items: [{type: 'chip', x: top.x * u, z: top.z * u, n}], area: (x, z) => { const p = this.area(x * this.unit, z * this.unit); return [p[0] * u, p[1] * u] }}), it = g.items[0]
+    const g = new GrabTable({items: [{type: 'chip', x: top.x * u, z: top.z * u, n}, ...others.map(c => ({type: 'chip', x: c.list[0].x * u, z: c.list[0].z * u, n: c.list.length}))], area: (x, z) => { const p = this.area(x * this.unit, z * this.unit); return [p[0] * u, p[1] * u] }}), it = g.items[0]
     list.forEach((p, i) => { const q = list[Math.min(i + 1, n - 1)]; it.s.x[i] = p.x * u; it.s.z[i] = p.z * u; it.s.y[i] = p.y * u + CHIP.H / 2; it.jit[i] = [(p.x - q.x) * u, (p.z - q.z) * u]; it.face[i] = p.ry }); g.keep(it)
     // 山の途中から掴んだ時も、今ある高さから持ち上がる(core の grab は卓の上からの高さで数えるので、差を渡して消していく)
     g.grab(1, {item: it, y: hit.y}, hit.ray, 0); this.hold = {g, it, t0: now, ids: new Map(list.map((p, i) => [p.id, i])), list, y: hit.y, z0: this.depth(hit.ray, hit.y), dz: 0}
@@ -27,8 +28,8 @@ export class MyGrab {
   // 指が、触れた高さの面のどこを指しているか(z、卓の単位)
   depth(ray, y) { return (ray.oz + ray.dz * (y - ray.oy) / ray.dy) * this.unit }
   // dz: 掴んだ所から、指がどれだけ前(卓の中央側)へ動いたか
-  move(x, y, now) { const h = this.hold; if (h) { const ray = this.ray(x, y); h.dz = h.z0 - this.depth(ray, h.y); h.g.move(1, ray, (now - h.t0) / 1000) } }
-  step(now) { this.hold?.g.advance((now - this.hold.t0) / 1000) }
+  move(x, y, now) { const h = this.hold; if (h) { const ray = this.ray(x, y); h.dz = h.z0 - this.depth(ray, h.y); h.g.move(1, ray, Math.max(0, now - h.t0) / 1000) } }
+  step(now) { this.hold?.g.advance(Math.max(0, now - this.hold.t0) / 1000) }   // t0 が先の時は、つまむまで動かない(操作2)
   // id のチップの姿勢 {x, y, z, qx, qy, qz, qw}(卓の単位、y はチップの下の面)
   pose(id, o) {
     const h = this.hold, i = h?.ids.get(id); if (i === undefined) return null
