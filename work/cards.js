@@ -269,19 +269,19 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);swipeDy=dy;if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;main.classList.remove('peekwait');let h=(hand.getBoundingClientRect().height||120)*1.1;peek.bias=Math.max(-1,Math.min(1,(dx-dy)/(dx+Math.abs(dy)+1)));peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})
  let up=e=>{if(e.pointerId!==id)return;id=null;peek.drag=false;if(moved&&g0>.75&&swipeDy>75&&hooks.onSwipeFold?.()){return}peek.goal=moved?(peek.goal>.55?1:0):(g0>.5?0:1);main.classList.toggle('peekwait',club&&peek.goal<1&&peek.key===main.dataset.hand);request(900)}
  hand.addEventListener('pointerup',up);hand.addEventListener('pointercancel',up)}}
- const GAP=150,FLY=430,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
+ const GAP=130,FLY=390,EDGE_Z=4.3   // EDGE_Z: 自分の手札がまず滑ってくる卓の手前の位置
  function aimOf(p){if(p.id==='hand')return {x:0,z:6};if(p.id==='board')return hooks.board?.(p.i)??{x:(p.i-2)*1.6,z:0};let s=spot(+p.id.slice(4)+1);return s?{x:s.x,z:s.z}:null}
  function schedule(list,now){
  let items=list.map(p=>({p,t:aimOf(p)})).filter(q=>q.t)
  items.forEach(q=>{q.a=Math.atan2(q.t.x,q.t.z)})
  items.sort((a,b)=>a.p.id==='board'||b.p.id==='board'?a.p.i-b.p.i:a.p.i-b.p.i||b.a-a.a)
- let base=now+(items.some(q=>q.p.id!=='board')?380:120),boardGap=items.length===3&&items.every(q=>q.p.id==='board')?95:110
+ let base=now+(items.some(q=>q.p.id!=='board')?300:100),boardGap=items.length===3&&items.every(q=>q.p.id==='board')?82:105
  items.forEach((q,j)=>{let isBoard=q.p.id==='board',gap=isBoard?boardGap:GAP,at=base+j*gap,pan=Math.max(-.7,Math.min(.7,q.t.x/8)),rate=.94+((j*3)%5)*.03
  q.p.start=at;q.p.at=at;q.p.deal=true;q.p.dx=q.t.x
  q.p.o0=hooks.flick?.(at-now,q.t.x,q.t.z,gap,at)||null;if(!q.p.o0)hooks.flick?.(at-now-60,q.t.x)   // o0: ディーラーの手から離れる場所
  sfxAt('deal',(at-now)/1000,.55+((j*7)%5)*.03,pan,rate)
  // 1.75g プラスチック札が地面効果を抜けてフェルトへ接地・滑走する瞬間の空間音
- clayHit('card',isBoard?.48:.36,pan,(at-now+FLY*.56)/1000,rate*1.04)})
+ clayHit('card',isBoard?.48:.36,pan,(at-now+FLY*.54)/1000,rate*1.04)})
  request(base-now+items.length*GAP+FLY+1700)
  }
  function request(ms){
@@ -393,13 +393,13 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  let bAt=id==='board'&&hooks.board?hooks.board(i):null
  // 場の札: 卓の中央に一列。低い目線では寝かせると細い線にしか見えないので、手前の辺を卓に付けたまま奥の辺を BOARD_TILT だけ起こす
  if(bAt){let h=size0(bAt)*ASP/2,th=BOARD_TILT;size=bAt.w;target.set(bAt.x,.012+h*Math.sin(th),bAt.z+h-h*Math.cos(th));z=-Math.PI/2+th}
- // 最後の1枚の演出(スクイーズ): 置いてから、ゆっくり端をめくって表にする。通常ボードは地面効果＋軽い着地収束
- let lift=F?.35:p.deal?.16:1,arc=p.peel?Math.sin(Math.min(1,u/.3)*Math.PI)*.15:Math.sin(u*Math.PI)*lift,turn=p.peel?Math.max(0,(u-.3)/.7):p.deal&&!F?Math.max(0,(u-.52)/.48):u,ease=turn<.7?turn*.35/.7:.35+(turn-.7)/.3*.65
- let settle=id==='board'&&p.deal&&u>.84&&u<1?Math.sin((u-.84)/.16*Math.PI)*.014:0
+ // 最後の1枚の演出(スクイーズ): 置いてから、ゆっくり端をめくって表にする。通常ボードは低い弾道で滑ってきて着地直前にスッと表へ返る
+ let lift=F?.30:p.deal?.12:.85,arc=p.peel?Math.sin(Math.min(1,u/.3)*Math.PI)*.14:Math.sin(u*Math.PI)*lift,turn=p.peel?Math.max(0,(u-.3)/.7):p.deal&&!F?Math.max(0,(u-.48)/.52):u,ease=turn<.7?turn*.35/.7:.35+(turn-.7)/.3*.65
+ let settle=id==='board'&&p.deal&&u>.84&&u<1?Math.sin((u-.84)/.16*Math.PI)*.012:0
  o.position.copy(target)
  if(F){o.position.x+=(F.x-target.x)*(1-a);o.position.z+=(F.z-target.z)*(1-a);o.position.y+=(.01-target.y)*(1-a)}
  else if(!p.flip){o.position.x+=(ox-target.x)*(1-a);o.position.z+=(oz-target.z)*(1-a);if(p.deal)o.position.y+=(oy-target.y)*(1-a)**2}
- o.position.y+=arc*.79+.018+settle
+ o.position.y+=arc*.76+.018+settle
  let fl=p.peel?ease:p.deal&&!F?turn*turn*(3-2*turn):u
  p.ready=u>=1
  if(id==="board"&&p.ready&&c!=="?")revealed[i]=c

@@ -6,14 +6,14 @@ import {planToss} from './core/toss.mjs'
 import {pushWay} from './core/push.mjs'
 import {planMuck} from './core/muck.mjs'
 const min5 = u => { u = clamp(u); return u ** 3 * (10 - 15 * u + 6 * u * u) }
-export const LIFT = 0.13, TOSS_GAP = 0.1, TOSS_MAX = 6, HIGH = 0.5
+export const LIFT = 0.10, TOSS_GAP = 0.075, TOSS_MAX = 6, HIGH = 0.5
 const mm = p => ({x: p.x / U, y: p.y / U, z: p.z / U})
 // チップ1枚。from, to は {x,y,z}(卓の単位、y はチップの底)。ry は置いたときの向き。返すのは {dur, at(秒, 入れ物)}。入れ物は {x,y,z,qx,qy,qz,qw}
 // high は放る高さ(手から放るときは、手を離した高さに合わせる)
 export function chipMove(kind, from, to, ry, seed, i = 0, high = HIGH) {
   const a = mm(from), b = mm(to), r = rng(seed), h = CHIP.H / 2, out = o => { o.x *= U; o.y = o.y * U - h * U; o.z *= U; return o }
   const rest = o => { tilt(o, 0, 0, ry); o.x = to.x; o.y = to.y; o.z = to.z; return o }
-  if (kind === 'toss') {                                      // つまみ上げて、放る。1枚ずつ少し遅れて出る
+  if (kind === 'toss') {                                      // つまみ上げて、放る。1枚ずつテンポよく連続で出る
     const t0 = i * TOSS_GAP, p = planToss({from: a, to: b, seed, floor: b.y, high}), s = p.sample(0, 0, pose()), e = p.sample(0, p.dur, pose()), yaw0 = 2 * Math.atan2(e.qy, e.qw), fix = ((ry - yaw0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI
     return {kind, dur: t0 + LIFT + p.dur, land: t0 + LIFT + p.marks.land1, at(t, o) {
       t -= t0; if (t >= LIFT + p.dur) return rest(o)
@@ -24,14 +24,14 @@ export function chipMove(kind, from, to, ry, seed, i = 0, high = HIGH) {
     }}
   }
   if (kind === 'push') {                                      // 山ごと押す: 加速、等速、一定の減速。上の段ほど少し前へずれて、最後にそろう
-    const d = Math.hypot(b.x - a.x, b.z - a.z), T = 0.5 + 0.12 * clamp(d / 500), fx = (b.x - a.x) / (d || 1), fz = (b.z - a.z) / (d || 1), top = Math.min(3.5, d / 60) * clamp(b.y / 26) ** 1.3
-    return {kind, dur: T + 0.16, land: T * 0.6, at(t, o) { if (t >= T + 0.16) return rest(o); const w = pushWay(t, T), s = top * smooth((t / T - 0.55) / 0.4) * (1 - smooth((t - T) / 0.16)); tilt(o, 0, 0, ry + 0.25 * (1 - w)); o.x = lerp(a.x, b.x, w) + fx * s; o.z = lerp(a.z, b.z, w) + fz * s; o.y = lerp(a.y, b.y, min5(t / T)) + h; return out(o) }}
+    const d = Math.hypot(b.x - a.x, b.z - a.z), T = 0.46 + 0.12 * clamp(d / 500), fx = (b.x - a.x) / (d || 1), fz = (b.z - a.z) / (d || 1), top = Math.min(3.5, d / 60) * clamp(b.y / 26) ** 1.3
+    return {kind, dur: T + 0.15, land: T * 0.6, at(t, o) { if (t >= T + 0.15) return rest(o); const w = pushWay(t, T), s = top * smooth((t / T - 0.55) / 0.4) * (1 - smooth((t - T) / 0.15)); tilt(o, 0, 0, ry + 0.25 * (1 - w)); o.x = lerp(a.x, b.x, w) + fx * s; o.z = lerp(a.z, b.z, w) + fz * s; o.y = lerp(a.y, b.y, min5(t / T)) + h; return out(o) }}
   }
-  // 回収: 1枚ずつ弧を描いて、勝った人の前に積まれる (10g クレイの重みを保つため遠距離ほど滑らかに長めに移動)
-  const dist = Math.hypot(b.x - a.x, b.z - a.z), t0 = i * 0.026, F = 0.46 + 0.30 * clamp(dist / 850),
-     up = 52 + 22 * (i % 3) + r() * 8, roll = 0.14 + r() * 0.22, dir = r() * 6.28, turn = (r() - 0.5) * 4.6
-  return {kind: 'collect', dur: t0 + F, land: t0 + F, at(t, o) { const u = clamp((t - t0) / F); if (u >= 1) return rest(o); const f = min5((u - 0.04) / 0.86)
-    tilt(o, dir, roll * Math.sin(Math.PI * clamp(u / 0.88)) ** 2, ry + turn * (min5(u) - 1)); o.x = lerp(a.x, b.x, f); o.z = lerp(a.z, b.z, f); o.y = lerp(a.y, b.y, smooth(u)) + h + up * (u < 0.45 ? smooth(u / 0.45) : 1 - smooth((u - 0.45) / 0.55) ** 1.2); return out(o) }}
+  // 回収: 1枚ずつ低い弧を描いて、勝った人の前に流れるように積まれる (10g クレイの重みを保つ)
+  const dist = Math.hypot(b.x - a.x, b.z - a.z), t0 = i * 0.020, F = 0.42 + 0.28 * clamp(dist / 850),
+     up = 44 + 18 * (i % 3) + r() * 6, roll = 0.12 + r() * 0.18, dir = r() * 6.28, turn = (r() - 0.5) * 4.2
+  return {kind: 'collect', dur: t0 + F, land: t0 + F, at(t, o) { const u = clamp((t - t0) / F); if (u >= 1) return rest(o); const f = min5((u - 0.03) / 0.88)
+    tilt(o, dir, roll * Math.sin(Math.PI * clamp(u / 0.88)) ** 2, ry + turn * (min5(u) - 1)); o.x = lerp(a.x, b.x, f); o.z = lerp(a.z, b.z, f); o.y = lerp(a.y, b.y, smooth(u)) + h + up * (u < 0.44 ? smooth(u / 0.44) : 1 - smooth((u - 0.44) / 0.56) ** 1.25); return out(o) }}
 }
 // どの動きにするか。k は置き場所('B3' 賭け、'S3' 持ち、'P' ポット)、n は一度に動く枚数
 export const chipKind = (k, n) => k[0] === 'S' ? 'collect' : k[0] === 'B' && n <= TOSS_MAX ? 'toss' : 'push'
