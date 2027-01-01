@@ -197,3 +197,59 @@ main.boardfelt #game #pot.felt::after{display:none}
 #game #actions .key.tri span{text-shadow:0 1px 3px #000}
 @media(max-width:680px){#game #actions{gap:6px!important}#game #actions .key:not(.tri){width:44px;height:44px;font-size:9px!important}#game #actions .key.tri{width:50px;height:44px;padding-top:11px;font-size:9px!important}}
 
+
+/* 卓の画面をすっきり(Jan 1): いつも出すのは、ポット・場の札・名前とチップ・今の番・自分の札とボタンだけ */
+main.club #game #info{display:none}            /* ハンド番号・ブラインド・人数は ☰ の卓情報で見る */
+/* 番の人: 一覧の行が白く反転し、残り時間の線が減っていく */
+#game .tm{position:absolute;left:8%;right:8%;bottom:2px;height:3px;border-radius:2px;background:#ffd770;transform-origin:left;animation:tmRun linear forwards;pointer-events:none}
+@keyframes tmRun{from{transform:scaleX(1)}80%{background:#ffd770}to{transform:scaleX(0);background:#ff7a5c}}
+/* 自分の番: 下の帯の上の縁が光り、「あなたの番」とあといくらかを大きめに */
+main.club #game.myturn #bar{box-shadow:inset 0 2px 0 #ffd770,0 -10px 24px #ffc04a3a}
+main.club #game.myturn #now{color:#ffe39a;font-size:clamp(12px,1.7vw,19px)}
+/* 見本の形(Jan 1): 卓の上に字を置かない。人は左下の一覧、場の札とポットは右上の小さな板 */
+main.club #game #seats{visibility:hidden}
+main.club #game #pot,main.club #game #street,main.club #game #banner{display:none}
+#game #roster{position:absolute;left:max(2.2cqw,env(safe-area-inset-left));bottom:calc(var(--bar) + 1.2cqh + max(0px,env(safe-area-inset-bottom)));display:flex;flex-direction:column;gap:.45cqh;z-index:5;pointer-events:none}
+#game #roster .r{position:relative;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:.45em;align-items:center;justify-content:start;font-size:clamp(9px,2.55cqh,13px);line-height:1.12;color:#fff;text-shadow:0 1px 2px #000,0 0 6px #000;padding:.12em .55em .12em .15em;border-radius:4px;width:max-content;max-width:30cqw}
+#game #roster .r i.m{grid-row:1/3;width:2.35em;height:2.35em;border-radius:4px;background:#181611 center/cover;border:1px solid #b99a62}
+#game #roster .r b{font:700 1.2em/1 Georgia,'Times New Roman',serif;color:#fff;white-space:nowrap}
+#game #roster .r b u{text-decoration:none;font:700 .62em/1 system-ui;border:1px solid currentColor;border-radius:50%;padding:.1em .3em;vertical-align:.15em}
+#game #roster .r small{font-size:.8em;color:#e9dcbf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game #roster .r .ai{font:700 .82em/1 system-ui;color:#d8c08a;font-style:normal}
+#game #roster .r.on{background:#f4ecd8;color:#16120c;text-shadow:none;box-shadow:0 0 12px #ffc65c99}
+#game #roster .r.on b,#game #roster .r.on small,#game #roster .r.on .ai{color:#16120c}
+#game #roster .r.off{opacity:.4}
+#game #roster .r .tm{bottom:0}
+#game #roster .r .bubble{position:absolute;left:100%;top:50%;translate:.3em -50%;height:2.6em}
+#game #roster .r .bubble img{height:100%}
+#game #minib{position:absolute;top:max(2cqh,env(safe-area-inset-top));right:calc(max(2.7vw,env(safe-area-inset-right)) + 92px);z-index:5;pointer-events:none;text-align:right;color:#fff;text-shadow:0 1px 2px #000,0 0 6px #000;font-size:clamp(9px,2.6cqh,13px)}
+#game #minib .cs{display:flex;gap:.3em;justify-content:flex-end}
+#game #minib .cs img{height:clamp(24px,8.5cqh,40px);aspect-ratio:504/704;border-radius:2px;box-shadow:0 1px 3px #000a}
+#game #minib .pt{margin-top:.35em;font-size:1em}
+#game #minib .pt small{color:#e9dcbf;margin-right:.7em;letter-spacing:.06em}
+#game #minib .pt b{font:700 1.3em/1 Georgia,serif;color:#ffe3a2}
+#game #minib .la{margin-top:.2em;color:#f0e4c8;font-size:.92em}
+#game #roster .r{background:linear-gradient(90deg,#000a,#0006 70%,#0000);border-radius:5px;max-width:34cqw}   /* 後ろの人物に文字が重なっても読めるように、薄い暗い帯を敷く */
+main.club #game #now{max-width:24vw}main.club #game #now small{white-space:nowrap}   /* 自分の番の「あと○でコール ・ 残り○秒」を1行に */
+@media(max-width:740px){main.club #game.myturn #now:not(.sum){display:grid;position:absolute;right:2vw;bottom:calc(100% + 6px);margin:0;max-width:none;font-size:13px;gap:2px;text-align:right}}   /* 小さい画面でも自分の番と払う額を、ボタンの上に小さく出す */
+main.club #game #street.note{display:block}   /* 卓の移動・ファイナルテーブル・練習の目安は出す */
+main.club #noir-feed{display:none!important}   /* 左上の記録は、右上の板の「直前の動き」と左の一覧に置きかえ */
+/* 一覧は1人1行(名前・持ちチップ・動き)にして、後ろの人とチップに重なる所を小さくする。暗い板の上に並べる */
+#game #roster{gap:0;padding:.35em .2em;border-radius:7px;background:linear-gradient(90deg,#070605e6,#070605cc 80%,#07060599);box-shadow:0 2px 10px #0008;max-width:min(36cqw,270px)}
+#game #roster .r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;column-gap:.5em;padding:.18em .55em .22em .3em;background:none;max-width:none;font-size:clamp(9px,2.45cqh,12.5px)}
+#game #roster .r i.m{grid-row:auto;width:1.7em;height:1.7em}
+#game #roster .r .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f3e9d2}
+#game #roster .r .nm u{text-decoration:none;font:700 .8em/1 system-ui;border:1px solid currentColor;border-radius:50%;padding:0 .28em;color:#ffe3a2}
+#game #roster .r b{font-size:1.05em;text-align:right}
+#game #roster .r small{grid-column:2/4;font-size:.78em;color:#d9c8a2;line-height:1.05;margin-top:-.1em}
+#game #roster .r small:empty{display:none}
+#game #roster .r.on{border-radius:4px}
+#game #roster .r.on .nm{color:#16120c}
+main.club #game #clock{display:none}   /* 番の残り時間は一覧の行の線と、自分の番の「残り○秒」で出す */
+/* さらに1行に: 名前・持ちチップ・動きを横に並べて、板の高さを半分にする */
+#game #roster .r{grid-template-columns:auto auto auto 6.2em}
+#game #roster .r small{grid-column:auto;margin:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game #roster .r small:empty{display:block}
+#game #roster{max-width:none;width:max-content}
+#game #roster .r.on .nm u{color:#8a5a12}
+

@@ -82,7 +82,7 @@ function half(hands, root, name, m, way) {
       if (!a.e && a.w[1] === 'rail') for (let i = 0; i < 14; i++) { const e = th.wp('RightForeArm'); if (![0.1, 0.35, 0.6, 0.85].some(k => { p0.lerpVectors(e, W, k); return high(p0.x, p0.z, lerp(0.052, 0.036, k)) > p0.y + 0.002 })) break; pole.y += 0.16; W.y += 0.003; bend(f) }   // ひじを外へ上げて、前腕を木枠の上に通す
       if (a.w?.[1] === 'felt') for (let i = 0; i < 24; i++) {   // いちばん低い指の関節が布に触れる高さへ。指が木枠に当たるなら手を前へ、腕が当たるなら、ひじを上げて手を下へ向ける
         const J = FINGERS.flatMap(n => [1, 2, 3].map(j => th.wp('RightHand' + n + j))); W.y -= Math.min(...J.map(p => p.y)) - TABLE - 0.013; bend(f); const e = th.wp('RightForeArm')
-        const tip = FINGERS.some(n => [2, 3].some(j => { const p = th.wp('RightHand' + n + j); return high(p.x, p.z, 0.012) > p.y + 0.004 })), arm = [0.15, 0.4, 0.6, 0.8, 1].some(k => { p0.lerpVectors(e, W, k); return high(p.x, p.z, lerp(0.055, 0.036, k)) > p0.y })
+        const tip = FINGERS.some(n => [2, 3].some(j => { const p = th.wp('RightHand' + n + j); return high(p.x, p.z, 0.012) > p.y + 0.004 })), arm = [0.15, 0.4, 0.6, 0.8, 1].some(k => { p0.lerpVectors(e, W, k); return high(p0.x, p0.z, lerp(0.055, 0.036, k)) > p0.y })
         if (!tip && !arm) break; if (tip) W.z += 0.008; if (arm) { pole.y += 0.1; f.y -= 0.05; W.z += 0.002 } bend(f)
       }
       if (a.e || a.w[1] === 'rail') for (let i = 0; i < 14 && FINGERS.some(n => [2, 3, 4].some(j => { const o = th.b['RightHand' + n + j]; if (!o) return false; o.getWorldPosition(p0); return high(p0.x, p0.z, 0.014) > p0.y })); i++) { f.y += 0.09; W.y += 0.003; bend(f) }       // 指先が木枠に入らない所まで、手を起こす
