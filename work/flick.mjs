@@ -48,14 +48,20 @@ export const undoTime = (kind, left) => Math.max(0, Math.min(FLICK.undo[kind], l
 
 // ---- 積んで遊ぶ(見た目だけ) ----
 export const TOWER = 20                              // 1つの山に積める枚数
-// 離した所から、どこに置くか。p: 離した場所、n: 持っている枚数、piles: ほかの山 [{x, z, n}]、avoid: 置けない丸 [{x, z, r}]、box: 置ける範囲 {x0, x1, z0, z1}、R: チップの半径
+// 離した所から、どこに置くか。p(y): 離した物が、画面で見て高さ y のどこの上にあるか、n: 持っている枚数、piles: ほかの山 [{x, z, n, y てっぺんの高さ}]、avoid: 置けない丸 [{x, z, r}]、box: 置ける範囲 {x0, x1, z0, z1}、R: チップの半径、ok(点): 卓の上か
 // 返り値 {on: 乗せる山の番号, x, z} か {on: -1, x, z}
-export function landing(p, n, piles, avoid, box, R) {
+export function landing(p, n, piles, avoid, box, R, ok = () => true) {
   let best = -1, near = R * 1.7
-  piles.forEach((c, i) => { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < near && c.n + n <= TOWER) { near = d; best = i } })
+  piles.forEach((c, i) => { const q = p(c.y || 0), d = Math.hypot(c.x - q.x, c.z - q.z); if (d < near && c.n + n <= TOWER) { near = d; best = i } })
   if (best >= 0) return {on: best, x: piles[best].x, z: piles[best].z}
   const inside = q => ({x: Math.min(box.x1, Math.max(box.x0, q.x)), z: Math.min(box.z1, Math.max(box.z0, q.z))}), rounds = [...piles.map(c => ({x: c.x, z: c.z, r: R})), ...avoid]
-  const clear = q => rounds.every(c => Math.hypot(c.x - q.x, c.z - q.z) >= c.r + R + 0.005), q0 = inside(p); if (clear(q0)) return {on: -1, ...q0}
+  const clear = q => ok(q) && rounds.every(c => Math.hypot(c.x - q.x, c.z - q.z) >= c.r + R + 0.005), q0 = inside(p(0)); if (clear(q0)) return {on: -1, ...q0}
   for (let d = 0.06; d < 4; d += 0.06) for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, q = inside({x: q0.x + Math.cos(a) * d, z: q0.z + Math.sin(a) * d}); if (clear(q)) return {on: -1, ...q} }
   return null
+}
+// 投げた ALL IN の印が止まる所: 自分の前(x 0、z 3 のあたり)で、ほかの物 [{x, z, r}] から離れた、いちばん近い所
+export function markSpot(things, r, ok = () => true) {
+  let best = null, top = -1e9
+  for (let x = -1.8; x <= 1.81; x += 0.15) for (let z = 1.6; z <= 3.41; z += 0.15) { if (!ok({x, z})) continue; const gap = things.reduce((m, c) => Math.min(m, Math.hypot(c.x - x, c.z - z) - c.r - r), 0.3), v = gap * 4 - Math.hypot(x, z - 2.9) * 0.35; if (v > top) { top = v; best = {x, z, gap} } }
+  return best
 }

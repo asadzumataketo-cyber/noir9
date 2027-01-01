@@ -649,6 +649,7 @@ function draw(v){
  gekiSetup();table.grab?.({...flickHands,may:mayGrab,put,fold:()=>{if(!mayGrab())return false;$('fold').click();return true}})
  // 自分の番が終わった・状況が変わった: 置きかけのチップは、届いた状態の並びに合わせる(勝手に賭けにはしない)
  let moved=!v.limits||old?.seq!==v.seq||old?.no!==v.no||old?.id!==v.id,undo=placing&&moved;if(moved&&tossed){clearTimeout(tossed.t);tossed=null;untossed();table.flickUndo?.()}if(undo)back(true);else if(moved)table.place?.(null)
+ table.flickState?.(v)
  let me=v.seats.find(p=>p.seat===v.me),mine=!!v.limits,end=v.phase==='end',fresh=old?.no!==v.no||old?.id!==v.id,newEnd=end&&(fresh||old.phase!=='end'),turn=v.seats.find(p=>p.seat===v.turn)
  let wins=potResults(v),winner=wins[0]?.seats[0]
  $('seats').replaceChildren()

@@ -245,6 +245,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  if(u>.8)p.o.scale.multiplyScalar(1-(u-.8)/.2);return true});return moving}
  // ピーク(NOIR-Club): 自分の手札は伏せたまま届き、上へドラッグした分だけめくれる。タップで一気に開く/閉じる。ショーダウンでは自動で開く
  const peek={amt:0,goal:0,key:'',drag:false,bias:0},hand3=handPeek(scene,c=>face(c).map)
+ window.__noirPeekAmt=()=>peek.amt   // 試験用
  // カードプロテクター: 手札を開き終えたら、金のコインを2枚の上に「チャッ」と置く(新しいハンド・フォールドで消える)
  const guard=new T.Group()
  {let rim=new T.Mesh(new T.CylinderGeometry(.24,.24,.05,40),new T.MeshPhysicalMaterial({color:0xd8b056,metalness:.94,roughness:.22,clearcoat:.55,clearcoatRoughness:.12,envMapIntensity:1.45}))
@@ -264,7 +265,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
  guard.visible=u>0;guard.scale.setScalar(s*1.05);guard.position.copy(gc).addScaledVector(gn,lift).addScaledVector(gu,-ASP*.22*s)
  guard.quaternion.setFromUnitVectors(gt.set(0,1,0),gn)
  return u<1}
- function peekStep(){if(peek.amt>.6)peek.seen=peek.key;let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(peek.drag?.55:.22);return true}
+ function peekStep(){if(peek.amt>.6)peek.seen=main.dataset.hand;let d=peek.goal-peek.amt;if(Math.abs(d)<.002){peek.amt=peek.goal;return false};peek.amt+=d*(peek.drag?.55:.22);return true}
  {let hand=document.getElementById('hand'),sy=0,sx=0,id=null,g0=0,moved=false,swipeDy=0,sw=null,seen=false
  if(hand){hand.addEventListener('pointerdown',e=>{if(!club||simple)return;id=e.pointerId;sy=e.clientY;sx=e.clientX;g0=peek.goal;moved=false;swipeDy=0;sw=hooks.flickOn?.()?new Swipe(sx,sy,performance.now()):null;seen=peek.seen===main.dataset.hand;peek.drag=true;hand.setPointerCapture?.(id);e.preventDefault()})
  hand.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;sw?.add(e.clientX,e.clientY,performance.now());let dy=sy-e.clientY,dx=Math.abs(e.clientX-sx);swipeDy=dy;if(Math.hypot(dy,dx)>6)moved=true;if(!moved)return;main.classList.remove('peekwait');let h=(hand.getBoundingClientRect().height||120)*1.1;peek.bias=Math.max(-1,Math.min(1,(dx-dy)/(dx+Math.abs(dy)+1)));peek.goal=Math.max(0,Math.min(1,g0+Math.max(dy,dx*.5)/h));request(400)})

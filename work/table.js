@@ -28,7 +28,9 @@ import {pose} from './hall'
 import {tableRigs} from './avatar/table-rigs.mjs'
 import {DENOMS,breakdown,columns,columnsOf,ledger,take} from './chips.mjs'
 import {MyGrab,settleMove} from './geki/three/mygrab.mjs'
-import {FlickHand,LAND} from './geki/three/flickhand.mjs'
+import {FlickHand} from './geki/three/flickhand.mjs'
+import {markSpot} from './flick.mjs'
+import {A as EDGE_A,B as EDGE_B} from './spots.mjs'
 import {chipKind,chipMove} from './geki/moves.mjs'
 import {handChip,PUSH_AT} from './geki/three/hands.mjs'
 import {DYES as suitDyes} from './avatar/noir-rig.mjs'
@@ -236,7 +238,7 @@ export function setup(el){
  const rigsT=tableRigs({scene,base:asset('avatars/'),K:K_CLUB,light:()=>simple||fps>0&&fps<34&&localStorage.noirHands!=='1'}),rigWanted=()=>!simple&&level()!=='low'&&localStorage.noirRig!=='0'
  const handAt=k=>seatSpots(k).hand
  window.__noirLook=()=>({yaw:look.yaw,goal:look.gy,drag:!!look.drag})   // 試験用
- window.__noirRigs=rigsT;window.__noirScene=scene;window.__noirChips=()=>[...chips.values()].map(c=>c.d+','+(c.cur||c.to).toArray().map(v=>v.toFixed(2)).join());window.__noirBet=()=>{let b=seatSpots(0).bet;return screen(new T.Vector3(b.x,.1,b.z))};window.__noirRects=()=>{aim(true);let r=rr=>{let b=[1e9,1e9,-1e9,-1e9];for(let v of rr){let [x,y]=screen(v);b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}return b.map(Math.round)},o=piles.filter(c=>!c.at.gone).map(c=>({k:c.k,b:r([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[0,c.h].map(y=>new T.Vector3(c.at.x+sx*R,y,c.at.z+sz*R)))))}));if(arms&&heroRoot?.visible)for(let k of ['L','R']){let h=new T.Box3().setFromObject(arms[k][0]);o.push({k:'腕'+k,b:r([h.min.x,h.max.x].flatMap(x=>[h.min.y,h.max.y].flatMap(y=>[h.min.z,h.max.z].map(z=>new T.Vector3(x,y,z)))))})}return o};window.__noirMine=()=>myCols().map(c=>{let p=c.list[c.list.length-1],[x,y]=screen(new T.Vector3(p.x,p.y+H,p.z));return {k:c.k,d:p.d,n:c.list.length,x:Math.round(x),y:Math.round(y)}});window.__noirHeads=()=>headSpots().map(h=>h&&{k:h.k,x:Math.round(h.x),y:Math.round(h.y),top:Math.round(h.top),chin:Math.round(h.chin)});window.__noirOverlap=()=>{   // 試験用: 画面の上で、チップの山・ボタンが自分の手札(#hand)と場の札に重なっていないか
+ window.__noirRigs=rigsT;window.__noirScene=scene;window.__noirChips=()=>[...chips.values()].map(c=>c.d+','+(c.cur||new T.Vector3().copy(flick.at(c.id)||c.to)).toArray().map(v=>v.toFixed(2)).join());window.__noirBet=()=>{let b=seatSpots(0).bet;return screen(new T.Vector3(b.x,.1,b.z))};window.__noirRects=()=>{aim(true);let r=rr=>{let b=[1e9,1e9,-1e9,-1e9];for(let v of rr){let [x,y]=screen(v);b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}return b.map(Math.round)},o=piles.filter(c=>!c.at.gone).map(c=>({k:c.k,b:r([-1,1].flatMap(sx=>[-1,1].flatMap(sz=>[0,c.h].map(y=>new T.Vector3(c.at.x+sx*R,y,c.at.z+sz*R)))))}));if(arms&&heroRoot?.visible)for(let k of ['L','R']){let h=new T.Box3().setFromObject(arms[k][0]);o.push({k:'腕'+k,b:r([h.min.x,h.max.x].flatMap(x=>[h.min.y,h.max.y].flatMap(y=>[h.min.z,h.max.z].map(z=>new T.Vector3(x,y,z)))))})}return o};window.__noirMine=()=>(flick.over.size?flick.cols():myCols()).map(c=>{let p=c.list[c.list.length-1],[x,y]=screen(new T.Vector3(p.x,p.y+H,p.z));return {k:c.k,d:p.d,n:c.list.length,x:Math.round(x),y:Math.round(y)}});window.__noirHeads=()=>headSpots().map(h=>h&&{k:h.k,x:Math.round(h.x),y:Math.round(h.y),top:Math.round(h.top),chin:Math.round(h.chin)});window.__noirOverlap=()=>{   // 試験用: 画面の上で、チップの山・ボタンが自分の手札(#hand)と場の札に重なっていないか
  let rb=r=>({l:Math.min(...r.map(p=>p[0])),r:Math.max(...r.map(p=>p[0])),t:Math.min(...r.map(p=>p[1])),b:Math.max(...r.map(p=>p[1]))}),P=(x,y,z)=>screen(new T.Vector3(x,y,z))
  let hb=document.getElementById('hand').getBoundingClientRect(),hand={l:hb.left,r:hb.right,t:hb.top,b:hb.bottom},th=deckHooks.tilt,out=[]
  let boards=[...document.querySelectorAll('#board .card')].map((c,i)=>{let b=BOARD_AT[i],h=b.d/2,w=b.w/2;return rb([[-w,0],[w,0]].flatMap(([dx])=>[P(b.x+dx,.012,b.z+h),P(b.x+dx,2*h*Math.sin(th),b.z+h-2*h*Math.cos(th))]))})
@@ -863,6 +865,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  })
  }
  held=null;for(let k in falls)if(!amt[k])delete falls[k]
+ if(s.seats)handShift()
  // ディーラーボタンとオールインの印
  let extra=[],btn=s.seats?an['S'+s.button]:an[s.dealer?'Sme':'Sthem']
  puck.visible=!!btn
@@ -934,12 +937,22 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  let base=posted(),me=last.seats.find(p=>p.seat===last.me),n=worth(list),b=base?countsOf(keyB(),base):DENOMS.map(()=>0),st=countsOf(keyS(),me.cash);for(let p of list){b[p.d]++;st[p.d]--}
  held=list;held.want=keyB();held.ids=new Set(list.map(p=>p.id));throwing={n:list.length,i:0}
  let ok=mine.toss(d,n===d.more&&st.every(c=>c>=0)?{b,s:st}:null);throwing=null;if(!ok){held.want=keyS();relay()}held=null;return ok}
- const flickSfx={pick:()=>sfxAt('chip',0,.4,0,1.2),throw:()=>sfxAt('chip',.05,.8,0,1),stack:()=>sfxAt('chip',.14,.75,-.2,1.05),felt:()=>sfxAt('chip',.14,.45,-.2,.9),all:()=>sfxAt('chip',0,.9,0,.9),land:ms=>{sfxAt('check',ms/1000,.9,0,.8);ripple(new T.Vector3(LAND.x,0,LAND.z),true,ms)}}
+ const flickSfx={pick:()=>sfxAt('chip',0,.4,0,1.2),throw:()=>sfxAt('chip',.05,.8,0,1),stack:()=>sfxAt('chip',.14,.75,-.2,1.05),felt:()=>sfxAt('chip',.14,.45,-.2,.9),all:()=>sfxAt('chip',0,.9,0,.9),land:(ms,to)=>{sfxAt('check',ms/1000,.9,0,.8);ripple(new T.Vector3(to.x,0,to.z),true,ms)}}
+ // いま卓にある物を、丸で(自分の手元の山は入れない)
+ function things(){let sp=view.table(last),out=sp.board.map(p=>({x:p.x,z:p.z,r:.5}));if(puck.visible)out.push({x:puck.position.x,z:puck.position.z,r:.4})
+ for(let c of piles)if(c.k!==keyS()&&!c.at.gone)out.push({x:c.at.x,z:c.at.z,r:R})
+ for(let p of last.seats)if(p.seat!==last.me&&sp.seats[p.seat]&&p.active&&!p.fold)out.push({x:sp.seats[p.seat].hand.x,z:sp.seats[p.seat].hand.z,r:.72})
+ return out}
+ const onTable=p=>{let q=view.inverse(p);return Math.hypot(q.x/EDGE_A,q.z/EDGE_B)<.97}
  const flick=new FlickHand({grip,R,H,GAP,unit:R/19.5,mine:()=>mine,chips:()=>chips,own:keyS,no:()=>last?.no,cash:()=>last.seats.find(p=>p.seat===last.me)?.cash||0,counts:()=>countsOf(keyS(),last.seats.find(p=>p.seat===last.me)?.cash||0),
  button(m){if(!m){if(allBtn)allBtn.visible=false;return null}if(!allBtn){allBtn=marker(0).clone();scene.add(allBtn)}return allBtn},
- avoid:()=>puck.visible?[{x:puck.position.x,z:puck.position.z,r:.4}]:[],height:()=>main.clientHeight||390,hand:myHands,kick(){if(!frame)frame=requestAnimationFrame(tick)},toss:tossOut,sfx:(k,ms)=>flickSfx[k]?.(ms),
+ avoid:things,eye:()=>cam.position,inside:onTable,land(){let bet=seatSpots(0).bet;return markSpot([...things(),{x:bet.x,z:bet.z,r:.55}],.5,onTable)},height:()=>main.clientHeight||390,hand:myHands,kick(){motion=true;if(!frame)frame=requestAnimationFrame(tick)},toss:tossOut,sfx:(k,...a)=>flickSfx[k]?.(...a),
  rest(on){for(let c of piles)if(c.k===keyS()&&(!c.at.gone||c.at.toy))c.at.gone=c.at.toy=on},
  label(t,p,on){if(!liftEl){if(!t)return;liftEl=document.createElement('div');liftEl.id='lift';main.append(liftEl)}liftEl.hidden=!t;if(!t)return;liftEl.textContent=t;liftEl.classList.toggle('on',!!on);let [x,y]=screen(tmp.set(p.x,p.y,p.z)),b=main.getBoundingClientRect(),w=liftEl.offsetWidth/2+6;liftEl.style.left=Math.max(w,Math.min(b.width-w,x-b.left))+'px';liftEl.style.top=Math.max(30,y-b.top)+'px'}})
+ window.__noirStage=()=>{let id=flick.sel.at(-1),p=id&&flick.at(id);return p?screen(new T.Vector3(p.x,p.y,p.z)):null};window.__noirAll=()=>allBtn?.visible?screen(allBtn.position):null   // 試験用: 選んで寄せた山と、ALL IN の印の画面上の場所
+ // 席によっては、自分の手札が手元のチップにかぶさって触れない。操作2の時だけ、かぶる分だけ手札を右へ寄せる
+ function handShift(){let px=0;if(mine?.flick?.()&&!simple){let b=main.getBoundingClientRect(),e=document.getElementById('hand'),right=-1e9;for(let c of piles)if(c.k===keyS())right=Math.max(right,screen(tmp.set(c.at.x+R,c.h*.5,c.at.z))[0]);let was=parseFloat(main.style.getPropertyValue('--handshift'))||0,left=e.getBoundingClientRect().left-was;if(right>-1e9&&left>0)px=Math.round(Math.max(0,Math.min(b.width*.12,right+8-left)))}
+ let was=parseFloat(main.style.getPropertyValue('--handshift'))||0;if(Math.abs(px-was)<3)return;if(px)main.style.setProperty('--handshift',px+'px');else main.style.removeProperty('--handshift');redraw()}
  function flickCarry(now){let id=flick.topId();if(id==null||!flick.pose(id,topPose,now))return false;my.carry(topPose);return true}
  main.addEventListener('pointerdown',e=>{
  if(mine?.flick?.()){if(gripId!=null||simple||e.button>0||!last?.seats||e.target.closest('button,a,input,select,textarea,label,#hand,#actions,#sheet,#edit,dialog,.dialog,.menu,[data-nolook]')||!flick.down(e.clientX,e.clientY,performance.now()))return
@@ -1057,7 +1070,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  angle(v){goal=pitchBase=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
  // 指で掴んで賭ける口。呼び出し側が渡す: {may, lift, put}
  grab(h){mine=h},place(total,o){if(last?.seats)place(total,o)},placed:()=>pre?.total??null,
- flickReset(){flick.reset()},flickUndo(){flick.undo()},flickSlide(){flick.clear()},
+ flickState(s){flick.update(s,performance.now())},flickReset(){flick.reset();if(last?.seats)handShift()},flickUndo(){flick.undo()},flickSlide(){flick.clear()},
  betAt(){let b=seatSpots(0).bet,[x,y]=screen(new T.Vector3(b.x,.5,b.z)),r=main.getBoundingClientRect();return [x-r.left,y-r.top]},
  handLag(seat){return last&&seat!==last.me&&rigsT.hands?.62:0},
  // チェックした席(client.js が前の状態と比べて渡す)。チップが動かないので、並べ直しはしない
@@ -1067,5 +1080,5 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  update(s,fly){
  if(s.no!=null)main.dataset.hand=s.no;main.dataset.phase=s.phase||''   // カードはハンドごとに作り直す(同じ伏せ札でも新しいハンドでは配り直す)
  let lean=!simple&&s.phase==='end'&&!!s.seats;if(lean!==leanIn){leanIn=lean;aimGoal()}
- const changed=setSeat(s);last=s;flick.update(s,performance.now());if(view.index)hp=null;armWatch(s);rigsT.update(s,guests,handAt,MUCK);aim();layout(s,!changed&&!simple&&fly!==0&&chips.size>0);rigsT.flush();cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}}
+ const changed=setSeat(s);last=s;if(view.index)hp=null;armWatch(s);rigsT.update(s,guests,handAt,MUCK);aim();layout(s,!changed&&!simple&&fly!==0&&chips.size>0);rigsT.flush();cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}}
 }

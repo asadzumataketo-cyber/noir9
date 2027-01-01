@@ -1,7 +1,9 @@
 // 操作2(チップをはじく)の決まりの試験。本物の規則(multi.mjs)に送って、見せた額ちょうどが出ることも確かめる。node work/flicktest.mjs
 import {Hand} from './multi.mjs'
-import {FLICK, Swipe, flicked, foldPlan, landing, plan, TOWER, undoTime} from './flick.mjs'
-let bad = 0, n = 0; const ok = (v, m) => { n++; if (!v && bad++ < 12) console.log('不合格', m) }
+import {FLICK, Swipe, flicked, foldPlan, landing, markSpot, plan, TOWER, undoTime} from './flick.mjs'
+import {seatView} from './seat-view.mjs'
+import {columnsAt, A, B} from './spots.mjs'
+let bad = 0, n = 0; const R0 = 0.255; const ok = (v, m) => { n++; if (!v && bad++ < 12) console.log('不合格', m) }
 const L = (call, min, max, can = true) => ({call, min, max, can}), show = p => p && (p.need ? 'need ' + p.need : p.cmd + ' ' + p.amount + (p.all ? ' all' : ''))
 for (const [l, posted, cash, sum, o, want] of [
   [L(60, 120, 3000), 0, 3000, 1000, {}, 'call 60'],                       // 大きいチップ1枚をはじいても、コール
@@ -33,6 +35,9 @@ for (let g = 0; g < 5000; g++) { const h = new Hand(Array.from({length: 2 + rnd(
     ok(all || !d.all && d.more < cash, '丸ごと選んでいないのに全額'); ok(h.move(p, d.cmd, d.cmd === 'raise' ? d.amount : undefined), 'サーバーが断った ' + JSON.stringify([l, bet, cash, d])); sent++; if (d.all) alls++
     ok(cash - p.cash === d.more || h.end && p.won, `見せた額と違う ${cash - p.cash} / ${d.more}`) } }
 // 積む: 山に乗るか、ほかの物と重ならない所に置く
-for (let g = 0; g < 3000; g++) { const box = {x0: -4, x1: -0.9, z0: 3.1, z1: 5.2}, R = 0.255, piles = Array.from({length: rnd(8)}, (_, i) => ({x: -1.06 - (i % 3) * 0.54, z: 4.36 + Math.floor(i / 3) * 0.475, n: 1 + rnd(20)})), avoid = [{x: -1.24, z: 3.09, r: 0.4}], n = 1 + rnd(8), q = landing({x: -5 + rnd(600) / 100, z: 2 + rnd(400) / 100}, n, piles, avoid, box, R)
+for (let g = 0; g < 3000; g++) { const box = {x0: -4, x1: -0.9, z0: 3.1, z1: 5.2}, R = 0.255, piles = Array.from({length: rnd(8)}, (_, i) => ({x: -1.06 - (i % 3) * 0.54, z: 4.36 + Math.floor(i / 3) * 0.475, n: 1 + rnd(20)})), avoid = [{x: -1.24, z: 3.09, r: 0.4}], n = 1 + rnd(8), at = {x: -5 + rnd(600) / 100, z: 2 + rnd(400) / 100}, q = landing(() => at, n, piles, avoid, box, R)
   ok(q, '置き場がない'); if (!q) continue; if (q.on >= 0) ok(piles[q.on].n + n <= TOWER, '高すぎる'); else { ok(q.x >= box.x0 && q.x <= box.x1 && q.z >= box.z0 && q.z <= box.z1, '範囲の外'); for (const c of piles) ok(Math.hypot(c.x - q.x, c.z - q.z) >= 2 * R, '重なる'); ok(Math.hypot(q.x + 1.24, q.z - 3.09) >= 0.65, 'ボタンに重なる') } }
+// 投げた ALL IN の印: 9つの席のどこから見ても、場の札・ほかの人の札とチップ・自分の賭けに重ならない
+for (let me = 0; me < 9; me++) { const v = seatView(me), sp = v.spots, t = [...v.board.map(p => ({x: p.x, z: p.z, r: 0.5})), {...sp[0].button, r: 0.4}, {x: sp[0].bet.x, z: sp[0].bet.z, r: 0.55}]; for (let k = 1; k < 9; k++) { t.push({x: sp[k].hand.x, z: sp[k].hand.z, r: 0.72}); for (const c of columnsAt('B', sp[k].bet, 4)) t.push({...c, r: R0}) }
+  const q = markSpot(t, 0.5, p => { const w = v.inverse(p); return Math.hypot(w.x / A, w.z / B) < 0.97 }); ok(q && q.gap > -0.01, '印が重なる 席' + (me + 1) + ' ' + JSON.stringify(q)) }
 console.log(bad ? `不合格 ${bad}/${n}` : `合格 ${n} 件(本物の規則に ${sent} 回送って全部通った。うち全額 ${alls} 回)`); process.exit(bad ? 1 : 0)

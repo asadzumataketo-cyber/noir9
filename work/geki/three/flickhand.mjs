@@ -7,7 +7,7 @@ import {DENOMS, take} from '../../chips.mjs'
 import {settleMove} from './mygrab.mjs'
 
 const UP = new T.Vector3(0, 1, 0), q0 = new T.Quaternion(), q1 = new T.Quaternion(), e0 = new T.Euler(), smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u) }
-export const STAGE = {x: -1.9, z: 3.42, tall: 8}, LAND = {x: -0.3, z: 2.75}            // 選んだチップを寄せておく所と、投げた ALL IN の印が止まる所
+export const STAGE = {x: -2.1, z: 3.55, tall: 8}                                       // 選んだチップを寄せておく所(どの席から見ても、となりの物と重ならない)
 export const BOX = {x0: -4, x1: -0.95, z0: 3.15, z1: 5.15}                              // 積んで遊べる範囲(自分の手札の左)
 const RISE = 0.34, LIFT_ALL = 0.13
 
@@ -127,8 +127,8 @@ export class FlickHand {
   // ---- 積んで遊ぶ: 置く ----
   putDown() {
     const list = this.io.grip.drop(); if (!list?.length) return
-    const ids = new Set(list.map(p => p.id)), {R, H} = this.io, others = this.cols(ids), piles = others.map(c => ({x: c.list[0].x, z: c.list[0].z, n: c.list.length, top: c.list.at(-1)}))
-    const at = landing(list.at(-1), list.length, piles, this.io.avoid(), BOX, R), base = at?.on >= 0 ? piles[at.on].top : null
+    const ids = new Set(list.map(p => p.id)), {R, H} = this.io, others = this.cols(ids), piles = others.map(c => ({x: c.list[0].x, z: c.list[0].z, n: c.list.length, top: c.list.at(-1), y: c.list.at(-1).y + H})), low = list[0], eye = this.io.eye(), on = y => { const t = (eye.y - y) / Math.max(0.5, eye.y - low.y); return {x: eye.x + (low.x - eye.x) * t, z: eye.z + (low.z - eye.z) * t} }
+    const at = landing(on, list.length, piles, this.io.avoid(), BOX, R, this.io.inside), base = at?.on >= 0 ? piles[at.on].top : null
     list.forEach((p, i) => { const t = this.io.chips().get(p.id).to; this.slide(p.id, at ? {x: at.x + (i ? Math.sin(i * 7.3 + p.ry) * 0.012 : 0), y: (base ? base.y + H * 1.004 : 0) + i * H * 1.004, z: at.z + Math.cos(i * 5.1 + p.ry) * 0.012, ry: p.ry} : {x: t.x, y: t.y, z: t.z, ry: p.ry}, p) })
     this.last = list.at(-1).id; this.shade(); this.io.sfx(base ? 'stack' : 'felt'); this.io.kick()
   }
@@ -150,7 +150,7 @@ export class FlickHand {
   }
   get thrown() { return !!this.btn?.thrown }
   // ---- 1コマ ----
-  fly(now) { const b = this.btn, d = Math.hypot(b.at.x - LAND.x, b.at.z - LAND.z); b.fly = {from: b.at.clone(), t0: now, dur: 430 + Math.min(200, d * 60)}; b.thrown = true; b.done = false; b.no = this.io.no(); this.io.sfx('land', b.fly.dur) }
+  fly(now) { const b = this.btn, to = this.io.land(), d = Math.hypot(b.at.x - to.x, b.at.z - to.z); b.fly = {from: b.at.clone(), to, t0: now, dur: 430 + Math.min(200, d * 60)}; b.thrown = true; b.done = false; b.no = this.io.no(); this.io.sfx('land', b.fly.dur, to) }
   step(now, dt) {
     let live = false; const k = 1 - Math.exp(-Math.min(0.05, dt || 0.016) * 24)
     if (this.g?.mode === 'toy') { this.io.grip.step(now); live = true }
@@ -159,7 +159,7 @@ export class FlickHand {
     const m = this.btn; if (m) {
       const o = this.io.button(m); let y = 0, spin = 0, flip = 0
       if (m.held) { const f = this.finger(0.75), x = m.at.x, z = m.at.z; m.at.lerp(f, k); spin = (m.at.x - x) * 1.5; flip = (m.at.z - z) * 1.5; live = true; this.io.label(this.g?.plan?.label || '', {x: m.at.x, y: m.at.y + 0.7, z: m.at.z}, true) }
-      else if (m.fly) { const u = Math.min(1, (now - m.fly.t0) / m.fly.dur), e = 1 - (1 - u) ** 1.5; m.at.x = m.fly.from.x + (LAND.x - m.fly.from.x) * e; m.at.z = m.fly.from.z + (LAND.z - m.fly.from.z) * e; m.at.y = m.fly.from.y * (1 - u) + 1.25 * u * (1 - u) * 2
+      else if (m.fly) { const u = Math.min(1, (now - m.fly.t0) / m.fly.dur), e = 1 - (1 - u) ** 1.5; m.at.x = m.fly.from.x + (m.fly.to.x - m.fly.from.x) * e; m.at.z = m.fly.from.z + (m.fly.to.z - m.fly.from.z) * e; m.at.y = m.fly.from.y * (1 - u) + 1.25 * u * (1 - u) * 2
         const w = (now - m.fly.t0 - m.fly.dur) / 260; if (w > 0 && w < 1) y = Math.abs(Math.sin(w * Math.PI)) * 0.14 * (1 - w); spin = (1 - e) * 3.2; flip = -(1 - u) * Math.PI * 2; if (w >= 1) m.done = true; else live = true }
       else { const h = m.home; if (h) { const u = smooth((now - h.t0) / 260), t = this.home(); m.at.set(h.from.x + (t.x - h.from.x) * u, h.from.y + (1 - h.from.y) * u, h.from.z + (t.z - h.from.z) * u); if (u >= 1) { m.home = null; m.done = true; this.tell() } } const u = Math.min(1, (now - m.t0) / 320); o.scale.setScalar(0.2 + 0.8 * smooth(u) + Math.sin(u * Math.PI) * 0.15); y = 0.05 * Math.sin(now / 300); flip = 0.35; live = true }
       o.visible = true; o.position.set(m.at.x, m.at.y + y, m.at.z); o.rotation.set(flip, spin, 0) }
