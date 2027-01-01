@@ -28,8 +28,8 @@ export class MyGrab {
   // 指が、触れた高さの面のどこを指しているか(z、卓の単位)
   depth(ray, y) { return (ray.oz + ray.dz * (y - ray.oy) / ray.dy) * this.unit }
   // dz: 掴んだ所から、指がどれだけ前(卓の中央側)へ動いたか
-  move(x, y, now) { const h = this.hold; if (h) { const ray = this.ray(x, y); h.dz = h.z0 - this.depth(ray, h.y); h.g.move(1, ray, (now - h.t0) / 1000) } }
-  step(now) { this.hold?.g.advance((now - this.hold.t0) / 1000) }
+  move(x, y, now) { const h = this.hold; if (h) { const ray = this.ray(x, y); h.dz = h.z0 - this.depth(ray, h.y); h.g.move(1, ray, Math.max(0, now - h.t0) / 1000) } }
+  step(now) { this.hold?.g.advance(Math.max(0, now - this.hold.t0) / 1000) }   // t0 が先の時は、つまむまで動かない(操作2)
   // id のチップの姿勢 {x, y, z, qx, qy, qz, qw}(卓の単位、y はチップの下の面)
   pose(id, o) {
     const h = this.hold, i = h?.ids.get(id); if (i === undefined) return null

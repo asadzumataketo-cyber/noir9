@@ -32,6 +32,7 @@ import {FlickHand} from './geki/three/flickhand.mjs'
 import {markSpot} from './flick.mjs'
 import {A as EDGE_A,B as EDGE_B} from './spots.mjs'
 import {chipKind,chipMove} from './geki/moves.mjs'
+import {planThrow} from './geki/heavy.mjs'
 import {handChip,PUSH_AT} from './geki/three/hands.mjs'
 import {DYES as suitDyes} from './avatar/noir-rig.mjs'
 import {HeroArms,tint,SIZE as ARM_SIZE} from './geki/three/heroarms.mjs'
@@ -848,7 +849,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  let to=new T.Vector3(base.x+(hash(id+'x')-.5)*.022,j*H*1.004,base.z+(hash(id+'y')-.5)*.022),c={d:col.d,to,ry:hash(id)*6.28,start:0,from:null,id}
  let hp=held&&takeHeld(k,id,col.d,!!old)
  if(F&&F.ids.has(id)){c.start=F.t0;c.mv=old?.mv?.fall===F?old.mv:fallMove(F,F.ids.get(id));c.cur=old?.cur}
- else if(hp){c.start=now;c.mv=throwing?chipMove(chipKind(k,throwing.n),hp,to,c.ry,1+Math.floor(hash(id+'m')*1e6),throwing.i++):settleMove(hp,to,c.ry);if(hp.id===heldTop?.id)heldTop=c}
+ else if(hp){c.start=now;c.mv=settleMove(hp,to,c.ry);throwing?.push({c,hp,to});if(hp.id===heldTop?.id)heldTop=c}
  else if(old?.mv&&old.to.distanceToSquared(to)<1e-6){c.mv=old.mv;c.start=old.start;c.cur=old.cur}
  else if(old){let at=held?.ids.has(id)?old.to:old.cur||old.to;if(animate&&at.distanceToSquared(to)>1e-5){c.from=at.clone();c.start=now;c.lift=.12}}
  else if(animate&&grow){let s0=src(k);fresh[k]=(fresh[k]||0)+1
@@ -933,11 +934,20 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  // ---- 操作2: チップをはじいて賭ける・待っている間に積んで遊ぶ(geki/three/flickhand.mjs、決まりは flick.mjs)----
  let throwing=null,allBtn=null
  // はじいたチップを賭けの場所へ放る。場所の並べ直しは、操作1で「前に置いた」時と同じ place() を通る
- function tossOut(list,d){
+ function tossOut(list,d,hand){
  let base=posted(),me=last.seats.find(p=>p.seat===last.me),n=worth(list),b=base?countsOf(keyB(),base):DENOMS.map(()=>0),st=countsOf(keyS(),me.cash);for(let p of list){b[p.d]++;st[p.d]--}
- held=list;held.want=keyB();held.ids=new Set(list.map(p=>p.id));throwing={n:list.length,i:0}
- let ok=mine.toss(d,n===d.more&&st.every(c=>c>=0)?{b,s:st}:null);throwing=null;if(!ok){held.want=keyS();relay()}held=null;return ok}
- const flickSfx={pick:()=>sfxAt('chip',0,.4,0,1.2),throw:()=>sfxAt('chip',.05,.8,0,1),stack:()=>sfxAt('chip',.14,.75,-.2,1.05),felt:()=>sfxAt('chip',.14,.45,-.2,.9),all:()=>sfxAt('chip',0,.9,0,.9),land:(ms,to)=>{sfxAt('check',ms/1000,.9,0,.8);ripple(new T.Vector3(to.x,0,to.z),true,ms)}}
+ held=list;held.want=keyB();held.ids=new Set(list.map(p=>p.id));throwing=[]
+ let ok=mine.toss(d,n===d.more&&st.every(c=>c>=0)?{b,s:st}:null),thrown=throwing;throwing=null;if(!ok){held.want=keyS();relay()}held=null;if(!ok)return null
+ // つまむ・持ち上げる・投げるの道すじ(geki/heavy.mjs)。先に賭けたチップがある所へは、滑らせずに落とす
+ let m=thrown.length?planThrow({items:thrown.map(({c,hp,to})=>({x:hp.x,y:hp.y,z:hp.z,slot:hp.slot,to,ry0:hp.ry,ry:c.ry})),short:base>0,ok:reachable,...hand}):null;if(!m)return null
+ thrown.forEach((t,i)=>{t.c.mv=m.mv[i]});thud(m,base>0?.9:1);let top=thrown.filter(t=>!t.hp.slot.x||t.hp.slot.x>=Math.max(...thrown.map(t=>t.hp.slot.x))-.01).sort((a,b)=>b.hp.slot.y-a.hp.slot.y)[0];return {...m,id:top.c.id}}
+ const reachable=(x,z)=>z>3.05&&x<1
+ // 着いた時の音と手ごたえ: 布に沈む低い音と、重なったチップが続けて鳴る音。録音の音は低めに鳴らす
+ let bumps=[];const bump=(sec,kind)=>{let t=setTimeout(()=>{haptic(kind);bumps=bumps.filter(b=>b!==t)},sec*1000);bumps.push(t)}
+ function thud(m,loud=1){let p=Math.max(-.85,Math.min(.85,m.x/8)),n=m.n,t=m.land;clayHit('felt',Math.min(.95,.7+.04*n)*loud,p,t,.74);clayHit('chip',Math.min(.8,.46+.04*n)*loud,p,t+.003,.8);sfxAt('check',t,Math.min(.6,.3+.04*n)*loud,p,.68);sfxAt('chip',t,.5*loud,p,.78);for(let j=1;j<Math.min(n,6);j++)clayHit('tick',.36*loud,p,t+.016+j*.021,.8);bump(t,n>3?'heavy':'medium')}
+ const flickSfx={pick:(s=0)=>{clayHit('tick',.4,-.2,s,.78);sfxAt('chip',s,.3,-.2,.8)},tap:()=>sfxAt('check',0,.5,0,.7),all:()=>{sfxAt('check',.09,.8,0,.62);sfxAt('chip',0,.5,0,.8);bump(.09,'medium')},
+ set:(m,tp)=>{let p=Math.max(-.85,Math.min(.85,m.x/8));if(tp>0)flickSfx.pick(tp);clayHit(m.on?'chip':'felt',m.on?.6:.55,p,m.land,m.on?.78:.8);sfxAt('chip',m.land,m.on?.55:.3,p,.8);for(let j=1;j<Math.min(m.n,5);j++)clayHit('tick',.3,p,m.land+.012+j*.02,.8);bump(m.land,'light')},
+ slam:(m,to)=>{clayHit('felt',.95,0,m.land,.6);sfxAt('check',m.land,1,0,.58);sfxAt('chip',m.land+.01,.5,0,.66);ripple(new T.Vector3(to.x,0,to.z),true,m.land*1000);shake(m.land*1000);bump(m.land,'heavy')}}
  // いま卓にある物を、丸で(自分の手元の山は入れない)
  function things(){let sp=view.table(last),out=sp.board.map(p=>({x:p.x,z:p.z,r:.5}));if(puck.visible)out.push({x:puck.position.x,z:puck.position.z,r:.4})
  for(let c of piles)if(c.k!==keyS()&&!c.at.gone)out.push({x:c.at.x,z:c.at.z,r:R})
@@ -946,7 +956,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  const onTable=p=>{let q=view.inverse(p);return Math.hypot(q.x/EDGE_A,q.z/EDGE_B)<.97}
  const flick=new FlickHand({grip,R,H,GAP,unit:R/19.5,mine:()=>mine,chips:()=>chips,own:keyS,no:()=>last?.no,cash:()=>last.seats.find(p=>p.seat===last.me)?.cash||0,counts:()=>countsOf(keyS(),last.seats.find(p=>p.seat===last.me)?.cash||0),
  button(m){if(!m){if(allBtn)allBtn.visible=false;return null}if(!allBtn){allBtn=marker(0).clone();scene.add(allBtn)}return allBtn},
- avoid:things,eye:()=>cam.position,inside:onTable,land(){let bet=seatSpots(0).bet;return markSpot([...things(),{x:bet.x,z:bet.z,r:.55}],.5,onTable)},height:()=>main.clientHeight||390,hand:myHands,kick(){motion=true;if(!frame)frame=requestAnimationFrame(tick)},toss:tossOut,sfx:(k,...a)=>flickSfx[k]?.(...a),
+ avoid:things,eye:()=>cam.position,inside:onTable,reach:reachable,signGrip:(b,o)=>{o.x=b.at.x-.19;o.y=b.at.y+.025;o.z=b.at.z+.125;return o},land(){let bet=seatSpots(0).bet;return markSpot([...things(),{x:bet.x,z:bet.z,r:.55}],.5,onTable)},height:()=>main.clientHeight||390,hand:myHands,kick(){motion=true;if(!frame)frame=requestAnimationFrame(tick)},toss:tossOut,sfx:(k,...a)=>flickSfx[k]?.(...a),
  rest(on){for(let c of piles)if(c.k===keyS()&&(!c.at.gone||c.at.toy))c.at.gone=c.at.toy=on},
  label(t,p,on){if(!liftEl){if(!t)return;liftEl=document.createElement('div');liftEl.id='lift';main.append(liftEl)}liftEl.hidden=!t;if(!t)return;liftEl.textContent=t;liftEl.classList.toggle('on',!!on);let [x,y]=screen(tmp.set(p.x,p.y,p.z)),b=main.getBoundingClientRect(),w=liftEl.offsetWidth/2+6;liftEl.style.left=Math.max(w,Math.min(b.width-w,x-b.left))+'px';liftEl.style.top=Math.max(30,y-b.top)+'px'}})
  window.__noirStage=()=>{let id=flick.sel.at(-1),p=id&&flick.at(id);return p?screen(new T.Vector3(p.x,p.y,p.z)):null};window.__noirAll=()=>allBtn?.visible?screen(allBtn.position):null   // 試験用: 選んで寄せた山と、ALL IN の印の画面上の場所
@@ -957,7 +967,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  let longSleeve=null;function sleeveOn(on){if(!my||(!on&&!longSleeve))return;let m=my.meshes.find(m=>m.material.name==='Dye_suit');if(!m)return
   if(!longSleeve){let k=ARM_SIZE,g=new T.CylinderGeometry(k*.075,k*.085,k*.9,14,1,true);g.translate(0,-k*.40,0);longSleeve=new T.Mesh(g,new T.MeshStandardMaterial({metalness:0,roughness:.87,side:T.DoubleSide}));longSleeve.name='LongSleeve';longSleeve.frustumCulled=false;my.arm.L.b.RightArm.add(longSleeve)}
   longSleeve.visible=on;if(on){let c=m.geometry.attributes.color;longSleeve.material.color.copy(m.material.color);if(m.material.vertexColors&&c)longSleeve.material.color.setRGB(c.getX(c.count-1),c.getY(c.count-1),c.getZ(c.count-1));longSleeve.material.envMapIntensity=m.material.envMapIntensity}}
- function flickCarry(now){let id=flick.topId();if(id==null||!flick.pose(id,topPose,now))return false;topPose.z=Math.max(3.55,topPose.z);topPose.x=Math.min(1,topPose.x);my.carry(topPose);return true}
+ function flickCarry(now){if(my.act.end!=null&&now>=my.act.end)return !!(flick.b||flick.btn?.m);if(!flick.grasp(topPose,now))return false;my.carry(topPose);return true}
  main.addEventListener('pointerdown',e=>{
  if(mine?.flick?.()){if(gripId!=null||simple||e.button>0||!last?.seats||e.target.closest('button,a,input,select,textarea,label,#hand,#actions,#sheet,#edit,dialog,.dialog,.menu,[data-nolook]')||!flick.down(e.clientX,e.clientY,performance.now()))return
  gripId=e.pointerId;main.setPointerCapture?.(gripId);e.preventDefault();if(!frame)frame=requestAnimationFrame(tick);return}
@@ -971,7 +981,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  {let b=seatSpots(0).bet;zone.position.set(b.x,.012,b.z)}
  sfxAt('chip',0,.5,0,1.15);e.preventDefault();if(!frame)frame=requestAnimationFrame(tick)})
  main.addEventListener('pointermove',e=>{if(e.pointerId===gripId){if(flick.g)flick.move(e.clientX,e.clientY,performance.now());else grip.move(e.clientX,e.clientY,performance.now());if(!frame)frame=requestAnimationFrame(tick)}})
- {let up=(e,cancel)=>{if(e.pointerId!==gripId){if(flick.blank&&!cancel)flick.blankUp(e.clientX,e.clientY,performance.now());return}if(flick.g){let now=performance.now(),b=!!flick.b;gripId=null;flick.up(e.clientX,e.clientY,now,cancel);heldTop=flick.last?{id:flick.last}:null;flick.last=null;if(heldTop)heldTop=chips.get(heldTop.id);if(b&&my?.act?.kind==='hold')my.drop(now+120);if(!frame)frame=requestAnimationFrame(tick);return}if(!grip.hold){gripEnd();return}
+ {let up=(e,cancel)=>{if(e.pointerId!==gripId){if(flick.blank&&!cancel)flick.blankUp(e.clientX,e.clientY,performance.now());return}if(flick.g){let now=performance.now();gripId=null;flick.last=null;flick.up(e.clientX,e.clientY,now,cancel);heldTop=flick.last?chips.get(flick.last):null;flick.last=null;if(my?.act?.kind==='hold')my.drop(flick.until||now);if(!frame)frame=requestAnimationFrame(tick);return}if(!grip.hold){gripEnd();return}
  if(!cancel)grip.move(e.clientX,e.clientY,performance.now());grip.step(performance.now());grip.hold.front=isFront(grip.hold)
  let ok=!cancel&&mine?.may(),{front,from,list}=drop3(),n=worth(list),toB=front&&ok,base=pre?.total??posted(),me=last.seats.find(p=>p.seat===last.me)
  held=list
