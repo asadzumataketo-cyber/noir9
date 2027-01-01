@@ -7,6 +7,13 @@ workflows:
     name: iOS TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 45
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: testflight
+          include: true
+          source: true
     integrations:
       app_store_connect: NOIR9 ASC
     environment:
