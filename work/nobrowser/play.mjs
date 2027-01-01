@@ -11,7 +11,7 @@ export async function open(st, {store = {}, out = path.join(work, '../outputs/NO
   const file = path.join(process.env.TMPDIR || '/tmp', 'noir-nobrowser-' + process.pid + '.mjs')
   // 卓の中(場面とカメラ)を、絵を描く道具から見えるようにする。ゲームのコードは変えない
   // avatar/poses.mjs の p と p0 の書き間違い(別の担当が直している)があると、どの場面も止まる。ここで組み立てる写しの中だけで直して読む
-  await es.build({entryPoints: [path.join(src, 'client.js')], bundle: true, outfile: file, format: 'esm', target: 'es2022', logLevel: 'error', nodePaths: [path.join(work, 'node_modules')], plugins: [{name: 'poses', setup(b) { b.onLoad({filter: /avatar[\\/]poses\.mjs$/}, a => ({contents: fs.readFileSync(a.path, 'utf8').replace(/(p0\.lerpVectors\([^;]*;[^}]*?)high\(p\.x, p\.z/, '$1high(p0.x, p0.z'), loader: 'js'})) }}]})
+  await es.build({entryPoints: [path.join(src, 'client.js')], bundle: true, outfile: file, format: 'esm', target: 'es2022', logLevel: 'error', nodePaths: [path.join(work, 'node_modules')], plugins: [{name: 'poses', setup(b) { b.onLoad({filter: /avatar[\\/]poses\.mjs$/}, a => ({contents: fs.readFileSync(a.path, 'utf8').replace(/(p0\.lerpVectors\([^;]*;[^}]*?)high\(p\.x, p\.z/, '$1high(p0.x, p0.z'), loader: 'js'})); b.onLoad({filter: /work[\\/]table\.js$/}, a => ({contents: fs.readFileSync(a.path, 'utf8').replace('window.__noirScene=scene', 'window.__noirScene=scene;window.__noirCam=cam'), loader: 'js'})) }}]})
   let seed = 7; Math.random = () => (seed = seed * 48271 % 2147483647) / 2147483647
   const html = fs.readFileSync(path.join(src, 'lobby.html'), 'utf8').replace(/<script>[\s\S]*$/, ''); installClock(); install({root: out, html, store: {noirQuality: 'mid', noirFlickTip: '9', ...store}})
   const sent = [], o = {sent, st, sockets: [], errors, clock}; let down = false

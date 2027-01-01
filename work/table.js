@@ -953,7 +953,11 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  // 席によっては、自分の手札が手元のチップにかぶさって触れない。操作2の時だけ、かぶる分だけ手札を右へ寄せる
  function handShift(){let px=0;if(mine?.flick?.()&&!simple){let b=main.getBoundingClientRect(),e=document.getElementById('hand'),right=-1e9;for(let c of piles)if(c.k===keyS())right=Math.max(right,screen(tmp.set(c.at.x+R,c.h*.5,c.at.z))[0]);let was=parseFloat(main.style.getPropertyValue('--handshift'))||0,left=e.getBoundingClientRect().left-was;if(right>-1e9&&left>0)px=Math.round(Math.max(0,Math.min(b.width*.12,right+8-left)))}
  let was=parseFloat(main.style.getPropertyValue('--handshift'))||0;if(Math.abs(px-was)<3)return;if(px)main.style.setProperty('--handshift',px+'px');else main.style.removeProperty('--handshift');redraw()}
- function flickCarry(now){let id=flick.topId();if(id==null||!flick.pose(id,topPose,now))return false;my.carry(topPose);return true}
+ // 腕を前へ伸ばすと、肩の所で切れた袖の口が見える。操作2の時だけ、同じ色の袖を体の方へ足しておく
+ let longSleeve=null;function sleeveOn(on){if(!my||(!on&&!longSleeve))return;let m=my.meshes.find(m=>m.material.name==='Dye_suit');if(!m)return
+  if(!longSleeve){let k=ARM_SIZE,g=new T.CylinderGeometry(k*.075,k*.085,k*.9,14,1,true);g.translate(0,-k*.40,0);longSleeve=new T.Mesh(g,new T.MeshStandardMaterial({metalness:0,roughness:.87,side:T.DoubleSide}));longSleeve.name='LongSleeve';longSleeve.frustumCulled=false;my.arm.L.b.RightArm.add(longSleeve)}
+  longSleeve.visible=on;if(on){let c=m.geometry.attributes.color;longSleeve.material.color.copy(m.material.color);if(m.material.vertexColors&&c)longSleeve.material.color.setRGB(c.getX(c.count-1),c.getY(c.count-1),c.getZ(c.count-1));longSleeve.material.envMapIntensity=m.material.envMapIntensity}}
+ function flickCarry(now){let id=flick.topId();if(id==null||!flick.pose(id,topPose,now))return false;topPose.z=Math.max(3.55,topPose.z);topPose.x=Math.min(1,topPose.x);my.carry(topPose);return true}
  main.addEventListener('pointerdown',e=>{
  if(mine?.flick?.()){if(gripId!=null||simple||e.button>0||!last?.seats||e.target.closest('button,a,input,select,textarea,label,#hand,#actions,#sheet,#edit,dialog,.dialog,.menu,[data-nolook]')||!flick.down(e.clientX,e.clientY,performance.now()))return
  gripId=e.pointerId;main.setPointerCapture?.(gripId);e.preventDefault();if(!frame)frame=requestAnimationFrame(tick);return}
@@ -1070,7 +1074,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  angle(v){goal=pitchBase=PITCHES[v];tick(performance.now());setTimeout(()=>{if(last){layout(last,false);draw()}},700)},
  // 指で掴んで賭ける口。呼び出し側が渡す: {may, lift, put}
  grab(h){mine=h},place(total,o){if(last?.seats)place(total,o)},placed:()=>pre?.total??null,
- flickState(s){flick.update(s,performance.now())},flickReset(){flick.reset();if(last?.seats)handShift()},flickUndo(){flick.undo()},flickSlide(){flick.clear()},
+ flickState(s){flick.update(s,performance.now());sleeveOn(!simple&&!!mine?.flick?.())},flickReset(){flick.reset();if(last?.seats)handShift()},flickUndo(){flick.undo()},flickSlide(){flick.clear()},
  betAt(){let b=seatSpots(0).bet,[x,y]=screen(new T.Vector3(b.x,.5,b.z)),r=main.getBoundingClientRect();return [x-r.left,y-r.top]},
  handLag(seat){return last&&seat!==last.me&&rigsT.hands?.62:0},
  // チェックした席(client.js が前の状態と比べて渡す)。チップが動かないので、並べ直しはしない

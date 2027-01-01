@@ -9,7 +9,7 @@ import {settleMove} from './mygrab.mjs'
 const UP = new T.Vector3(0, 1, 0), q0 = new T.Quaternion(), q1 = new T.Quaternion(), e0 = new T.Euler(), smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u) }
 export const STAGE = {x: -2.1, z: 3.55, tall: 8}                                       // 選んだチップを寄せておく所(どの席から見ても、となりの物と重ならない)
 export const BOX = {x0: -4, x1: -0.95, z0: 3.15, z1: 5.15}                              // 積んで遊べる範囲(自分の手札の左)
-const RISE = 0.34, LIFT_ALL = 0.13
+const FRONT = 3.5, RISE = 0.34, LIFT_ALL = 0.13
 
 export class FlickHand {
   // io: {grip, R, H, GAP, unit, mine(), chips() 番号→チップ, own() 手元の置き場所の名前, cash(), counts(), button() ALL IN の印, avoid(), label(文, 場所, 強く), sfx(種類), hand(), kick(), toss(置いた物, 決めた事), height(), rest() 並べ直しの後始末}
@@ -96,7 +96,7 @@ export class FlickHand {
     return out.length && out.length <= 24 ? out.reverse() : null
   }
   // 指の先の、卓から少し上の点
-  finger(h = RISE) { const g = this.g, r = this.io.grip.ray(g.x, g.y), k = (h / this.io.unit - r.oy) / r.dy, x = (r.ox + r.dx * k) * this.io.unit, z = (r.oz + r.dz * k) * this.io.unit; return new T.Vector3(Math.max(-5.5, Math.min(5.5, x)), h, Math.max(0.6, Math.min(5.3, z))) }
+  finger(h = RISE) { const g = this.g, r = this.io.grip.ray(g.x, g.y), k = (h / this.io.unit - r.oy) / r.dy, x = (r.ox + r.dx * k) * this.io.unit, z = (r.oz + r.dz * k) * this.io.unit; return new T.Vector3(Math.max(-4.2, Math.min(4.2, x)), h, Math.min(5.3, z > FRONT ? z : FRONT - 0.5 * Math.tanh((FRONT - z) / 1.5))) }   // 勢いよく払っても、チップは腕の届く所までしか付いてこない
   up(x, y, now, cancel) {
     const g = this.g; if (!g) return; clearTimeout(g.timer)
     if (g.mode === 'toy') { if (!cancel) this.io.grip.move(x, y, now); this.g = null; return this.putDown() }
@@ -155,7 +155,7 @@ export class FlickHand {
     let live = false; const k = 1 - Math.exp(-Math.min(0.05, dt || 0.016) * 24)
     if (this.g?.mode === 'toy') { this.io.grip.step(now); live = true }
     if (this.b) { const b = this.b, f = this.finger(), x = b.at.x, z = b.at.z; b.at.lerp(f, k); b.v.lerp(q0v.set((b.at.x - x) / (dt || 0.016), 0, (b.at.z - z) / (dt || 0.016)), 0.4); live = true; const g = this.g, h = this.io.height()
-      if (g?.plan) this.io.label(g.plan.label, {x: b.at.x, y: RISE + (Math.min(b.n, STAGE.tall) + 3) * this.io.H, z: b.at.z}, !g.plan.need && g.sw.end(now).up >= FLICK.bet.far * Math.max(0.6, h / 390)) }
+      if (g?.plan) this.io.label(g.plan.label, {x: b.at.x, y: RISE + 0.45 + Math.min(b.n, STAGE.tall) * this.io.H, z: b.at.z}, !g.plan.need && g.sw.end(now).up >= FLICK.bet.far * Math.max(0.6, h / 390)) }
     const m = this.btn; if (m) {
       const o = this.io.button(m); let y = 0, spin = 0, flip = 0
       if (m.held) { const f = this.finger(0.75), x = m.at.x, z = m.at.z; m.at.lerp(f, k); spin = (m.at.x - x) * 1.5; flip = (m.at.z - z) * 1.5; live = true; this.io.label(this.g?.plan?.label || '', {x: m.at.x, y: m.at.y + 0.7, z: m.at.z}, true) }
