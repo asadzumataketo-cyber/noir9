@@ -153,7 +153,7 @@ export function deck3d(scene,cam0,el,tex,draw,hooks={},spot){
  let p=pieces.get(k)
  if(p&&p.c===c){p.el=e;continue}
  if(p){scene.remove(p.o,p.shadow);p.halo.material.dispose()}
- let o=new T.Mesh(geo,[edge,id==='board'&&hooks.board?boardFace(c):face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
+ let o=new T.Mesh(geo,[edge,face(c),face('?')]),shadow=new T.Mesh(shadowGeo,shadowMat)
  scene.add(o,shadow)
  let flip=p&&p.c==='?'&&c!=='?'
  p={o,shadow,c,el:e,id,i,flip,no:main.dataset.hand,peel:!!e.dataset.peel&&!simple,start:now+(simple?-900:Math.min(spot?2000:450,count++*(spot?110:65)))}
@@ -357,7 +357,7 @@ w=g.hero?1-(1-Math.min(1,t/.085))**2:w*w*(3-2*w)
    // 閉じた札の中心は卓面に固定。開く時だけ画面基準の位置へ移る。
    if(heroSeat){
      const k=flat*(u*u*(3-2*u))
-     target.lerp(cv.set(i?.404:-.404,.031+i*.006,4.48),k)
+     target.lerp(cv.set(i?.18:-.54,.031+i*.006,4.36),k)
      size+=(.744-size)*k
    }
  }
