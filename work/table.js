@@ -336,13 +336,13 @@ export function setup(el){
  // 0=今のまま、1=ディーラーだけの見た目(白い上着と金の仮面。プレイヤーの衣装と仮面には無い色)、2=卓に「DEALER」の札、3=1と2の両方
  function dealerLook(s){if(DLOOK!==1&&DLOOK!==3)return
  s.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,m=null
- if(n==='Midnight'||n==='Velvet 2')m=new T.MeshStandardMaterial({color:new T.Color(.82,.79,.72),roughness:.6})          // 上着: 白に近いアイボリー
- else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshStandardMaterial({color:new T.Color(.85,.6,.22),roughness:.24,metalness:.92,envMapIntensity:1.1})   // 仮面: 金
+ if(n==='Midnight'||n==='Velvet 2')m=new T.MeshPhysicalMaterial({color:new T.Color(.82,.79,.72),roughness:.78,metalness:0,sheen:.45,sheenRoughness:.65,sheenColor:new T.Color(0xfff3dc),envMapIntensity:.65})          // 上着: 上質なアイボリーウール
+ else if(n==='Onyx'&&/Mask/i.test(o.parent?.name+o.name))m=new T.MeshPhysicalMaterial({color:new T.Color(.88,.64,.24),roughness:.22,metalness:.95,clearcoat:.55,clearcoatRoughness:.10,envMapIntensity:1.55})   // 仮面: 磨き金
  if(m)o.material=m})}
  const loadClub=()=>{if(clubLoading)return;clubLoading=true;new GLTFLoader().load(asset(SEAT_GAP===5&&localStorage.noirFull!=='1'?'art/noir-club-seat.glb':'noir-club.glb'),g=>{
  const K=6.1/1.92,hi=level()!=='low'   // 「中」も本人の材質のまま(ぼかしと解像度だけ下げる)。iPhoneで見劣りしないように
  // 奥の卓上灯。発光面と真鍮の環だけで、光源やシャドウは追加しない
- const lamp=new T.Group(),rim=new T.MeshStandardMaterial({color:0xa4763c,metalness:.74,roughness:.36})
+ const lamp=new T.Group(),rim=new T.MeshStandardMaterial({color:0xb88642,metalness:.92,roughness:.24,envMapIntensity:1.35})
  const diffuser=new T.MeshBasicMaterial({color:0xffdfaa,side:T.DoubleSide})
  const shade=new T.Mesh(new T.CylinderGeometry(2.38,2.42,.24,64,1,true),rim)
  const disc=new T.Mesh(new T.CircleGeometry(2.36,64),diffuser)
@@ -352,7 +352,7 @@ export function setup(el){
    trim.rotation.x=Math.PI/2;trim.position.y=-.13;lamp.add(trim)
  }
  pendant=lamp;lamp.position.set(0,5.84,-5.3);toRoom(lamp,-5.3);scene.add(lamp)
- const stays=new T.MeshStandardMaterial({color:0x7f552d,metalness:.65,roughness:.38})
+ const stays=new T.MeshStandardMaterial({color:0x8d6134,metalness:.85,roughness:.28,envMapIntensity:1.1})
  for(const x of [-1.6,1.6]){
    const wire=new T.Mesh(new T.CylinderGeometry(.027,.027,1.8,6),stays)
    wire.position.set(x,.96,0);lamp.add(wire)
@@ -362,8 +362,8 @@ export function setup(el){
  g.scene.traverse(o=>{if(!o.isMesh)return;let n=o.material.name,c=o.material.color.clone();if(n.startsWith('feltwood'))return;o.userData.fwFrom=n
  if(n==='Alabaster'){o.material=new T.MeshBasicMaterial({color:new T.Color(1,.62,.32).multiplyScalar(1.5)});return}   // 照明の光る面
  if(n==="Baize"){dressBaize(o,fiber,feltBase()||c.multiplyScalar(1.6),K);return}
- if(n==='Foil'){o.material=new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.6,envMapIntensity:.8});o.receiveShadow=true;return}
- if(hi||n==='Brushed brass'){o.material.envMapIntensity=.7;return}   // 画質「高」は本人の材質のまま
+ if(n==='Foil'){o.material=new T.MeshStandardMaterial({color:c,roughness:.22,metalness:.92,envMapIntensity:1.45});o.receiveShadow=true;return}
+ if(hi||n==='Brushed brass'){o.material.envMapIntensity=n==='Brushed brass'?1.25:.78;return}   // 画質「高」は本人の材質のまま
  o.material=new T.MeshLambertMaterial({color:c})})                     // 「中」は軽い材質
  g.scene.scale.setScalar(K);g.scene.position.y=-1.103*K;scene.add(g.scene);venue=clubRoom=g.scene;venueOn=clubOn=true
  if(LOOK){let n=clearDeco(g.scene);dressRoom(g.scene,level()==='high');glow=lampGlow(scene);glow.visible=level()==='high';g.scene.userData.deco=n;roomPass.take?.(g.scene,glow)}   // 部屋の光・奥のぼかし・飾りの黒いチップの片付け(work/look.mjs)
@@ -377,7 +377,7 @@ export function setup(el){
  function dealerLight(s,mask){s.updateMatrixWorld(true);let b=new T.Box3().setFromObject(mask),z=(b.min.z+b.max.z)/2-.35,k=Math.max(3,b.min.y/.386),seen=new Map()
  s.traverse(o=>{if(!o.isMesh)return;let m0=o.material,inMask=false;for(let p=o;p;p=p.parent)if(p===mask)inMask=true
  let pale=inMask&&m0.metalness<.5&&m0.color.r>.7&&m0.color.g>.7&&m0.color.b>.6;   // 仮面の面: 象牙色だと灯りの下で白く見えるので、つや消しの金にする(本人の選択「金の仮面」)
- let key=m0.uuid+inMask,hiM=seen.get(key);if(!hiM){hiM=m0.clone();if(pale){hiM.color.setRGB(.58,.31,.085);hiM.roughness=.32;hiM.metalness=.78}hiM.name=m0.name;let c=m0.color,ivory=c.r>.7&&c.g>.7&&c.b>.6&&!inMask,dark=c.r+c.g+c.b<.2;person(hiM,{at:[z,k],cloth:ivory?.35:0,fold:ivory?.05:0,gain:ivory?.42:dark?.3:inMask?.5:.8});seen.set(key,hiM);if(pale){let m=m0.clone();m.color.copy(hiM.color);m.roughness=.42;m.metalness=.55;seen.set(key+'m',m)}}
+ let key=m0.uuid+inMask,hiM=seen.get(key);if(!hiM){hiM=m0.clone();if(pale){hiM.color.setRGB(.62,.35,.10);hiM.roughness=.24;hiM.metalness=.88;hiM.envMapIntensity=1.45}hiM.name=m0.name;let c=m0.color,ivory=c.r>.7&&c.g>.7&&c.b>.6&&!inMask,dark=c.r+c.g+c.b<.2;person(hiM,{at:[z,k],cloth:ivory?.62:0,fold:ivory?.045:0,gain:ivory?.44:dark?.3:inMask?.54:.8});seen.set(key,hiM);if(pale){let m=m0.clone();m.color.copy(hiM.color);m.roughness=.38;m.metalness=.62;seen.set(key+'m',m)}}
  let midM=seen.get(key+'m')||m0;
  o.userData.lk={hi:hiM,mid:midM};o.material=level()==='high'?hiM:midM})}
  // 本人の NOIR-Dealer: NOIR-Host.blend の置き方のまま、卓の奥(中心から2.31)の床に立たせる。仮面は顔を向ける動きに使う
@@ -484,8 +484,8 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  DENOMS.forEach((v,d)=>{let [rim,face]=chipMats[d],hd=level()!=='low'?'-hd':'';L.load(asset('art/chip-'+v+'-top'+hd+'.webp'),t0=>chipEdge(t0,'top',t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;face.map?.dispose();face.map=t;if(!face.userData.bump){face.bumpMap?.dispose();face.bumpMap=clayMicroBump;face.bumpScale=.16}face.roughness=.64;face.envMapIntensity=.52;face.needsUpdate=true;redraw()}),undefined,()=>{})
  put(rim,'map',asset('art/chip-'+v+'-rim'+hd+'.webp'),1)})
  // ディーラーボタンも同じ作りの画像があれば差し替える(縁の真鍮の輪はそのまま)
- L.load(asset('art/button-dealer-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let m=new T.MeshStandardMaterial({map:t,roughness:.42,envMapIntensity:.5,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.12});puckBody.material=[puckBody.material[0],m,puckBody.material[2]]
-  L.load(asset('art/button-dealer-rim.webp'),u=>{u.colorSpace=T.SRGBColorSpace;puckBody.material=[new T.MeshStandardMaterial({map:u,roughness:.5}),m,puckBody.material[2]];redraw()},undefined,()=>{});redraw()},undefined,()=>{})}
+ L.load(asset('art/button-dealer-top.webp'),t=>{t.colorSpace=T.SRGBColorSpace;t.anisotropy=ANISO;let m=new T.MeshPhysicalMaterial({map:t,roughness:.24,clearcoat:.95,clearcoatRoughness:.10,iridescence:.28,iridescenceIOR:1.35,envMapIntensity:.85,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.14});puckBody.material=[puckBody.material[0],m,puckBody.material[2]]
+  L.load(asset('art/button-dealer-rim.webp'),u=>{u.colorSpace=T.SRGBColorSpace;puckBody.material=[new T.MeshPhysicalMaterial({map:u,roughness:.32,metalness:.35,clearcoat:.5,clearcoatRoughness:.18,envMapIntensity:.95}),m,puckBody.material[2]];redraw()},undefined,()=>{});redraw()},undefined,()=>{})}
  const CAP=700,inst=chipMats.map(m=>{let o=new T.InstancedMesh(chipGeo,m,CAP);o.count=0;o.frustumCulled=false;scene.add(o);return o})
  // 本人の NOIR9-Regalia の黒曜チップ(OnyxTable.glb、直径39mm、縁に金の象嵌9つと中央の9)。高・中で使う。
  // 地の色は額面ごとに変えて見分けられるようにし、金の象嵌は全額面で共通。低画質と読み込み失敗時は今のクレイチップのまま
