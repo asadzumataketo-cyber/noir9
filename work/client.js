@@ -101,7 +101,7 @@ function connect(message){
  if(d.token){sessionStorage.seat=d.token;return}
  if(d.notice)return dialog('<h2>お知らせ</h2><p>'+esc(d.notice)+'</p>')
  if(d.daily){dayGot.push(...d.daily.got.map(g=>({...g,trial:d.daily.trial})));return}
- if(d.rated){band('<b>RATE '+(d.rated.delta>=0?'+':'')+d.rated.delta+'</b>　'+fmt(d.rated.rating)+' ('+esc(d.rated.tier.name)+')');return}
+ if(d.rated){band('<b>'+(d.rated.place?d.rated.place+'位　':'')+'RATE '+(d.rated.delta>=0?'+':'')+d.rated.delta+'</b>　'+fmt(d.rated.rating)+' ('+esc(d.rated.tier.name)+')');return}
  if(d.rail)return rail(d.rail)
  railed=null
  receive(d)
@@ -118,11 +118,11 @@ function connect(message){
  }
 }
 $('quick').onclick=()=>connect({cmd:'quick'})
-// BOT: BOT戦専用の卓、レート戦、BOTの入らない人だけの公開卓
+// BOT: BOT戦専用の卓、5人勝負レート戦、BOTの入らない人だけの公開卓
 $('ranked').onclick=()=>connect({cmd:'ranked'})
 $('botmatch').onclick=()=>connect({cmd:'botmatch'})
 $('humanq').onclick=()=>connect({cmd:'quick',mode:'human'})
-// チップ所持ランキング & シーズン制レート戦ランキング
+// チップ所持ランキング & シーズン制5人勝負レート戦ランキング
 async function openRanking(tab='chips'){
  dialog('<h2 data-en="RANKING">ランキング</h2><p><small>読み込み中…</small></p>')
  let data=null
@@ -137,8 +137,8 @@ async function openRanking(tab='chips'){
   const rows=isRate?data.rated.list:data.chips.list
   const me=isRate?data.rated.me:data.chips.me
   const topHtml=isRate
-   ? '<div class="rk-head"><div><b>'+esc(data.rated.season.label)+'</b><small>参加無料・シーズン終了時に上位100名へチップ配布</small></div><button id="rk-play" class="gold">レート戦に参加（無料）</button></div>'
-     +(me?'<p class="rk-me">あなたの現在順位：<b>'+me.rank+'位</b>　RATE <b>'+fmt(me.rating)+'</b>（<span style="color:'+esc(me.tier.color)+'">'+esc(me.tier.name)+'</span>）'+(me.reward?'　報酬予定 +'+chips(me.reward):'')+'</p>':'<p class="rk-me"><small>レート戦を1ハンド遊ぶとシーズンランキングに掲載されます（初期レート 1,500）</small></p>')
+   ? '<div class="rk-head"><div><b>'+esc(data.rated.season.label)+'（5人勝負）</b><small>参加無料・1位+35 / 2位+15 / 3位±0 / 4位-15 / 5位-30（15秒でAI補充）</small></div><button id="rk-play" class="gold">5人レート戦に参加（無料）</button></div>'
+     +(me?'<p class="rk-me">あなたの現在順位：<b>'+me.rank+'位</b>　RATE <b>'+fmt(me.rating)+'</b>（<span style="color:'+esc(me.tier.color)+'">'+esc(me.tier.name)+'</span>）'+(me.reward?'　報酬予定 +'+chips(me.reward):'')+'</p>':'<p class="rk-me"><small>5人勝負のレート戦を1試合遊ぶとシーズンランキングに掲載されます（初期レート 1,500）</small></p>')
    : (me?'<p class="rk-me">あなたの保有チップ順位：<b>'+me.rank+'位</b>　<b>'+fmt(me.chips)+'</b> チップ</p>':'<p class="rk-me"><small>ラウンジでアカウント登録すると自分の保有チップ順位が表示されます</small></p>')
   const listHtml=rows.length
    ? '<div class="rk-list">'+rows.map(r=>'<div class="rk-row'+(r.me?' me':'')+(r.rank<=3?' top'+r.rank:'')+'"><span class="rk-no">'+r.rank+'</span><span class="rk-nm">'+esc(r.name)+(r.me?' <em>YOU</em>':'')+'</span>'+(isRate?'<span class="rk-tier" style="color:'+esc(r.tier.color)+'">'+esc(r.tier.name)+'</span><b class="rk-val">'+fmt(r.rating)+'</b><small class="rk-sub">'+r.wins+'勝/'+r.games+'戦'+(r.reward?' · +'+chips(r.reward):'')+'</small>':'<b class="rk-val">'+fmt(r.chips)+'</b><small class="rk-sub">チップ</small>')+'</div>').join('')+'</div>'
@@ -653,14 +653,14 @@ function draw(v){
  txt('street',v.no?['PRE-FLOP','','','FLOP','TURN','RIVER'][v.board.length]:'NO LIMIT  •  HOLD’EM')
  $('mybub').innerHTML=bubble(me.emote)
  $('hero').innerHTML=bubble(me.emote)+'<small>'+(v.button===v.me?'Ⓓ ':'')+me.name+'（自分）</small>'+fmt(me.cash)
- txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='ranked'?'レート戦':v.mode==='bot'?'BOT戦':v.mode==='human'?'人だけの卓':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
+ txt('round','HAND '+String(s.no).padStart(2,'0'));txt('mode',v.t?(v.t.ranked?'レート戦 5人勝負':v.t.tables>1?'卓'+v.t.table+'/'+v.t.tables:'TOURNEY'):(v.mode==='bot'?'BOT戦':v.mode==='human'?'人だけの卓':s.priv?'招待卓':'公開卓')+'  '+s.seats.length+'/9')
  let t=v.t;$('tbar').hidden=!t?.started
- txt('blinds',t?.started?(t.onBreak?'休憩中':'Lv'+t.level+'　'+fmt(t.sb)+'/'+fmt(t.bb)+(t.ante?'/'+fmt(t.ante):'')):t?'開始前':'BLINDS　10 / 20')
+ txt('blinds',t?.started?(t.onBreak?'休憩中':'Lv'+t.level+'　'+fmt(t.sb)+'/'+fmt(t.bb)+(t.ante?'/'+fmt(t.ante):'')):t?.ranked?'5人勝負・参加無料':t?'開始前':'BLINDS　10 / 20')
  if(t?.spin&&spun!==t.code){spun=t.code;showSpin(document.querySelector('main'),t,{simple,play:(n,d,g,k)=>sfxAt(n,d,g,0,k)})}
  if(fresh&&v.phase==='play'&&dayGot.length)setTimeout(()=>{if(s?.phase==='play'||s?.phase==='wait')dailyBand()},t?.started&&old?.t?.level&&t.level>old.t.level?2700:600)
  // レベルアップの帯(上から2秒)とチャイム。休憩明けも同じ。シンプルモードでは帯だけ
  if(t?.started&&old?.t?.level&&t.level>old.t.level&&!t.onBreak){levelUp(t);if(!simple)[523,659,784].forEach((n,i)=>note(n,i*.1,.35))}
- let status=t?.out?(t.out===1?'優勝':t.out+'位で敗退'):t&&!t.started?'開始を待っています':t?.onBreak&&!me.active?'休憩中':!me.active?'次のハンドから参加':me.fold?'フォールド':me.label==='ALL IN'?'オールイン':mine?'あなたの番':turn?turn.name+' の番':''
+ let status=t?.out?(t.out===1?'優勝':t.out+'位で敗退'):t?.ranked&&!t.started?'5人揃うか15秒後に開始します（現在 '+t.entries+'/5人）':t&&!t.started?'開始を待っています':t?.onBreak&&!me.active?'休憩中':!me.active?'次のハンドから参加':me.fold?'フォールド':me.label==='ALL IN'?'オールイン':mine?'あなたの番':turn?turn.name+' の番':''
  let rank=myRank(v)
  txt('status',end?(me.won?'受取 '+fmt(me.won)+'　':'')+(rank||status):[status,rank].filter(Boolean).join('　・　'));v.status=status
  txt('now',end?(me.won?'受取 '+fmt(me.won):rank||status):status);$('now').className=mine?'mine':''
