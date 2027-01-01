@@ -87,7 +87,7 @@ export function setup(el){
  const vec2 P[12]=vec2[12](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
  void main(){float t=smoothstep(from,to,vUv.y);vec4 c=texture2D(tDiffuse,vUv);if(t<.01){gl_FragColor=c;return;}
  vec2 r=px*amount*t;vec4 s=c;for(int i=0;i<12;i++)s+=texture2D(tDiffuse,vUv+P[i]*r);gl_FragColor=s/13.;}`})
- const outP=new OutputPass();const roomPass=LOOK&&localStorage.noirFull!=='1'?new RoomPass(scene,cam,blur,()=>!look.yaw&&!look.pitch&&!shakes.length&&!window.__noirView&&blur.uniforms.amount.value>.01,()=>light.on&&!window.__noirView&&blur.uniforms.amount.value>.01):new RenderPass(scene,cam)
+ const outP=new OutputPass();const roomPass=LOOK&&localStorage.noirFull!=='1'?new RoomPass(scene,cam,blur,()=>!look.yaw&&!look.pitch&&Math.abs(turnYawGoal-turnYaw)<.002&&!shakes.length&&!window.__noirView&&blur.uniforms.amount.value>.01,()=>light.on&&!window.__noirView&&blur.uniforms.amount.value>.01):new RenderPass(scene,cam)
  r.domElement.addEventListener('webglcontextrestored',()=>roomPass.again?.())   // 端末が絵を捨てた時は、部屋を描き直す
  composer.addPass(roomPass);composer.addPass(blur);composer.addPass(outP)
  if(!AA){let w=composer.writeBuffer;w.samples=0;w.depthBuffer=false}   // 仕上げの1枚(四角を1つ描くだけ)には、4倍の下描きも奥行きもいらない
@@ -114,7 +114,7 @@ export function setup(el){
  flicks=flicks.filter(f=>{let u=(now-f.t)/300;if(u>1)return false;if(u<0)return true;let w=u<.4?u/.4:1-(u-.4)/.6;w=w*w*(3-2*w);rx+=-.09*w;ry+=f.yaw*w;return true})
  dealArm.o.quaternion.copy(dealArm.q).multiply(qa.setFromEuler(ea.set(rx,ry,0)))}
  // ドラッグで見回す(座ったまま首を回す)。指を離すと正面へ戻る
- const camL=cam.clone(),UP=new T.Vector3(0,1,0),look={yaw:0,pitch:0,gy:0,gp:0,drag:null}
+ const camL=cam.clone(),UP=new T.Vector3(0,1,0),look={yaw:0,pitch:0,gy:0,gp:0,drag:null};let turnYaw=0,turnYawGoal=0
  let pitch=PITCHES[0],goal=pitch,frame,tickAt=0,inTick=false,last=null,foc=new T.Vector3(),focGoal=new T.Vector3(),focusSeat=null,camCue=null
  function pulseCam(x,z,pitchOff=-.02,ms=1100){if(reducedCamera()||localStorage.noirMotion==='off'||simple)return;camCue={x,z,pitchOff,until:performance.now()+ms};aimGoal()}
  function aim(neutral){
@@ -149,13 +149,14 @@ export function setup(el){
   cam.position.y+=br*.009-peekVal*.11;cam.position.z-=peekVal*.18;cam.rotateX(br*.0012-peekVal*.026);cam.updateMatrixWorld()
  }
  if(!neutral&&window.__noirView){let v=window.__noirView;cam.clearViewOffset();cam.position.set(...v.p);cam.lookAt(...v.t);cam.fov=v.f;cam.updateProjectionMatrix();cam.updateMatrixWorld()}   // 試験用: 寄った画像を撮る視点
+ if(!neutral&&!reducedCamera()&&localStorage.noirMotion!=='off'&&!simple&&!window.__noirView&&!look.drag&&Math.abs(turnYaw)>.0005){cam.rotateOnWorldAxis(UP,turnYaw);cam.updateMatrixWorld()}
  if(!neutral&&(look.yaw||look.pitch)){cam.rotateOnWorldAxis(UP,look.yaw);cam.rotateX(look.pitch);cam.updateMatrixWorld()}
  if(!neutral&&shakes.length){let now=performance.now(),k=0;shakes=shakes.filter(t0=>{let u=(now-t0)/140;if(u>1)return false;if(u>0)k+=Math.sin(u*Math.PI)*(1-u);return true});if(k){if(localStorage.noirShake==="half")k*=.5;cam.position.y-=k*.035;cam.rotateX(-k*.006);cam.updateMatrixWorld()}}
  }
  let baseBlur=3.2,peekAmt=0,peekVal=0
  function size(){let w=main.clientWidth,h=main.clientHeight;if(!el.clientWidth||!w||!h)return;cam.aspect=w/h;cam.fov=w>h?2*Math.atan((clubOn&&level()!=="low"&&!customWidth ? tableHalfWidth : EYE.w*WIDE/EYE.d)/cam.aspect)*180/Math.PI:2*Math.atan(5/(cam.aspect*20))*180/Math.PI;cam.updateProjectionMatrix();r.setSize(...scenePixels(w,h,simple),false);let bw=r.domElement.width,bh=r.domElement.height;composer.setSize(bw,bh);blur.uniforms.px.value.set(1/bw,1/bh);baseBlur=3.2*bw/w;blur.uniforms.amount.value=baseBlur*(1+peekVal*.55);if(last){aim();layout(last,false)}if(!inTick)draw()}   // 画質が下がって卓の輪の途中で呼ばれた時は、輪の終わりで1回だけ描く
  // 演出(work/geki)をつなぐ口。描く直前と直後、毎コマ、札の位置を決めた直後に呼ぶ
- let fxl=null;const deckHooks={state:()=>last,canPeek:()=>!simple&&level()!=='low',onPeek:v=>{peekAmt=v},upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
+ let fxl=null;const deckHooks={state:()=>last,canPeek:()=>!simple&&level()!=='low',onPeek:v=>{peekAmt=v},onSwipeFold:()=>mine?.fold?.(),upload:t=>r.initTexture(t),flick:dealFlick,cam:camL,aniso:ANISO,board:i=>clubOn&&level()!=='low'?BOARD_AT[i]:null,muck:MUCK,hide:new Set(),discard:now=>myHands()?.discard(now),fold:k=>rigsT.actOf(k,'card'),deck:()=>view.point({x:.67,z:-4.42}),palm:(at,now,out)=>{
    if(!dealHand?.palm(at,now,out))return null
    const p=view.point({x:out.x,z:out.z});out.x=p.x;out.z=p.z;return out
  }}
@@ -290,6 +291,7 @@ export function setup(el){
  // オールインの低い視点だけ残す。前の動きに戻すときは localStorage.noirCamMove='1'
  const CAM_MOVE=localStorage.noirCamMove==='1'
  function aimGoal(){let a=focusSeat==null||!CAM_MOVE?null:prevAn['S'+focusSeat],cue=camCue&&performance.now()<camCue.until?camCue:null
+ if(focusSeat!=null&&last?.me!=null&&focusSeat!==last.me&&last.phase==='play'&&clubOn&&level()!=='low'){let k=((focusSeat-last.me)%9+9)%9,gp=view.pose(k);turnYawGoal=gp?Math.max(-.16,Math.min(.16,Math.atan2(-gp.x,8.8-gp.z)*.38)):0}else turnYawGoal=0
  focGoal.set(0,0,0);goal=pitchBase+(cineMode==='low'?-.07:CAM_MOVE&&cineMode==='board'?-.03:0)+(cue?cue.pitchOff:0)
  if(CAM_MOVE&&cineMode==='board')focGoal.set(0,0,-.85);else if(cineMode==='low')focGoal.set(0,0,-.3);else if(cue)focGoal.set(cue.x,0,cue.z);else if(CAM_MOVE&&leanIn)focGoal.set(0,0,-.55);else if(a)focGoal.copy(a.pos).setY(0).multiplyScalar(.09);cancelAnimationFrame(frame);frame=requestAnimationFrame(tick)}
  // Use the same account dye as the seated avatar, including reconnects.
@@ -1003,6 +1005,7 @@ person(m,n==='Dye_suit'?{cloth:.68,fold:.004,gain:1.05}:n==='Kidskin'?{fold:.011
  if(knockStep(now,dt))more=true
  if(shakes.length)more=true
  if(fxl?.step(now))more=true
+ if(Math.abs(turnYawGoal-turnYaw)>.0008){turnYaw+=(turnYawGoal-turnYaw)*(1-Math.exp(-dt/.28));more=true}else turnYaw=turnYawGoal
  if(Math.abs(look.gy-look.yaw)+Math.abs(look.gp-look.pitch)>.0008){let k=look.drag?1-Math.exp(-dt/.05):1-Math.exp(-dt/.22);look.yaw+=(look.gy-look.yaw)*k;look.pitch+=(look.gp-look.pitch)*k;more=true}else{look.yaw=look.gy;look.pitch=look.gp}
  main.classList.toggle('looking',Math.abs(look.yaw)>.12||Math.abs(look.pitch)>.1)
  inTick=false;draw();if(hp||looked())followNames();frame=more?requestAnimationFrame(tick):0;if(!more)tickAt=0
