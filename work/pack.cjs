@@ -32,6 +32,8 @@ es.buildSync({entryPoints:['work/room.mjs'],platform:'node',format:'cjs',bundle:
 const manifest={name:'NOIR 9',short_name:'NOIR 9',lang:'ja',start_url:'/',scope:'/',display:'fullscreen',orientation:'landscape',background_color:'#0b090c',theme_color:'#0b090c',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]}
 fs.writeFileSync(dir+'manifest.webmanifest',JSON.stringify(manifest))
 fs.copyFileSync('work/sw.js',dir+'sw.js')
+fs.copyFileSync('work/privacy.html',dir+'privacy.html')
+fs.copyFileSync('work/support.html',dir+'support.html')
 for(const n of [180,192,512,1024])fs.copyFileSync('work/icons/icon-'+n+'.png',dir+'icon-'+n+'.png')
 // 着せ替えの台帳(マニフェスト)。サーバーが起動時に読み、ラウンジの画面にも配る
 fs.rmSync(dir+'avatars',{recursive:true,force:true});fs.cpSync('work/avatars',dir+'avatars',{recursive:true,filter:f=>!/README/.test(f)})

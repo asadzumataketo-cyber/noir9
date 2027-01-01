@@ -77,6 +77,79 @@ workflows:
         auth: integration
         submit_to_testflight: false
 
+  ios-appstore:
+    name: iOS App Store (本番提出)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: NOIR9 ASC
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.asazumataketo.noir9
+      vars:
+        # 使う時だけ有効化(Codemagic は空文字 "" を YAML エラーにするため未設定時はコメントアウト)
+        # NOIR_APPLE_SIGNIN: "1"
+        # NOIR_GOOGLE_IOS: "xxxx.apps.googleusercontent.com"
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        NOIR_SERVER: https://noir9.onrender.com
+    scripts:
+      - name: ゲーム本体をビルド(本番接続先を埋め込む)
+        script: |
+          npm ci --prefix work
+          node work/pack.cjs
+          test -f outputs/app-web/index.html
+      - name: iOS プロジェクトを作る
+        script: |
+          cd mobile
+          npm install
+          npx cap add ios
+          npx capacitor-assets generate --ios
+          npx cap sync ios
+      - name: 横向き・表示名・番号
+        script: |
+          PLIST=mobile/ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" $PLIST || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationLandscapeRight" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationLandscapeLeft" $PLIST
+          /usr/libexec/PlistBuddy -c "Set :UIRequiresFullScreen true" $PLIST || /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $PLIST || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName NOIR 9" $PLIST
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" mobile/ios/App/App.xcodeproj/project.pbxproj
+      - name: 登録の方法の印
+        script: |
+          PLIST=mobile/ios/App/App/Info.plist
+          if [ "$NOIR_APPLE_SIGNIN" = "1" ]; then
+            /usr/libexec/PlistBuddy -c "Add :com.apple.developer.applesignin array" -c "Add :com.apple.developer.applesignin:0 string Default" mobile/ios/App/App/App.entitlements
+            sed -i '' "s|CODE_SIGN_STYLE = Automatic;|CODE_SIGN_STYLE = Automatic; CODE_SIGN_ENTITLEMENTS = App/App.entitlements;|g" mobile/ios/App/App.xcodeproj/project.pbxproj
+            grep -q "CODE_SIGN_ENTITLEMENTS = App/App.entitlements" mobile/ios/App/App.xcodeproj/project.pbxproj
+          fi
+          if [ -n "$NOIR_GOOGLE_IOS" ]; then
+            /usr/libexec/PlistBuddy -c "Add :GIDClientID string $NOIR_GOOGLE_IOS" -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.googleusercontent.apps.${NOIR_GOOGLE_IOS%.apps.googleusercontent.com}" $PLIST
+          fi
+      - name: 署名の設定(App Store提出用)
+        script: |
+          xcode-project use-profiles
+      - name: ipa を作る
+        script: |
+          cd mobile/ios/App
+          if [ -d App.xcworkspace ]; then
+            xcode-project build-ipa --workspace App.xcworkspace --scheme App
+          else
+            xcode-project build-ipa --project App.xcodeproj --scheme App
+          fi
+    artifacts:
+      - mobile/ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
+
   android-test-apk:
     name: Android テスト用APK(ストアを通さず配る用)
     instance_type: mac_mini_m2
