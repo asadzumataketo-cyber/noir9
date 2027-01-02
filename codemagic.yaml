@@ -65,9 +65,10 @@ workflows:
           if [ -n "$NOIR_GOOGLE_IOS" ]; then
             /usr/libexec/PlistBuddy -c "Add :GIDClientID string $NOIR_GOOGLE_IOS" -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.googleusercontent.apps.${NOIR_GOOGLE_IOS%.apps.googleusercontent.com}" $PLIST
           fi
+      # 外部のテスター(ほかの人)にも配れるように、内部だけの印は付けない
       - name: 署名の設定
         script: |
-          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+          xcode-project use-profiles
       - name: ipa を作る
         script: |
           cd mobile/ios/App
